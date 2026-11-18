@@ -2,6 +2,11 @@
 """Snapshots of a battle: where the vehicles the client knew were at a hit, for the minimap (Battle.snapshots).
 
 Each hit has one, taken when the hit is made (hit_collector.py), and refers to it by its index (Hit.snapshotIndex).
+It keeps when it was taken, the hit's time: the client's clock of the server (BigWorld.serverTime) when the client
+handles the server's call of the hit, as the server's calls tell no time. It keeps the hits of that moment too, of any
+shooter on any target (SnapshotHit): now the one it was taken for, which the battle's lists of the player's hits have
+as well (Battle.receivedHits, dealtHits). A hit keeps the shot's own data, never the vehicles' positions (the shooter
+may have moved since it fired): where the shell was fired and its direction then.
 It keeps only what the client knows at that moment, as the client's own minimap finds it
 (gui.battle_control.matrix_factory): a vehicle the client sees, its entity in the area around the player, where it
 is exactly and its hull and turret headings; else a vehicle on the minimap only (arena.positions: allies, enemies
@@ -37,9 +42,29 @@ class SnapshotVehicle(Record):
     __slots__ = tuple(name for name, _ in FIELDS)
 
 
+class SnapshotHit(Record):
+    FIELDS = (
+        ('shooterVehicleIndex', None),
+                                # the vehicle that shot: its index in the battle's vehicle catalog; None when not known
+        ('targetVehicleIndex', None),
+                                # the vehicle that was hit: its index in the battle's vehicle catalog
+        ('shotStartPosition', None),
+                                # (x, y, z) where the shell was fired, in the world, in metres: its tracer's start;
+                                # None when the client had no tracer of it (mostly a shooter it did not see)
+        ('shotVector', None),   # (x, y, z) unit direction of the shell when it was fired, in the world: its tracer's
+                                # start velocity; without a tracer only the horizontal one, at height 0, from a
+                                # direction at the hit (the way through the armor, the hit's heading on the player's
+                                # vehicle); None when not known
+    )
+    KINDS = {'shotStartPosition': (), 'shotVector': ()}
+    __slots__ = tuple(name for name, _ in FIELDS)
+
+
 class Snapshot(Record):
     FIELDS = (
+        ('time', 0.0),          # seconds since the battle started (the arena's battle period) when it was taken
         ('vehicles', ()),       # the vehicles the client knew, by their index in the catalog (SnapshotVehicle)
+        ('hits', ()),           # the hits of the moment, in the order the server sent them (SnapshotHit)
     )
-    NESTED = {'vehicles': SnapshotVehicle}
+    NESTED = {'vehicles': SnapshotVehicle, 'hits': SnapshotHit}
     __slots__ = tuple(name for name, _ in FIELDS)

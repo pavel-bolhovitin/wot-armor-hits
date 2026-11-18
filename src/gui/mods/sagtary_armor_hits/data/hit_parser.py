@@ -16,9 +16,14 @@ and gives it here, so the same rules can make the hits from any source of the sa
   switcher (the client's ShellParamsSwitcherController).
 - HitPairing: the events and the hit of the same vehicle within _PAIRING_TIME before or after it are one hit.
 - vehiclePose: the target's pose from what the client shows of it.
-- Tracers, shotDirection: the shooter's tracer (PlayerAvatar.showTracer: where the shell starts, its velocity and
-  gravity, as floats) gives the shell's direction at the first point: the tracer whose way passes the point nearest,
+- Tracers: the shooters' tracers (PlayerAvatar.showTracer: where the shell starts, its velocity and gravity, as
+  floats) and where they ended (PlayerAvatar.stopTracer, explodeProjectile). The tracer of a hit (forHit) is the
+  shooter's one that ended just before the hit at its point, else the one in flight whose way passes the point nearest,
   within _TRACER_MISS metres; none when there was no such tracer.
+- shotDirection: the shell's direction at the first point, in the point's part space, from the hit's tracer.
+- shotStart, shotVector: where the shell was fired and its direction then, in the world, from the hit's tracer; without
+  one only the horizontal direction is known, from a direction at the hit (the way through the armor, the hit's
+  heading the server tells for the player's vehicle), at height 0.
 """
 import math
 
@@ -65,6 +70,11 @@ _PAIRING_TIME = 1.5
 # hit point by (the point is packed to about 1-4 cm, the vehicle moves) and still be the hit's shell.
 _TRACER_TIME = 10.0
 _TRACER_MISS = 2.5
+# Seconds after its end a tracer is still the shell of a hit (its stopTracer or explodeProjectile comes in the frame of
+# the hit, before it, or a server tick before); metres its end may be from the hit point (the shell's end is on the
+# vehicle's armor, the hit point in the middle of the way through it).
+_TRACER_END_TIME = 0.3
+_TRACER_END_MISS = 10.0
 
 
 def vector(value):
@@ -188,10 +198,13 @@ class HitPairing(object):
         self._lastHits = {}
         # {key: [(server time, info)]}: events that came before their hit.
         self._pendingEvents = {}
+        # {key: (server time, heading)}: the heading of a hit on the player's vehicle that came before the hit.
+        self._pendingHeadings = {}
 
     def reset(self):
         self._lastHits = {}
         self._pendingEvents = {}
+        self._pendingHeadings = {}
 
     def withPending(self, key, hit, now):
         # The hit with the info of the key's events that came within _PAIRING_TIME before it.
@@ -214,53 +227,147 @@ class HitPairing(object):
         # An event's info for the key's hit to come.
         self._pendingEvents.setdefault(key, []).append((now, info))
 
+    def keepHeading(self, key, now, heading):
+        # The heading of the key's hit to come.
+        self._pendingHeadings[key] = (now, heading)
+
+    def pendingHeading(self, key, now):
+        # The heading of the key's hit that came within _PAIRING_TIME before it; None.
+        kept = self._pendingHeadings.pop(key, None)
+        if kept is None or now - kept[0] > _PAIRING_TIME:
+            return None
+        return kept[1]
+
+
+class Tracer(object):
+    # A shell in flight as its tracer tells it (PlayerAvatar.showTracer: where it starts, its velocity, Math.Vector3 in
+    # the world, and gravity), and when and where it ended (PlayerAvatar.stopTracer, explodeProjectile), None before.
+    __slots__ = ('shotID', 'time', 'start', 'velocity', 'gravity', 'endTime', 'endPoint')
+
+    def __init__(self, shotID, time, start, velocity, gravity):
+        self.shotID = shotID
+        self.time = time
+        self.start = start
+        self.velocity = velocity
+        self.gravity = gravity
+        self.endTime = None
+        self.endPoint = None
+
+    def _flight(self, point):
+        # Seconds the shell flies to above the world point: its horizontal velocity stays; None when it flies straight
+        # up or down.
+        flat = math.hypot(self.velocity.x, self.velocity.z)
+        if flat < 1e-3:
+            return None
+        return math.hypot(point.x - self.start.x, point.z - self.start.z) / flat
+
+    def velocityAt(self, point):
+        # The shell's velocity where its way passes the world point: gravity bends it down; None.
+        flight = self._flight(point)
+        if flight is None:
+            return None
+        return Math.Vector3(self.velocity.x, self.velocity.y - self.gravity * flight, self.velocity.z)
+
+    def missOf(self, point):
+        # Metres the shell's way passes the world point by; None.
+        flight = self._flight(point)
+        if flight is None:
+            return None
+        position = self.start + self.velocity * flight - Math.Vector3(0.0, self.gravity * flight * flight * 0.5, 0.0)
+        return (point - position).length
+
 
 class Tracers(object):
     # The shells in flight by shooter: their tracers.
 
     def __init__(self):
-        # {shooter id: [(server time, start, velocity, gravity)]}
+        # {shooter id: [Tracer]}
         self._tracers = {}
 
     def reset(self):
         self._tracers = {}
 
-    def add(self, shooterID, now, start, velocity, gravity):
+    def add(self, shooterID, shotID, now, start, velocity, gravity):
         # A tracer (start and velocity: Math.Vector3); those older than _TRACER_TIME are dropped.
         for otherID in list(self._tracers):
-            tracers = [tracer for tracer in self._tracers[otherID] if now - tracer[0] <= _TRACER_TIME]
+            tracers = [tracer for tracer in self._tracers[otherID] if now - tracer.time <= _TRACER_TIME]
             if tracers:
                 self._tracers[otherID] = tracers
             else:
                 del self._tracers[otherID]
-        self._tracers.setdefault(shooterID, []).append((now, start, velocity, gravity))
+        self._tracers.setdefault(shooterID, []).append(Tracer(shotID, now, start, velocity, gravity))
 
-    def nearest(self, shooterID, target):
-        # (metres the way passes the world point by, the shell's velocity there) of the shooter's tracer whose way
-        # passes the point nearest; None without one. The shell flies on a parabola: its horizontal velocity stays,
-        # gravity bends it down.
-        best = None
-        for _, origin, velocity, gravity in self._tracers.get(shooterID, ()):
-            flat = math.hypot(velocity.x, velocity.z)
-            if flat < 1e-3:
-                continue
-            flight = math.hypot(target.x - origin.x, target.z - origin.z) / flat
-            position = origin + velocity * flight - Math.Vector3(0.0, gravity * flight * flight * 0.5, 0.0)
-            miss = (target - position).length
-            if best is None or miss < best[0]:
-                best = (miss, Math.Vector3(velocity.x, velocity.y - gravity * flight, velocity.z))
-        return best
+    def end(self, shotID, now, point):
+        # The tracer's shell ended (it hit, burst or flew out of the client's sight): when and where, in the world.
+        for tracers in self._tracers.values():
+            for tracer in tracers:
+                if tracer.shotID == shotID and tracer.endTime is None:
+                    tracer.endTime, tracer.endPoint = now, point
+                    return
+
+    def forHit(self, shooterID, now, point):
+        # The shooter's tracer of the shell that hit the world point (the hit point, a splash's center): the one that
+        # ended within _TRACER_END_TIME before, nearest the point, within _TRACER_END_MISS (the server ends the shell
+        # just before it tells the hit, in the same frame mostly); else the one still in flight whose way passes the
+        # point nearest, within _TRACER_MISS; None.
+        tracers = self._tracers.get(shooterID, ())
+        ended = [((tracer.endPoint - point).length, tracer) for tracer in tracers
+                 if tracer.endTime is not None and now - tracer.endTime <= _TRACER_END_TIME]
+        ended = [item for item in ended if item[0] <= _TRACER_END_MISS]
+        if ended:
+            return min(ended, key=lambda item: item[0])[1]
+        flying = [(tracer.missOf(point), tracer) for tracer in tracers if tracer.endTime is None]
+        flying = [item for item in flying if item[0] is not None and item[0] <= _TRACER_MISS]
+        return min(flying, key=lambda item: item[0])[1] if flying else None
 
 
-def shotDirection(tracers, attackerID, matrix, point):
-    # The shell's direction at the point (HitPoint) in the point's part space, from the attacker's tracer whose way
-    # passes the point nearest (within _TRACER_MISS); () without one. matrix: the part's world matrix (Math.Matrix,
-    # inverted here).
-    start, end = Math.Vector3(*point.start), Math.Vector3(*point.end)
-    best = tracers.nearest(attackerID, matrix.applyPoint((start + end) * 0.5))
-    if best is None or best[0] > _TRACER_MISS:
+def _direction(value):
+    # A Math.Vector3 as a unit direction (x, y, z) to _DIRECTION_DECIMALS; () for none.
+    if value is None or value.length < 1e-6:
         return ()
-    matrix.invert()
-    direction = matrix.applyVector(best[1])
+    direction = Math.Vector3(value.x, value.y, value.z)
     direction.normalise()
-    return tuple(round(value, _DIRECTION_DECIMALS) for value in (direction.x, direction.y, direction.z))
+    return tuple(round(item, _DIRECTION_DECIMALS) for item in (direction.x, direction.y, direction.z))
+
+
+def hitPointInWorld(matrix, point):
+    # The middle of the point's way through the armor (HitPoint) in the world: Math.Vector3. matrix: the part's world
+    # matrix (Math.Matrix).
+    return matrix.applyPoint((Math.Vector3(*point.start) + Math.Vector3(*point.end)) * 0.5)
+
+
+def armorWay(matrix, point):
+    # The point's way through the armor (HitPoint) in the world: Math.Vector3. matrix: the part's world matrix.
+    return matrix.applyVector(Math.Vector3(*point.end) - Math.Vector3(*point.start))
+
+
+def yawDirection(yaw):
+    # The world direction of a heading (radians, as Math.Matrix.yaw: 0 along +z, turning towards +x): Math.Vector3.
+    return Math.Vector3(math.sin(yaw), 0.0, math.cos(yaw))
+
+
+def shotDirection(tracer, matrix, point):
+    # The shell's direction at the point (HitPoint) in the point's part space, from its tracer; () without one.
+    # matrix: the part's world matrix (Math.Matrix).
+    velocity = tracer.velocityAt(hitPointInWorld(matrix, point)) if tracer is not None else None
+    if velocity is None:
+        return ()
+    inverse = Math.Matrix(matrix)
+    inverse.invert()
+    return _direction(inverse.applyVector(velocity))
+
+
+def shotStart(tracer):
+    # Where the shell was fired, in the world: (x, y, z), its tracer's start; None without a tracer.
+    return vector(tracer.start) if tracer is not None else None
+
+
+def shotVector(tracer, hitDirection=None):
+    # The shell's direction when it was fired, in the world: (x, y, z), its tracer's start velocity. Without a tracer
+    # only its horizontal direction is known, the same all its way (gravity pulls it down only): from a direction at
+    # the hit (hitDirection, Math.Vector3: the way through the armor, the hit's heading), height 0. None.
+    if tracer is not None:
+        return _direction(tracer.velocity) or None
+    if hitDirection is None:
+        return None
+    return _direction(Math.Vector3(hitDirection.x, 0.0, hitDirection.z)) or None

@@ -12,7 +12,9 @@ without damage).
   (snapshots.py): each vehicle the client knows of, alive, as its minimap finds it (matrix_factory: the vehicle's
   entity when the client sees it, else the arena's positions), added to the catalog the same way; where it is, its
   hull's heading (the entity's matrix) and its turret's (the turret's node) when the client sees it, the camera's
-  heading (its inverse view matrix) on the player's vehicle. The client decodes its
+  heading (its inverse view matrix) on the player's vehicle, when it was taken, the hit's time, and the hit: its
+  shooter and target by their index in the catalog, the shot's data from the hit's tracer (where the shell was fired,
+  its direction then), without one its horizontal direction from the way through the armor. The client decodes its
   points (DamageFromShotDecoder.parseHitPoint, by the parts of the vehicle's collision model); the hit gets the
   distance between its vehicles when the client sees the shooter, the battle time, the target's pose (its turret,
   gun, hull on its chassis and steered wheels, as the client shows them). A splash keeps where the shell burst, in
@@ -22,8 +24,11 @@ without damage).
   sends no battle event of a shell without damage or crits, and the event replaces this mode when it comes.
 - PlayerAvatar.onBattleEvents, showVehicleDamageInfo, showOwnVehicleHitDirection: more about the hit of the same
   vehicle (hit_parser.HitPairing), the mechanic shot mode among it. The client tells which modules it damaged only on
-  the player's own vehicle.
-- PlayerAvatar.showTracer: the shells in flight, for the shell's direction at the first point.
+  the player's own vehicle. The heading of a hit on the player's vehicle (showOwnVehicleHitDirection: every such hit
+  has it, of a shooter the client does not see too) is the shot's horizontal direction when the snapshot's hit has
+  none.
+- PlayerAvatar.showTracer, stopTracer, explodeProjectile: the shells in flight and where they ended, for the hit's
+  tracer (hit_parser.Tracers): the shell's direction at the first point, where it was fired and its direction then.
 """
 import logging
 
@@ -38,7 +43,7 @@ from vehicle_systems.tankStructure import TankPartIndexes, TankPartNames
 
 from gui.mods.sagtary_armor_hits.data import hit_parser, vehicle_catalog
 from gui.mods.sagtary_armor_hits.data.hits import ownShellIsGold
-from gui.mods.sagtary_armor_hits.data.snapshots import PositionSource, Snapshot, SnapshotVehicle
+from gui.mods.sagtary_armor_hits.data.snapshots import PositionSource, Snapshot, SnapshotHit, SnapshotVehicle
 
 _logger = logging.getLogger('sagtary.armor_hits')
 
@@ -128,8 +133,9 @@ def _snapshotVehicle(arena, vehicleID):
                            positionSource=PositionSource.MINIMAP)
 
 
-def _snapshot(arena, catalog, playerVehicleID):
-    # (the catalog, the Snapshot) of the vehicles the client knows now, each added to the catalog first.
+def _snapshot(arena, catalog, playerVehicleID, battleTime, hit):
+    # (the catalog, the Snapshot) of the vehicles the client knows now, each added to the catalog first, and of the hit
+    # (SnapshotHit); battleTime: seconds since the battle started.
     vehicles = []
     for vehicleID in sorted(arena.vehicles):
         vehicle = _snapshotVehicle(arena, vehicleID)
@@ -138,7 +144,8 @@ def _snapshot(arena, catalog, playerVehicleID):
         catalog, index = vehicle_catalog.withVehicle(catalog, vehicle_catalog.playerVehicle(arena, vehicleID))
         vehicles.append(vehicle.replace(vehicleIndex=index,
                                         cameraYaw=_cameraYaw() if vehicleID == playerVehicleID else None))
-    return catalog, Snapshot(vehicles=tuple(sorted(vehicles, key=lambda vehicle: vehicle.vehicleIndex)))
+    vehicles = tuple(sorted(vehicles, key=lambda vehicle: vehicle.vehicleIndex))
+    return catalog, Snapshot(time=battleTime, vehicles=vehicles, hits=(hit,))
 
 
 def _vehiclePose(vehicle):
@@ -194,6 +201,8 @@ class HitCollector(object):
             (PlayerAvatar, 'showVehicleDamageInfo', self._onDamageInfo),
             (PlayerAvatar, 'showOwnVehicleHitDirection', self._onHitDirection),
             (PlayerAvatar, 'showTracer', self._onTracer),
+            (PlayerAvatar, 'stopTracer', self._onTracerEnd),
+            (PlayerAvatar, 'explodeProjectile', self._onTracerEnd),
         )
 
     def install(self):
@@ -230,46 +239,64 @@ class HitCollector(object):
                 catalog, vehicle_catalog.playerVehicle(player.arena, attackerID))
         catalog, targetIndex = vehicle_catalog.withVehicle(
             catalog, vehicle_catalog.playerVehicle(player.arena, vehicle.id))
-        try:
-            catalog, snapshot = _snapshot(player.arena, catalog, getattr(player, 'playerVehicleID', None))
-        except Exception:
-            _logger.exception('hits: no snapshot in battle %s', battle.battleId)
-            snapshot = None
+        # The hit and its snapshot have one time.
+        battleTime, now = _battleTime(player.arena), BigWorld.serverTime()
+        key = (field, otherID)
+        # The hit's tracer, found at the hit's world point; a direction at the hit when there is no tracer.
+        tracer, hitDirection = None, None
         if call.name == 'showDamageFromShot':
             hit = hit_parser.shotHit(field, call.get('damage'), _decodedPoints(vehicle, call.get('hitPoints')))
-            if hit.vehiclePoints:
-                hit = hit.replace(shotDirection=self._shotDirection(vehicle, attackerID, hit.vehiclePoints[0]))
+            point = hit.vehiclePoints[0] if hit.vehiclePoints else None
+            matrix = _partMatrix(vehicle, point.tankPartIndex) if point is not None else None
+            if matrix is not None:
+                tracer = self._tracers.forHit(attackerID, now, hit_parser.hitPointInWorld(matrix, point))
+                hit = hit.replace(shotDirection=hit_parser.shotDirection(tracer, matrix, point))
+                hitDirection = hit_parser.armorWay(matrix, point)
             if field == 'dealtHits':
                 hit = hit.replace(isGoldShell=_ownShellIsGold(player, hit.shellType),
-                                  mechanicShotMode=hit_parser.switcherShotMode(hit.shellType, BigWorld.serverTime(),
+                                  mechanicShotMode=hit_parser.switcherShotMode(hit.shellType, now,
                                                                                _lastCalibratedShot(attackerID)))
         else:
             center = call.get('center')
             hit = hit_parser.splashHit(field, call.get('damage'),
                                       _chassisPoint(vehicle, center) if center is not None else ())
-        hit = hit.replace(time=_battleTime(player.arena), shooterVehicleIndex=shooterIndex,
+            if center is not None:
+                tracer = self._tracers.forHit(attackerID, now, Math.Vector3(center))
+        if tracer is None and hitDirection is None:
+            heading = self._pairing.pendingHeading(key, now)
+            hitDirection = hit_parser.yawDirection(heading) if heading is not None else None
+        snapshotHit = SnapshotHit(shooterVehicleIndex=shooterIndex, targetVehicleIndex=targetIndex,
+                                  shotStartPosition=hit_parser.shotStart(tracer),
+                                  shotVector=hit_parser.shotVector(tracer, hitDirection))
+        try:
+            catalog, snapshot = _snapshot(player.arena, catalog, getattr(player, 'playerVehicleID', None), battleTime,
+                                          snapshotHit)
+        except Exception:
+            _logger.exception('hits: no snapshot in battle %s', battle.battleId)
+            snapshot = None
+        hit = hit.replace(time=battleTime, shooterVehicleIndex=shooterIndex,
                           targetVehicleIndex=targetIndex, distance=_distance(vehicle.id, attackerID),
                           targetPose=_vehiclePose(vehicle),
                           snapshotIndex=len(battle.snapshots) if snapshot is not None else None)
-        key, now = (field, otherID), BigWorld.serverTime()
         hit = self._pairing.withPending(key, hit, now)
         hits = getattr(battle, field) + (hit,)
         self._pairing.noteHit(key, now, battle.battleId, len(hits) - 1)
         snapshots = battle.snapshots + ((snapshot,) if snapshot is not None else ())
         self._store.update(battle.replace(vehicleCatalog=catalog, snapshots=snapshots, **{field: hits}))
 
-    def _shotDirection(self, vehicle, attackerID, point):
-        matrix = _partMatrix(vehicle, point.tankPartIndex)
-        if matrix is None:
-            return ()
-        return hit_parser.shotDirection(self._tracers, attackerID, matrix, point)
-
     def _onTracer(self, call):
         # A shell in flight, not one going on after a ricochet: where it starts and its velocity.
         if call.get('isRicochet'):
             return
-        self._tracers.add(call.get('shooterID'), BigWorld.serverTime(), Math.Vector3(call.get('refStartPoint')),
-                          Math.Vector3(call.get('velocity')), call.get('gravity') or 0.0)
+        self._tracers.add(call.get('shooterID'), call.get('shotID'), BigWorld.serverTime(),
+                          Math.Vector3(call.get('refStartPoint')), Math.Vector3(call.get('velocity')),
+                          call.get('gravity') or 0.0)
+
+    def _onTracerEnd(self, call):
+        # A shell's tracer ended (stopTracer, explodeProjectile): where, in the world, for the hit it may be.
+        point = call.get('endPoint')
+        if point is not None:
+            self._tracers.end(call.get('shotID'), BigWorld.serverTime(), Math.Vector3(point))
 
     def _onBattleEvents(self, call):
         for event in call.get('events') or ():
@@ -293,14 +320,44 @@ class HitCollector(object):
 
     def _onHitDirection(self, call):
         # The crits mask of a shell's hit on the player's vehicle (not a ramming, a fire, ...): the kinds of modules
-        # and crew it damaged. It comes right after the hit, every hit has it.
+        # and crew it damaged; and the hit's heading. It comes right after the hit mostly, every hit has it.
         if call.get('damagedID') != getattr(call.entity, 'playerVehicleID', None):
             return
         if call.get('attackReasonID') != _SHOT_REASON:
             return
+        key = ('receivedHits', call.get('attackerID'))
         crits = hit_parser.hitCrits(call.get('crits'))
         if crits:
-            self._addInfo(('receivedHits', call.get('attackerID')), {'crits': crits})
+            self._addInfo(key, {'crits': crits})
+        heading = call.get('hitDirYaw')
+        if heading is not None:
+            self._addHeading(key, heading)
+
+    def _addHeading(self, key, heading):
+        # The hit's heading: the shot's horizontal direction of the key's last hit within the pairing time when its
+        # snapshot's hit has no direction (no tracer, no points), or kept for the hit to come.
+        now = BigWorld.serverTime()
+        last = self._pairing.lastHit(key, now)
+        battle = self._store.getBattle(last[0]) if last is not None else None
+        if battle is None:
+            self._pairing.keepHeading(key, now, heading)
+            return
+        hit = getattr(battle, key[0])[last[1]]
+        index = hit.snapshotIndex
+        if index is None or not 0 <= index < len(battle.snapshots):
+            return
+        snapshot = battle.snapshots[index]
+        for hitIndex, snapshotHit in enumerate(snapshot.hits):
+            if (snapshotHit.shooterVehicleIndex, snapshotHit.targetVehicleIndex) != (hit.shooterVehicleIndex,
+                                                                                     hit.targetVehicleIndex):
+                continue
+            if snapshotHit.shotVector is None:
+                snapshotHit = snapshotHit.replace(
+                    shotVector=hit_parser.shotVector(None, hit_parser.yawDirection(heading)))
+                hits = snapshot.hits[:hitIndex] + (snapshotHit,) + snapshot.hits[hitIndex + 1:]
+                snapshots = battle.snapshots[:index] + (snapshot.replace(hits=hits),) + battle.snapshots[index + 1:]
+                self._store.update(battle.replace(snapshots=snapshots))
+            return
 
     def _addInfo(self, key, info):
         # Adds the info to the last hit of the key within the pairing time, or keeps it for the hit to come.
