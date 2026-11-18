@@ -8,7 +8,9 @@
   when the list changes (onChanged). The store is not saved by itself; battle_file.py writes and reads it on demand.
 - BattleCollector: adds a Battle to the store when the player enters a battle or starts a replay, with the vehicle
   the player enters it with; adds each vehicle the player gets later in the battle (a respawn, another one chosen
-  before the battle starts) to its vehicle catalog, and writes the winner to it when the round finishes. A battle the
+  before the battle starts) to its vehicle catalog, gives the catalog's players their data again whenever the arena
+  tells a player changed or its list came (a platoon made in the battle, a name or a clan tag the fog of war hid:
+  vehicle_catalog.py), and writes the winner to it when the round finishes. A battle the
   player left before its end gets its winner later, from the battle results the server puts into the service channel
   when the battle ends (onResultReceived); until then it has none (result UNKNOWN). It tells its listeners when the
   player leaves the battle (onBattleLeft, with the battle as it is in the store). A battle that is not to be kept
@@ -276,22 +278,33 @@ class BattleCollector(object):
         self._store.add(battle)
         self._arena = BigWorld.player().arena
         if self._arena is not None:
+            self._arena.onNewVehicleListReceived += self._onVehicleListReceived
+            self._arena.onVehicleAdded += self._onVehicleUpdated
             self._arena.onVehicleUpdated += self._onVehicleUpdated
 
+    def _onVehicleListReceived(self):
+        self._onVehicleUpdated(None)
+
     def _onVehicleUpdated(self, vehicleID):
-        # The arena tells the player's new vehicle before the client shows it: one more vehicle in the catalog; the
-        # player's vehicle (playerVehicleIndex) stays the one the player entered the battle with.
+        # A player changed, or the arena's list came: all the players of the catalog get their data again, as one
+        # player's platoon changes the numbers of the others (the client's arena data provider has them already, it
+        # listens to the arena from before the battle is added). The arena tells the player's new vehicle before the
+        # client shows it: one more vehicle in the catalog; the player's vehicle (playerVehicleIndex) stays the one the
+        # player entered the battle with.
         battle = self._store.getBattle(self._battleId) if self._battleId is not None else None
-        if battle is None or vehicleID != getattr(BigWorld.player(), 'playerVehicleID', None):
+        if battle is None:
             return
-        catalog, _ = vehicle_catalog.withVehicle(battle.vehicleCatalog,
-                                                 vehicle_catalog.playerVehicle(self._arena, vehicleID))
+        catalog = vehicle_catalog.withPlayersNow(battle.vehicleCatalog, self._arena)
+        if vehicleID is not None and vehicleID == getattr(BigWorld.player(), 'playerVehicleID', None):
+            catalog, _ = vehicle_catalog.withVehicle(catalog, vehicle_catalog.playerVehicle(self._arena, vehicleID))
         if catalog != battle.vehicleCatalog:
             self._store.update(battle.replace(vehicleCatalog=catalog))
 
     def _stopFollowing(self):
         if self._arena is not None:
             self._arena.onVehicleUpdated -= self._onVehicleUpdated
+            self._arena.onVehicleAdded -= self._onVehicleUpdated
+            self._arena.onNewVehicleListReceived -= self._onVehicleListReceived
             self._arena = None
 
     def _onRoundFinished(self, winnerTeam, reason, *args):
