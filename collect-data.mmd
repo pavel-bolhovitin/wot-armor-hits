@@ -1,0 +1,166 @@
+%%{init: {"flowchart": {"diagramPadding": 1000}}}%%
+%% Откуда сбор берёт сырые данные и как входы связаны между собой.
+%% Входы: хуки и подписки. Цепочка события: память, поиск в ней, условие, шаги API, сырые данные.
+%% Стрелка — данные идут дальше: в API входит только то, что ему нужно (аргументы вызова, id из памяти, другой API).
+%% API без входа ничего не получает: он стоит правее своего события только для порядка (невидимая связь).
+%% Память — то, что сбор держит между событиями: буферы, текущий бой, стор. Вся память — объекты мода, не WG.
+%% Формы: [[API]], [(память)], {условие}, (сырые данные). Копии одной сущности: тот же id, count — число копий.
+%% Искусственных событий (таймер, сохранение), в которых читался бы API, сейчас нет.
+flowchart LR
+
+  subgraph HOOKS["Хуки: вызовы сервера"]
+    H1["Vehicle.showDamageFromShot<br/>Vehicle.showDamageFromExplosion<br/>хит"]
+    H3["PlayerAvatar.onBattleEvents<br/>события боя"]
+    H4["PlayerAvatar.showVehicleDamageInfo<br/>повреждение моего танка"]
+    H5["PlayerAvatar.showOwnVehicleHitDirection<br/>попадание по мне"]
+    H6["PlayerAvatar.showTracer<br/>трассер"]
+    H7["PlayerAvatar.stopTracer<br/>PlayerAvatar.explodeProjectile<br/>конец трассера"]
+  end
+
+  subgraph SUBS["Подписки"]
+    S1["g_playerEvents.onAvatarReady<br/>вход в бой"]
+    S2["g_playerEvents.onRoundFinished<br/>конец боя"]
+    S3["g_playerEvents.onAvatarBecomeNonPlayer<br/>выход из боя"]
+    S4["arena.onNewVehicleListReceived<br/>arena.onVehicleAdded<br/>arena.onVehicleUpdated<br/>игроки"]
+    S5["serviceChannel.onChatMessageReceived<br/>результаты боя"]
+  end
+
+  %% Хит и снапшот: один вызов
+  M1a[("Стор мода: BattleStore<br/>битвы сессии в памяти, до лимита")]
+  F1a["найти бой по arenaUniqueID"]
+  C1a{"нашли?"}
+  A1a[["API: BigWorld.serverTime()<br/>arena.period"]]
+  A1b[["API: arena.vehicles<br/>arenaDP.getVehicleInfo<br/>entity.typeDescriptor"]]
+  A1c[["API: DamageFromShotDecoder.parseHitPoint<br/>appearance.collisions<br/>appearance.compoundModel.node<br/>vehicle.getAimParams()"]]
+  A1d[["API, мой хит: ammo.getCurrentShellCD()<br/>vehicleTypeDescriptor<br/>shellParamsSwitcherController"]]
+  R1a("Hit<br/>attackerID, vehicleID, damage, hitPoints, center<br/>serverTime, period, periodEndTime, periodLength<br/>name, clanAbbrev, team, vehicleType, squadIndex, typeDescriptor<br/>part, effect, start, end, hitType, shellTypeIndex, caliber<br/>part matrix, turretYaw, gunPitch<br/>currentShellCD, lastActiveShotTimestamp")
+  M1b[("Стор мода: BattleStore<br/>битвы сессии в памяти, до лимита")]
+  M2a[("Временная память HitCollector: HitPairing<br/>последние хиты: указатель на хит в сторе, 1.5 с")]
+  H1 --> M1a --> F1a --> C1a -->|да| R1a
+  C1a ~~~ A1a
+  C1a -->|из вызова| A1b
+  C1a -->|из вызова| A1c
+  C1a -->|из вызова| A1d
+  A1a --> R1a
+  A1b --> R1a
+  A1c --> R1a
+  A1d --> R1a
+  R1a -->|записать| M1b
+  R1a -->|записать| M2a
+
+  A2t[["API: BigWorld.serverTime()<br/>arena.period"]]
+  A2p[["API: arena.vehicles<br/>arenaDP.getVehicleInfo<br/>entity.typeDescriptor"]]
+  A2a[["API: BigWorld.entities<br/>arena.positions<br/>BigWorld.camera()"]]
+  R2a("Snapshot<br/>serverTime, period<br/>vehicleID, isAlive, vehicleType<br/>position, matrix.yaw, turret matrix.yaw<br/>arena.positions<br/>camera invViewMatrix.yaw")
+  C1a -->|да| R2a
+  C1a ~~~ A2t
+  C1a ~~~ A2p
+  A2p -->|танки арены| A2a
+  A2t --> R2a
+  A2a --> R2a
+
+  %% Хит + трассер
+  M3a[("Временная память HitCollector: Tracers<br/>трассеры стрелков за 10 с")]
+  F3a["найти трассер стрелка:<br/>закончился у точки хита,<br/>иначе летит мимо неё"]
+  C3a{"нашли?"}
+  R5a("Hit tracer<br/>refStartPoint, velocity, gravity<br/>endPoint")
+  C1a -->|да| M3a --> F3a
+  A1c -->|точка хита| F3a
+  F3a --> C3a -->|да| R5a
+
+  %% Хит + события, пришедшие раньше хита
+  M4a[("Временная память HitCollector: HitPairing<br/>ждущие события: пришли раньше хита, 1.5 с")]
+  F4a["найти по стороне и танку,<br/>не старше 1.5 с"]
+  C4a{"нашли?"}
+  R6a("Hit battle events, id=6, count=2<br/>eventType, targetID, details<br/>critsCount, shellTypeID, isGold<br/>attackReasonID, mechanicShot")
+  R7a("Hit damage info, id=7, count=2<br/>vehicleID, entityID<br/>damageIndex, extraIndex, extras.name")
+  R8a("Hit direction, id=8, count=2<br/>attackerID, damagedID, attackReasonID<br/>crits, hitDirYaw")
+  C1a -->|да| M4a --> F4a --> C4a -->|да| R6a
+  C4a -->|да| R7a
+  C4a -->|да| R8a
+
+  %% Трассер
+  A3a[["API: BigWorld.serverTime()"]]
+  R3a("Tracer<br/>shooterID, shotID, isRicochet<br/>refStartPoint, velocity, gravity<br/>serverTime")
+  M3b[("Временная память HitCollector: Tracers<br/>трассеры стрелков за 10 с")]
+  H6 --> R3a
+  H6 ~~~ A3a
+  A3a --> R3a
+  R3a -->|записать| M3b
+
+  %% Конец трассера
+  M3c[("Временная память HitCollector: Tracers<br/>трассеры стрелков за 10 с")]
+  F3b["найти трассер по shotID"]
+  C3b{"нашли?"}
+  R4a("Tracer end<br/>shotID, endPoint, serverTime")
+  M3d[("Временная память HitCollector: Tracers<br/>трассеры стрелков за 10 с")]
+  H7 --> M3c --> F3b --> C3b -->|да| R4a -->|записать| M3d
+
+  %% События после хита: события боя, повреждения, попадание по мне
+  A7a[["API: vehicleTypeDescriptor.extras"]]
+  M2b[("Временная память HitCollector: HitPairing<br/>последние хиты: указатель на хит в сторе, 1.5 с")]
+  F2a["найти последний хит<br/>по стороне и танку,<br/>не старше 1.5 с"]
+  C2a{"нашли?"}
+  M1c[("Стор мода: BattleStore<br/>битвы сессии в памяти, до лимита")]
+  F1b["взять хит по индексу,<br/>его снапшот"]
+  R6b("Hit battle events, id=6, count=2<br/>eventType, targetID, details<br/>critsCount, shellTypeID, isGold<br/>attackReasonID, mechanicShot")
+  R7b("Hit damage info, id=7, count=2<br/>vehicleID, entityID<br/>damageIndex, extraIndex, extras.name")
+  R8b("Hit direction, id=8, count=2<br/>attackerID, damagedID, attackReasonID<br/>crits, hitDirYaw")
+  M4b[("Временная память HitCollector: HitPairing<br/>ждущие события: пришли раньше хита, 1.5 с")]
+  H3 --> M2b
+  H4 -->|из вызова| A7a --> M2b
+  H5 --> M2b
+  M2b --> F2a --> C2a -->|да| M1c --> F1b
+  F1b --> R6b
+  F1b --> R7b
+  F1b --> R8b
+  C2a -->|нет: ждать хит| M4b
+
+  %% Начало боя
+  A9a[["API: BigWorld.player()"]]
+  A9b[["API: arena.vehicles<br/>arenaDP.getVehicleInfo<br/>entity.typeDescriptor"]]
+  A9c[["API: BattleReplay.isPlaying()<br/>time.time()"]]
+  R9a("Battle start<br/>arenaUniqueID, arenaTypeID, arenaGuiType<br/>playerVehicleID, name, team<br/>isPlaying, time<br/>vehicleType, clanAbbrev, squadIndex")
+  M1d[("Стор мода: BattleStore<br/>битвы сессии в памяти, до лимита")]
+  M5a[("Временная память BattleCollector<br/>id текущего боя и его арена")]
+  S1 -->|момент| R9a
+  S1 ~~~ A9a
+  S1 ~~~ A9c
+  A9a -->|арена, мой танк| A9b
+  A9a --> R9a
+  A9b --> R9a
+  A9c --> R9a
+  R9a -->|записать| M1d
+  R9a -->|записать| M5a
+
+  %% Игроки
+  M5b[("Временная память BattleCollector<br/>id текущего боя и его арена")]
+  M1e[("Стор мода: BattleStore<br/>битвы сессии в памяти, до лимита")]
+  F5a["найти текущий бой"]
+  C5a{"нашли?"}
+  A10a[["API: arena.vehicles<br/>arenaDP.getVehicleInfo<br/>entity.typeDescriptor"]]
+  R10a("Players<br/>vehicleID, name, clanAbbrev, team<br/>squadIndex, vehicleType, typeDescriptor")
+  S4 --> M5b --> M1e --> F5a --> C5a -->|да: игроки каталога| A10a --> R10a
+
+  %% Конец боя
+  M5c[("Временная память BattleCollector<br/>id текущего боя и его арена")]
+  M1f[("Стор мода: BattleStore<br/>битвы сессии в памяти, до лимита")]
+  F5b["найти текущий бой"]
+  C5b{"нашли?"}
+  R11a("Battle end<br/>winnerTeam, reason")
+  S2 --> M5c --> M1f --> F5b --> C5b -->|да| R11a
+
+  %% Поздний результат
+  M1g[("Стор мода: BattleStore<br/>битвы сессии в памяти, до лимита")]
+  F1c["найти бой по arenaUniqueID<br/>без победителя"]
+  C1b{"нашли?"}
+  R12a("Late result<br/>type, arenaUniqueID, isWinner, team")
+  S5 --> M1g --> F1c --> C1b -->|да| R12a
+
+  %% Без сырых данных
+  X["Без сырых данных: сброс памяти Tracers, HitPairing,<br/>текущего боя, автосейв"]
+  S3 -.-> X
+
+  %% Сильнее скругление у сырых данных
+  classDef raw rx:18,ry:18
+  class R1a,R2a,R5a,R6a,R7a,R8a,R3a,R4a,R6b,R7b,R8b,R9a,R10a,R11a,R12a raw

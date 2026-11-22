@@ -28,6 +28,12 @@ BATTLES_LIMIT = 50
 # the files put there are loaded when the hangar shows first), relative to the game folder.
 BATTLE_FILES_DIR = 'mods/sagtary_armor_hits/hits'
 
+# Version 2 (collect/, store/), beside the current code, relative to the game folder: its battle files (one file per
+# battle, written like BATTLE_FILES_DIR's) and its event log (the raw data of the calls it handles, one JSON Lines file
+# per battle, with the "debug" setting).
+V2_BATTLE_FILES_DIR = 'mods/sagtary_armor_hits/v2/battles'
+V2_EVENTS_DIR = 'mods/sagtary_armor_hits/v2/debug_events'
+
 # Id of the entry in the mods list (ModsList API, optional).
 LOBBY_BUTTON_ID = 'sagtary_armor_hits'
 # Path in the game resources; the file is resources/gui/maps/sagtary_armor_hits/icon.png in this repo.
