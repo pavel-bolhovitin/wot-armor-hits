@@ -7,7 +7,7 @@
       "hits": [...],                    # hits.py
       "tracers": [...]                  # tracers.py
     }
-the battle and its arrays as BattleData has them (battle_data.py).
+the battle and its arrays as battle.Battle has them.
 
 BattleFiles keeps one file per battle in its folder, named by the battle's arenaUniqueID (FILE_NAME): a battle written
 again (its results came after the player left it, a reconnect to it) writes over its own file. The id is the
@@ -32,11 +32,11 @@ class BattleFiles(object):
         self._folder = folder
         self._appVersion = appVersion
 
-    def write(self, data):
-        # Writes the battle (BattleData) to its file; the file's path.
-        path = os.path.join(self._folder, FILE_NAME % data.battle['arenaUniqueID'])
+    def write(self, battle):
+        # Writes the battle (battle.Battle) to its file; the file's path.
+        path = os.path.join(self._folder, FILE_NAME % battle.record['arenaUniqueID'])
         content = OrderedDict((('formatVersion', FORMAT_VERSION), ('appVersion', self._appVersion)))
-        content.update(data.toDict())
+        content.update(battle.toDict())
         try:
             if not os.path.isdir(self._folder):
                 os.makedirs(self._folder)

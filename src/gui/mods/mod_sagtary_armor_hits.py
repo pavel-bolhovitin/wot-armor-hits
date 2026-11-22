@@ -41,7 +41,8 @@ try:
     from gui.mods.sagtary_armor_hits import settings
     from gui.mods.sagtary_armor_hits.collect.collector import Collector
     from gui.mods.sagtary_armor_hits.collect.event_log import EventLog
-    from gui.mods.sagtary_armor_hits.config import BATTLE_FILES_DIR, V2_BATTLE_FILES_DIR, V2_EVENTS_DIR
+    from gui.mods.sagtary_armor_hits.config import (BATTLE_FILES_DIR, V2_BATTLE_FILES_DIR, V2_BATTLES_LIMIT,
+                                                    V2_EVENTS_DIR)
     from gui.mods.sagtary_armor_hits.data import battle_modes
     from gui.mods.sagtary_armor_hits.data.battle_file import BattleFileError, BattleFiles
     from gui.mods.sagtary_armor_hits.data.battles import BattleCollector, BattleStore
@@ -49,6 +50,7 @@ try:
     from gui.mods.sagtary_armor_hits.data.hit_collector import HitCollector
     from gui.mods.sagtary_armor_hits.data.hooks import ClientHooks
     from gui.mods.sagtary_armor_hits.store import battle_file as v2_battle_file
+    from gui.mods.sagtary_armor_hits.store.battles import BattleStore as V2BattleStore
     from gui.mods.sagtary_armor_hits.views.hits.hits_screen import HitsScreen
     from gui.mods.sagtary_armor_hits.views.lobby_button.lobby_button import LobbyButton
 
@@ -63,7 +65,8 @@ try:
     _hitCollector = HitCollector(_battleStore, _hooks)
     # Version 2, beside the current code: the battle the player is in, by its own rules, in files of its own; its event
     # log with the "debug" setting. Nothing reads its files yet.
-    _collector = Collector(_hooks, v2_battle_file.BattleFiles(V2_BATTLE_FILES_DIR, __version__),
+    _collector = Collector(_hooks, V2BattleStore(V2_BATTLES_LIMIT),
+                           v2_battle_file.BattleFiles(V2_BATTLE_FILES_DIR, __version__),
                            EventLog(V2_EVENTS_DIR, lambda: _settings.values['debug']), _isSavedV2)
     # The battle files of the hits screen's save and load buttons.
     _battleFiles = BattleFiles(BATTLE_FILES_DIR, __version__)

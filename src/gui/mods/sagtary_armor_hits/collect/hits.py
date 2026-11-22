@@ -10,6 +10,7 @@ import BigWorld
 from Vehicle import Vehicle
 from VehicleEffects import DamageFromShotDecoder
 
+from gui.mods.sagtary_armor_hits.collect.current_battle import currentBattle
 from gui.mods.sagtary_armor_hits.collect.plain import plain
 from gui.mods.sagtary_armor_hits.collect.vehicle_state import readVehicleState
 from gui.mods.sagtary_armor_hits.store.hits import decodedHitPoint, explosionHit, hitPoint, shotHit
@@ -52,12 +53,12 @@ def _decodedHitPoints(vehicle, hitPoints):
 
 class HitCollector(object):
 
-    def __init__(self, hooks, eventLog, current):
-        # hooks: data/hooks.ClientHooks; eventLog: event_log.EventLog; current(): the BattleData of the battle the
-        # player is in, None out of battle.
+    def __init__(self, hooks, eventLog, store):
+        # hooks: data/hooks.ClientHooks; eventLog: event_log.EventLog; store: store/battles.BattleStore, the battle the
+        # player is in is there (current_battle.py).
         self._hooks = hooks
         self._log = eventLog
-        self._current = current
+        self._store = store
         # (class, method name, handler) of the client's methods listened to.
         self._listened = (
             (Vehicle, 'showDamageFromShot', self._onShowDamageFromShot),
@@ -76,11 +77,11 @@ class HitCollector(object):
         # A shell hit a vehicle.
         vehicle = call.entity
         self._log.write(call.name, call.arguments(), vehicle.id)
-        data = self._current()
-        if data is None:
+        current = currentBattle(self._store)
+        if current is None:
             return
         attackerID, hitPoints = call.get('attackerID'), call.get('hitPoints')
-        data.hits.append(shotHit(
+        current.hits.append(shotHit(
             serverTime=BigWorld.serverTime(),
             vehicleID=vehicle.id,
             attackerID=attackerID,
@@ -101,11 +102,11 @@ class HitCollector(object):
         # A high explosive shell burst near a vehicle or on it.
         vehicle = call.entity
         self._log.write(call.name, call.arguments(), vehicle.id)
-        data = self._current()
-        if data is None:
+        current = currentBattle(self._store)
+        if current is None:
             return
         attackerID = call.get('attackerID')
-        data.hits.append(explosionHit(
+        current.hits.append(explosionHit(
             serverTime=BigWorld.serverTime(),
             vehicleID=vehicle.id,
             attackerID=attackerID,

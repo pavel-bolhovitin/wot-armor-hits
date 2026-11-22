@@ -1,6 +1,11 @@
 # -*- coding: utf-8 -*-
 """The battle: one record a battle file, the player's avatar when the battle starts. The only record that changes
-later: its start and end, its round's end, its battle results."""
+later: its start and end, its round's end, its battle results.
+
+Battle: one battle in memory, as its file keeps it: its record and its arrays, each array in the order the calls
+came. A new entity is one more array of it, in __init__ and toDict."""
+from collections import OrderedDict
+
 from gui.mods.sagtary_armor_hits.store.record import record
 
 BATTLE_FIELDS = (
@@ -21,13 +26,17 @@ BATTLE_FIELDS = (
     ('team', 0),                # the player's team
     ('isReplay', False),        # BattleReplay.isPlaying(): a replay watched, not a battle played
     ('roundFinished', None),    # g_playerEvents.onRoundFinished: {ROUND_FINISHED_FIELDS}; None until it comes
-    ('battleResults', None),    # the battle results of the service channel (its message's data, all of it); None until
-                                # they come
+    ('battleResults', None),    # the battle results of the service channel: {BATTLE_RESULTS_FIELDS}; None until they
+                                # come
 )
 
 ROUND_FINISHED_FIELDS = (       # g_playerEvents.onRoundFinished
     ('winnerTeam', 0),          # INT8: the team that won, 0 for a draw
     ('reason', 0),              # UINT8: constants.FINISH_REASON
+)
+
+BATTLE_RESULTS_FIELDS = (       # the data of the service channel's message SYS_MESSAGE_TYPE.battleResults
+    ('isWinner', None),         # the player's team: 1 won, 0 a draw, -1 lost
 )
 
 
@@ -37,3 +46,24 @@ def battle(**values):
 
 def roundFinished(**values):
     return record(ROUND_FINISHED_FIELDS, values)
+
+
+def battleResults(**values):
+    return record(BATTLE_RESULTS_FIELDS, values)
+
+
+class Battle(object):
+    __slots__ = ('record', 'hits', 'tracers')
+
+    def __init__(self, battleRecord):
+        self.record = battleRecord  # battle()
+        self.hits = []              # hits.shotHit, hits.explosionHit
+        self.tracers = []           # tracers.showTracer, tracers.stopTracer, tracers.explodeProjectile
+
+    def toDict(self):
+        # The battle as its file keeps it (battle_file.py).
+        return OrderedDict((
+            ('battle', self.record),
+            ('hits', self.hits),
+            ('tracers', self.tracers),
+        ))

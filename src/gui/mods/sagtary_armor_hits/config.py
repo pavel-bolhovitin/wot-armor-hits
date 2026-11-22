@@ -33,6 +33,8 @@ BATTLE_FILES_DIR = 'mods/sagtary_armor_hits/hits'
 # per battle, with the "debug" setting).
 V2_BATTLE_FILES_DIR = 'mods/sagtary_armor_hits/v2/battles'
 V2_EVENTS_DIR = 'mods/sagtary_armor_hits/v2/debug_events'
+# The most battles version 2 keeps in memory (store/battles.BattleStore); an older one stays only in its file.
+V2_BATTLES_LIMIT = 50
 
 # Id of the entry in the mods list (ModsList API, optional).
 LOBBY_BUTTON_ID = 'sagtary_armor_hits'
