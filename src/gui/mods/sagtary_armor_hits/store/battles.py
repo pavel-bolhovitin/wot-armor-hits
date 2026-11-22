@@ -21,7 +21,7 @@ class BattleStore(object):
 
     def add(self, battle):
         # A battle the player entered: the newest one. A battle of the same id is replaced.
-        arenaUniqueID = battle.record['arenaUniqueID']
+        arenaUniqueID = battle.arenaUniqueID
         self._battles.pop(arenaUniqueID, None)
         self._battles[arenaUniqueID] = battle
         while len(self._battles) > self._limit:

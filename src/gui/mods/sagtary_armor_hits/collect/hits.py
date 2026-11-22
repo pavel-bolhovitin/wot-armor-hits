@@ -81,7 +81,7 @@ class HitCollector(object):
         if current is None:
             return
         attackerID, hitPoints = call.get('attackerID'), call.get('hitPoints')
-        current.hits.append(shotHit(
+        current.addHit(shotHit(
             serverTime=BigWorld.serverTime(),
             vehicleID=vehicle.id,
             attackerID=attackerID,
@@ -106,7 +106,7 @@ class HitCollector(object):
         if current is None:
             return
         attackerID = call.get('attackerID')
-        current.hits.append(explosionHit(
+        current.addHit(explosionHit(
             serverTime=BigWorld.serverTime(),
             vehicleID=vehicle.id,
             attackerID=attackerID,

@@ -1,29 +1,29 @@
 # -*- coding: utf-8 -*-
-"""The state of a vehicle as the client has it at a call: what a hit keeps of its two vehicles (hits.py)."""
-from gui.mods.sagtary_armor_hits.store.record import record
+"""The state of a vehicle as the client has it at a call: what a hit keeps of its two vehicles (hits.py).
 
-VEHICLE_STATE_FIELDS = (
-    ('id', 0),                  # the vehicle's entity id: its arena vehicleID
-    ('isAlive', None),          # Vehicle.isAlive()
-    ('health', None),           # Vehicle.health
-    ('position', None),         # Vehicle.position, in the world
-    ('matrix', None),           # Vehicle.matrix, in the world
-    ('aimParams', None),        # Vehicle.getAimParams(): turret yaw, gun pitch; None without its model
-    ('partMatrices', None),     # {PART_MATRICES_FIELDS}; None without its model
-)
-
-PART_MATRICES_FIELDS = (        # the world matrix of each part's node the client puts the hit effects on (its points'
-                                # space), compoundModel.node; None when the client has none
-    ('chassis', None),
-    ('hull', None),
-    ('turret', None),
-    ('gun', None),
-)
+Each function makes one record from all its fields, in the file's order: a field missing or unknown is a TypeError."""
+from collections import OrderedDict
 
 
-def vehicleState(**values):
-    return record(VEHICLE_STATE_FIELDS, values)
+def vehicleState(id, isAlive, health, position, matrix, aimParams, partMatrices):
+    # A vehicle at a call; a value the client cannot tell is None.
+    return OrderedDict((
+        ('id', id),                         # the vehicle's entity id: its arena vehicleID
+        ('isAlive', isAlive),               # Vehicle.isAlive()
+        ('health', health),                 # Vehicle.health
+        ('position', position),             # Vehicle.position, in the world
+        ('matrix', matrix),                 # Vehicle.matrix, in the world
+        ('aimParams', aimParams),           # Vehicle.getAimParams(): turret yaw, gun pitch; None without its model
+        ('partMatrices', partMatrices),     # partMatrices(); None without its model
+    ))
 
 
-def partMatrices(**values):
-    return record(PART_MATRICES_FIELDS, values)
+def partMatrices(chassis, hull, turret, gun):
+    # The world matrix of each part's node the client puts the hit effects on (its points' space),
+    # compoundModel.node; None when the client has none.
+    return OrderedDict((
+        ('chassis', chassis),
+        ('hull', hull),
+        ('turret', turret),
+        ('gun', gun),
+    ))

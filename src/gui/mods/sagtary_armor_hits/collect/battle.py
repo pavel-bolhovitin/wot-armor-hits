@@ -6,10 +6,11 @@
   player's avatar as it is then, and a new event log.
 - arena.onPeriodChange: the arena's period (waiting, prebattle, battle, after battle): when the battle period and the
   after battle period started are the battle's start and end.
-- g_playerEvents.onRoundFinished: the battle's winner and how it ended.
+- g_playerEvents.onRoundFinished: the battle's winner: the battle's team result, when it has none yet.
 - g_playerEvents.onAvatarBecomeNonPlayer: the player left the battle: its file is written.
 - serviceChannel.onChatMessageReceived: the battle results the server sends when a battle ends, also of a battle the
-  player left before its end, by the battle's id, of any battle in the store: its file is written again.
+  player left before its end (its round's end did not come), by the battle's id, of any battle in the store: their
+  isWinner is the battle's team result, when it has none yet; its file is written again.
 
 A battle's file is written only when isSaved(arenaGuiType) tells (the battleModes setting), never for a replay: it would
 write over the file of the battle played.
@@ -25,10 +26,21 @@ from constants import ARENA_PERIOD
 from messenger.proto.events import g_messengerEvents
 
 from gui.mods.sagtary_armor_hits.collect.current_battle import currentBattle
-from gui.mods.sagtary_armor_hits.store.battle import Battle, battle, battleResults, roundFinished
+from gui.mods.sagtary_armor_hits.store.battle import Battle, TeamResult
 from gui.mods.sagtary_armor_hits.store.battle_file import BattleFileError
 
 _logger = logging.getLogger('sagtary.armor_hits')
+
+# The team result of the battle results' isWinner (messenger.formatters.service_channel.BattleResultsFormatter).
+_IS_WINNER_TEAM_RESULTS = {1: TeamResult.WIN, 0: TeamResult.DRAW, -1: TeamResult.LOSE}
+
+
+def _winnerTeamResult(winnerTeam, team):
+    # The team result of the round's winner for the player's team, as the client tells it
+    # (gui.battle_control.battle_constants.WinStatus.fromWinnerTeam): 0 is a draw.
+    if winnerTeam == 0:
+        return TeamResult.DRAW
+    return TeamResult.WIN if winnerTeam == team else TeamResult.LOSE
 
 
 class BattleCollector(object):
@@ -60,18 +72,17 @@ class BattleCollector(object):
     def _onAvatarReady(self):
         # The player entered a battle or started a replay.
         player = BigWorld.player()
-        record = battle(
-            arenaUniqueID=player.arenaUniqueID,
+        entered = Battle(player.arenaUniqueID)
+        entered.setAvatar(
             arenaTypeID=player.arenaTypeID,
             arenaGuiType=player.arenaGuiType,
-            arenaBonusType=player.arenaBonusType,
             playerVehicleID=player.playerVehicleID,
             team=player.team,
             isReplay=BattleReplay.isPlaying(),
         )
-        self._log.start(record['arenaUniqueID'], record['isReplay'])
-        self._log.write('onAvatarReady', record)
-        self._store.add(Battle(record))
+        self._log.start(entered.arenaUniqueID, entered.isReplay)
+        self._log.write('onAvatarReady', entered.toDict()['battle'])
+        self._store.add(entered)
         self._stopFollowing()
         self._arena = player.arena
         if self._arena is not None:
@@ -92,18 +103,16 @@ class BattleCollector(object):
             return
         start = periodEndTime - periodLength
         if arenaPeriod == ARENA_PERIOD.BATTLE:
-            current.record['startServerTime'] = start
-            current.record['startedAt'] = time.time() - (BigWorld.serverTime() - start)
+            current.setStart(startServerTime=start, startedAt=time.time() - (BigWorld.serverTime() - start))
         elif arenaPeriod == ARENA_PERIOD.AFTERBATTLE:
-            current.record['endServerTime'] = start
+            current.setEnd(endServerTime=start)
 
     def _onRoundFinished(self, winnerTeam, reason, *args):
-        # The battle the player is in finished: who won, how it ended.
-        record = roundFinished(winnerTeam=winnerTeam, reason=reason)
-        self._log.write('onRoundFinished', record)
+        # The battle the player is in finished: who won.
+        self._log.write('onRoundFinished', {'winnerTeam': winnerTeam, 'reason': reason})
         current = currentBattle(self._store)
-        if current is not None:
-            current.record['roundFinished'] = record
+        if current is not None and current.teamResult is None:
+            current.setTeamResult(_winnerTeamResult(winnerTeam, current.team))
 
     def _onAvatarBecomeNonPlayer(self, *args):
         # The player left the battle or the replay; the avatar is still the player here.
@@ -124,7 +133,10 @@ class BattleCollector(object):
             if resulted is None:
                 return
             self._log.write('battleResults', data)
-            resulted.record['battleResults'] = battleResults(isWinner=data.get('isWinner'))
+            teamResult = _IS_WINNER_TEAM_RESULTS.get(data.get('isWinner'))
+            if resulted.teamResult is not None or teamResult is None:
+                return
+            resulted.setTeamResult(teamResult)
             self._save(resulted)
         except Exception:
             _logger.exception('collect: cannot keep the battle results')
@@ -136,7 +148,7 @@ class BattleCollector(object):
 
     def _save(self, saved):
         # The battle's file (store/battle.Battle), when its kind is kept in files; never for a replay.
-        if saved.record['isReplay'] or not self._isSaved(saved.record['arenaGuiType']):
+        if saved.isReplay or not self._isSaved(saved.arenaGuiType):
             return
         try:
             self._files.write(saved)

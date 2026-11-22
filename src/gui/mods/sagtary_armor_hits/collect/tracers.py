@@ -42,7 +42,7 @@ class TracerCollector(object):
         current = currentBattle(self._store)
         if current is None:
             return
-        current.tracers.append(showTracer(
+        current.addTracer(showTracer(
             serverTime=BigWorld.serverTime(),
             shooterID=call.get('shooterID'),
             shotID=call.get('shotID'),
@@ -65,7 +65,7 @@ class TracerCollector(object):
         current = currentBattle(self._store)
         if current is None:
             return
-        current.tracers.append(stopTracer(
+        current.addTracer(stopTracer(
             serverTime=BigWorld.serverTime(),
             shotID=call.get('shotID'),
             endPoint=plain(call.get('endPoint')),
@@ -77,7 +77,7 @@ class TracerCollector(object):
         current = currentBattle(self._store)
         if current is None:
             return
-        current.tracers.append(explodeProjectile(
+        current.addTracer(explodeProjectile(
             serverTime=BigWorld.serverTime(),
             shotID=call.get('shotID'),
             effectsIndex=call.get('effectsIndex'),

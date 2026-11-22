@@ -3,7 +3,7 @@
     {
       "formatVersion": FORMAT_VERSION,  # the format of the file
       "appVersion": "1.4.0",            # the version of the mod that wrote the file
-      "battle": {battle.BATTLE_FIELDS},
+      "battle": {...},                  # battle.Battle
       "hits": [...],                    # hits.py
       "tracers": [...]                  # tracers.py
     }
@@ -34,7 +34,7 @@ class BattleFiles(object):
 
     def write(self, battle):
         # Writes the battle (battle.Battle) to its file; the file's path.
-        path = os.path.join(self._folder, FILE_NAME % battle.record['arenaUniqueID'])
+        path = os.path.join(self._folder, FILE_NAME % battle.arenaUniqueID)
         content = OrderedDict((('formatVersion', FORMAT_VERSION), ('appVersion', self._appVersion)))
         content.update(battle.toDict())
         try:
