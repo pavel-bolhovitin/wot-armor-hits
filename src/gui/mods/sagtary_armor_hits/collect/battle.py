@@ -3,7 +3,8 @@
 (store/battle.py), the other collectors add their records to it (current_battle.py); writes its file.
 
 - g_playerEvents.onAvatarReady: the player entered a battle or started a replay: a new Battle in the store, with the
-  player's avatar as it is then, and a new event log.
+  player's avatar as it is then and its recorder, the player (players.py), with its vehicle (vehicles.py), and a new
+  event log.
 - arena.onPeriodChange: the arena's period (waiting, prebattle, battle, after battle): when the battle period and the
   after battle period started are the battle's start and end.
 - g_playerEvents.onRoundFinished: the battle's winner: the battle's team result, when it has none yet.
@@ -26,6 +27,8 @@ from constants import ARENA_PERIOD
 from messenger.proto.events import g_messengerEvents
 
 from gui.mods.sagtary_armor_hits.collect.current_battle import currentBattle
+from gui.mods.sagtary_armor_hits.collect.players import readPlayer
+from gui.mods.sagtary_armor_hits.collect.vehicles import meetVehicle
 from gui.mods.sagtary_armor_hits.store.battle import Battle, TeamResult
 from gui.mods.sagtary_armor_hits.store.battle_file import BattleFileError
 
@@ -76,12 +79,12 @@ class BattleCollector(object):
         entered.setAvatar(
             arenaTypeID=player.arenaTypeID,
             arenaGuiType=player.arenaGuiType,
-            playerVehicleID=player.playerVehicleID,
-            team=player.team,
             isReplay=BattleReplay.isPlaying(),
         )
+        entered.setPlayer(readPlayer(player.arena, player.playerVehicleID, isRecorder=True))
+        meetVehicle(entered, player.arena, player.playerVehicleID)
         self._log.start(entered.arenaUniqueID, entered.isReplay)
-        self._log.write('onAvatarReady', entered.toDict()['battle'])
+        self._log.write('onAvatarReady', {'battle': entered.toDict()['battle'], 'recorder': entered.recorder})
         self._store.add(entered)
         self._stopFollowing()
         self._arena = player.arena
@@ -111,8 +114,9 @@ class BattleCollector(object):
         # The battle the player is in finished: who won.
         self._log.write('onRoundFinished', {'winnerTeam': winnerTeam, 'reason': reason})
         current = currentBattle(self._store)
-        if current is not None and current.teamResult is None:
-            current.setTeamResult(_winnerTeamResult(winnerTeam, current.team))
+        recorder = current.recorder if current is not None else None
+        if recorder is not None and recorder['team'] is not None and current.teamResult is None:
+            current.setTeamResult(_winnerTeamResult(winnerTeam, recorder['team']))
 
     def _onAvatarBecomeNonPlayer(self, *args):
         # The player left the battle or the replay; the avatar is still the player here.

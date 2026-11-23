@@ -4,19 +4,21 @@ in the order its calls came. A battle is made with its id only; the rest comes l
 the battle come. A new entity is one more array of it: in __init__, a method that adds to it, in toDict.
 
 The record "battle" changes as the battle goes: the player's avatar when it is ready, the battle's start and end, how
-it ended for the player's team; each is None until it comes."""
+it ended for the recorder's team; each is None until it comes. The recorder, whose client records the battle, is in
+"players" (players.py), as each player the recorder met: the only array changed in place; their vehicles are in
+"vehicles" (vehicles.py)."""
 from collections import OrderedDict
 
 
 class TeamResult(object):
-    # How a battle ended for the player's team (the client's PLAYER_TEAM_RESULT, gui.battle_results.settings).
+    # How a battle ended for the recorder's team (the client's PLAYER_TEAM_RESULT, gui.battle_results.settings).
     WIN = 'win'
     LOSE = 'lose'
     DRAW = 'draw'
 
 
 class Battle(object):
-    __slots__ = ('_record', '_hits', '_tracers')
+    __slots__ = ('_record', '_players', '_vehicles', '_hits', '_tracers')
 
     def __init__(self, arenaUniqueID):
         # arenaUniqueID: the battle on the server, its key in the store (battles.py).
@@ -33,11 +35,11 @@ class Battle(object):
             # The player's avatar (BigWorld.player()) when it is ready (setAvatar):
             ('arenaTypeID', None),      # the map and its gameplay
             ('arenaGuiType', None),     # constants.ARENA_GUI_TYPE
-            ('playerVehicleID', None),  # the player's arena vehicleID (in a replay, the one recorded)
-            ('team', None),             # the player's team
             ('isReplay', None),         # BattleReplay.isPlaying(): a replay watched, not a battle played
-            ('teamResult', None),       # setTeamResult: TeamResult, how the battle ended for the player's team
+            ('teamResult', None),       # setTeamResult: TeamResult, how the battle ended for the recorder's team
         ))
+        self._players = []              # players.player, the recorder first
+        self._vehicles = []             # vehicles.vehicle
         self._hits = []                 # hits.shotHit, hits.explosionHit
         self._tracers = []              # tracers.showTracer, tracers.stopTracer, tracers.explodeProjectile
 
@@ -54,20 +56,27 @@ class Battle(object):
         return self._record['isReplay']
 
     @property
-    def team(self):
-        return self._record['team']
-
-    @property
     def teamResult(self):
         return self._record['teamResult']
 
-    def setAvatar(self, arenaTypeID, arenaGuiType, playerVehicleID, team, isReplay):
+    @property
+    def recorder(self):
+        # The recorder's record (players.player); None when the battle has none.
+        for known in self._players:
+            if known.get('isRecorder'):
+                return known
+        return None
+
+    @property
+    def playerIds(self):
+        # The battlePlayerId of each player of the battle, in the order met.
+        return [known['battlePlayerId'] for known in self._players]
+
+    def setAvatar(self, arenaTypeID, arenaGuiType, isReplay):
         # The player's avatar (BigWorld.player()) when it is ready (g_playerEvents.onAvatarReady).
         self._record.update((
             ('arenaTypeID', arenaTypeID),
             ('arenaGuiType', arenaGuiType),
-            ('playerVehicleID', playerVehicleID),
-            ('team', team),
             ('isReplay', isReplay),
         ))
 
@@ -81,8 +90,32 @@ class Battle(object):
         self._record['endServerTime'] = endServerTime
 
     def setTeamResult(self, teamResult):
-        # How the battle ended for the player's team: TeamResult.
+        # How the battle ended for the recorder's team: TeamResult.
         self._record['teamResult'] = teamResult
+
+    def setPlayer(self, player):
+        # player: players.player, as the client knows the player now. A new player is added; one met before keeps its
+        # record, with the values known now: a value the client does not know (None) never takes the place of one
+        # known, an empty one ('', 0) only of one empty too. A record without isRecorder leaves it as it is.
+        battlePlayerId = player['battlePlayerId']
+        for known in self._players:
+            if known['battlePlayerId'] == battlePlayerId:
+                for name, value in player.items():
+                    if value is not None and (value or not known.get(name)):
+                        known[name] = value
+                return
+        self._players.append(player)
+
+    def lastVehicle(self, battlePlayerId):
+        # The player's vehicle added last (vehicles.vehicle); None when the battle has none of the player.
+        for known in reversed(self._vehicles):
+            if known['battlePlayerId'] == battlePlayerId:
+                return known
+        return None
+
+    def addVehicle(self, vehicle):
+        # vehicle: vehicles.vehicle, a vehicle of a player of the battle.
+        self._vehicles.append(vehicle)
 
     def addHit(self, hit):
         # hit: hits.shotHit or hits.explosionHit.
@@ -96,6 +129,8 @@ class Battle(object):
         # The battle as its file keeps it (battle_file.py).
         return OrderedDict((
             ('battle', self._record),
+            ('players', self._players),
+            ('vehicles', self._vehicles),
             ('hits', self._hits),
             ('tracers', self._tracers),
         ))

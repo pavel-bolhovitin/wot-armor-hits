@@ -5,6 +5,8 @@
   can, in battle) and the two vehicles as the client has them.
 - Vehicle.showDamageFromExplosion: a high explosive shell burst near a vehicle or on it: its arguments and the two
   vehicles.
+A hit of the recorder or on it first gives the battle its two players and their vehicles (players.py), then the hit
+refers to them.
 """
 import BigWorld
 from Vehicle import Vehicle
@@ -12,6 +14,7 @@ from VehicleEffects import DamageFromShotDecoder
 
 from gui.mods.sagtary_armor_hits.collect.current_battle import currentBattle
 from gui.mods.sagtary_armor_hits.collect.plain import plain
+from gui.mods.sagtary_armor_hits.collect.players import addHitPlayers
 from gui.mods.sagtary_armor_hits.collect.vehicle_state import readVehicleState
 from gui.mods.sagtary_armor_hits.store.hits import decodedHitPoint, explosionHit, hitPoint, shotHit
 
@@ -81,6 +84,7 @@ class HitCollector(object):
         if current is None:
             return
         attackerID, hitPoints = call.get('attackerID'), call.get('hitPoints')
+        addHitPlayers(current, vehicle.id, attackerID)
         current.addHit(shotHit(
             serverTime=BigWorld.serverTime(),
             vehicleID=vehicle.id,
@@ -106,6 +110,7 @@ class HitCollector(object):
         if current is None:
             return
         attackerID = call.get('attackerID')
+        addHitPlayers(current, vehicle.id, attackerID)
         current.addHit(explosionHit(
             serverTime=BigWorld.serverTime(),
             vehicleID=vehicle.id,

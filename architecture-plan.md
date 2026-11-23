@@ -23,9 +23,9 @@
 
 Массивы:
 
-- `battle`: одна запись. `battleId` (`arenaUniqueID`), `arenaTypeId`, `arenaGuiType`, `startedAt`, `isReplay`, мой `playerId`, `winnerTeam`, `endReason`, `formatVersion`, `appVersion`.
-- `players`: игрок боя. `battlePlayerId` (`vehicleID` арены), `name`, `clanAbbrev`, `team`, `platoon`, `accountDBID`.
-- `vehicles`: танк игрока. `playerId`, `vehicleDescriptor`. В режимах с респауном у игрока их несколько.
+- `battle`: одна запись. `battleId` (`arenaUniqueID`), `arenaTypeId`, `arenaGuiType`, `startedAt`, `isReplay`, `winnerTeam`, `endReason`, `formatVersion`, `appVersion`. Мой игрок — в `players`.
+- `players`: игрок боя, только связанный со мной: я и те, кто попал в меня или в кого попал я. `battlePlayerId` (`vehicleID` арены), `isRecorder` (только у меня), `name`, `clanAbbrev`, `team`, `platoon`.
+- `vehicles`: танк игрока из `players`. `battlePlayerId`, `serverTime` (когда клиент узнал танк), `vehicleDescriptor`. Только известный танк; новая запись при смене типа (intCD): респаун на другом танке, тип, открытый туманом войны. Танк хита — последний танк игрока с `serverTime <= hit.serverTime`.
 - `tracers`: выстрел по трассеру, промахи тоже. `shooterVehicleId`, `time`, `start` (`refStartPoint`), `velocity`, `gravity`, `endTime`, `end`, `shellType`, `caliber`.
 - `hits`: попадание. `time`, `shooterVehicleId`, `targetVehicleId`, `tracerId`, `damage`, `shellType`, `caliber`, `points` (деталь, вход, выход, эффект), `shotDirection`, `isSplash`, `splashCenter`, `targetPose`, `distance`.
 - `hitEvents`: поздние данные хита. `hitId`, `crits`, `critsCount`, `isGoldShell`, `mechanicShotMode`, `damagedDevices`, `hitDirYaw`.

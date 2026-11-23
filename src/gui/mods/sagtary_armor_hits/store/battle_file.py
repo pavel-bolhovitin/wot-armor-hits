@@ -4,6 +4,8 @@
       "formatVersion": FORMAT_VERSION,  # the format of the file
       "appVersion": "1.4.0",            # the version of the mod that wrote the file
       "battle": {...},                  # battle.Battle
+      "players": [...],                 # players.py
+      "vehicles": [...],                # vehicles.py
       "hits": [...],                    # hits.py
       "tracers": [...]                  # tracers.py
     }
