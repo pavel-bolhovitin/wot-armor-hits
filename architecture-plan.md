@@ -24,7 +24,7 @@
 Массивы:
 
 - `battle`: одна запись. `battleId` (`arenaUniqueID`), `arenaTypeId`, `arenaGuiType`, `startedAt`, `isReplay`, `winnerTeam`, `endReason`, `formatVersion`, `appVersion`. Мой игрок — в `players`.
-- `players`: игрок боя, только связанный со мной: я и те, кто попал в меня или в кого попал я. `battlePlayerId` (`vehicleID` арены), `isRecorder` (только у меня), `name`, `clanAbbrev`, `team`, `platoon`.
+- `players`: все игроки боя из списка арены (для миникарты), я первый. `battlePlayerId` (`vehicleID` арены), `isRecorder` (только у меня), `name`, `clanAbbrev`, `team`, `platoon`.
 - `vehicles`: танк игрока из `players`. `battlePlayerId`, `serverTime` (когда клиент узнал танк), `vehicleDescriptor`. Только известный танк; новая запись при смене типа (intCD): респаун на другом танке, тип, открытый туманом войны. Танк хита — последний танк игрока с `serverTime <= hit.serverTime`.
 - `tracers`: выстрел по трассеру, промахи тоже. `shooterVehicleId`, `time`, `start` (`refStartPoint`), `velocity`, `gravity`, `endTime`, `end`, `shellType`, `caliber`.
 - `hits`: попадание. `time`, `shooterVehicleId`, `targetVehicleId`, `tracerId`, `damage`, `shellType`, `caliber`, `points` (деталь, вход, выход, эффект), `shotDirection`, `isSplash`, `splashCenter`, `targetPose`, `distance`.

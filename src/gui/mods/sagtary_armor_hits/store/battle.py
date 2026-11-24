@@ -5,7 +5,7 @@ the battle come. A new entity is one more array of it: in __init__, a method tha
 
 The record "battle" changes as the battle goes: the player's avatar when it is ready, the battle's start and end, how
 it ended for the recorder's team; each is None until it comes. The recorder, whose client records the battle, is in
-"players" (players.py), as each player the recorder met: the only array changed in place; their vehicles are in
+"players" (players.py), as each player of the battle: the only array changed in place; their vehicles are in
 "vehicles" (vehicles.py)."""
 from collections import OrderedDict
 

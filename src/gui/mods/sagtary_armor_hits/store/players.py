@@ -1,7 +1,6 @@
 # -*- coding: utf-8 -*-
-"""Players: the players of a battle the recorder met, once each, in the order met: the recorder, whose client records
-the battle (in a replay, the player recorded), and each player who hit the recorder or was hit by it (a shot or an
-explosion, hits.py). Hits of two other players add none: their ids may have no player here.
+"""Players: the players of a battle, once each, in the order met: the recorder, whose client records the battle (in a
+replay, the player recorded), then each player of the arena's list, all of them for the minimap.
 
 A player is the client's arena vehicleID, the same for the whole battle through deaths, respawns and vehicle changes
 (.claude/rules/battle-modes.md); the player's vehicle is not the player's data. The data can change in the battle (a

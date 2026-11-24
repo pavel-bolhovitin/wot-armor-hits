@@ -3,8 +3,8 @@
 (store/battle.py), the other collectors add their records to it (current_battle.py); writes its file.
 
 - g_playerEvents.onAvatarReady: the player entered a battle or started a replay: a new Battle in the store, with the
-  player's avatar as it is then and its recorder, the player (players.py), with its vehicle (vehicles.py), and a new
-  event log.
+  player's avatar as it is then, its recorder, the player, and the other players of the arena's list (players.py),
+  each with its vehicle (vehicles.py), and a new event log.
 - arena.onPeriodChange: the arena's period (waiting, prebattle, battle, after battle): when the battle period and the
   after battle period started are the battle's start and end.
 - g_playerEvents.onRoundFinished: the battle's winner: the battle's team result, when it has none yet.
@@ -27,7 +27,7 @@ from constants import ARENA_PERIOD
 from messenger.proto.events import g_messengerEvents
 
 from gui.mods.sagtary_armor_hits.collect.current_battle import currentBattle
-from gui.mods.sagtary_armor_hits.collect.players import readPlayer
+from gui.mods.sagtary_armor_hits.collect.players import readArenaPlayers, readPlayer
 from gui.mods.sagtary_armor_hits.collect.vehicles import meetVehicle
 from gui.mods.sagtary_armor_hits.store.battle import Battle, TeamResult
 from gui.mods.sagtary_armor_hits.store.battle_file import BattleFileError
@@ -83,6 +83,7 @@ class BattleCollector(object):
         )
         entered.setPlayer(readPlayer(player.arena, player.playerVehicleID, isRecorder=True))
         meetVehicle(entered, player.arena, player.playerVehicleID)
+        readArenaPlayers(entered, player.arena)
         self._log.start(entered.arenaUniqueID, entered.isReplay)
         self._log.write('onAvatarReady', {'battle': entered.toDict()['battle'], 'recorder': entered.recorder})
         self._store.add(entered)

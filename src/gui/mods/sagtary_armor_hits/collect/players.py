@@ -1,16 +1,16 @@
 # -*- coding: utf-8 -*-
-"""The players of the battle the player is in (store/players.py): the recorder and each player who hit the recorder
-or was hit by it; each with its vehicle (vehicles.py) whenever the player is met.
+"""The players of the battle the player is in (store/players.py): each player of the arena's list, the recorder first;
+each with its vehicle (vehicles.py) whenever the player is read.
 
-- g_playerEvents.onAvatarReady: the recorder, with the new battle (battle.py, readPlayer).
-- Vehicle.showDamageFromShot, showDamageFromExplosion: the two players of a hit, when one of them is the recorder
-  (hits.py, addHitPlayers), before the hit.
-- arena.onNewVehicleListReceived, onVehicleAdded, onVehicleUpdated: the client's list of the players changed (a
-  player's platoon, name or clan; also a respawn, a vehicle the fog of war hid): each player of the battle is read
-  again, none added. All of them:
-  when a platoon is made (prebattleID), the arena tells only the player whose prebattleID changed, and the client gives
-  its other players their number (squadIndex) without an event of their own. The client's arena data provider listens
-  to the arena from before the mod, so it has the new numbers already.
+- g_playerEvents.onAvatarReady: the recorder, then each player of the arena's list, with the new battle (battle.py,
+  readPlayer, readArenaPlayers).
+- arena.onNewVehicleListReceived, onVehicleAdded, onVehicleUpdated: the client's list of the players changed (a player
+  added; a player's platoon, name or clan; a respawn; a vehicle the fog of war hid): each player of the list is read
+  again, a new one added. All of them: when a platoon is made (prebattleID), the arena tells only the player whose
+  prebattleID changed, and the client gives its other players their number (squadIndex) without an event of their
+  own. The client's arena data provider listens to the arena from before the mod, so it has the new numbers already.
+- Vehicle.showDamageFromShot, showDamageFromExplosion: the two players of a hit are read again before the hit (hits.py,
+  readHitPlayers): the client may know a vehicle the fog of war hides only by its entity, which a hit shows.
 """
 import BigWorld
 from PlayerEvents import g_playerEvents
@@ -46,13 +46,18 @@ def readPlayer(arena, vehicleID, isRecorder=False):
     )
 
 
-def addHitPlayers(battle, vehicleID, attackerID):
-    # The two players of a hit (the vehicle hit, the attacker) and their vehicles to the battle, as the client knows
-    # them now, when one of them is the recorder; a hit of two other players adds none. An attacker the client does not
-    # tell (0) is none.
-    recorder = battle.recorder
-    if recorder is None or recorder['battlePlayerId'] not in (vehicleID, attackerID):
+def readArenaPlayers(battle, arena):
+    # Each player of the arena's list and its vehicle to the battle, as the client knows them now, by vehicleID.
+    if arena is None:
         return
+    for vehicleID in sorted(arena.vehicles.keys()):
+        battle.setPlayer(readPlayer(arena, vehicleID))
+        meetVehicle(battle, arena, vehicleID)
+
+
+def readHitPlayers(battle, vehicleID, attackerID):
+    # The two players of a hit (the vehicle hit, the attacker) and their vehicles to the battle, as the client knows
+    # them now. An attacker the client does not tell (0) is none.
     arena = getattr(BigWorld.player(), 'arena', None)
     for battlePlayerId in (vehicleID, attackerID):
         if battlePlayerId:
@@ -95,26 +100,24 @@ class PlayerCollector(object):
     def _onNewVehicleListReceived(self):
         # The client got the whole list of the players.
         self._log.write('onNewVehicleListReceived', {})
-        self._readPlayersAgain()
+        self._readArenaPlayers()
 
     def _onVehicleAdded(self, vehicleID):
         # A player was added to the list.
         self._log.write('onVehicleAdded', {'vehicleID': vehicleID})
-        self._readPlayersAgain()
+        self._readArenaPlayers()
 
     def _onVehicleUpdated(self, vehicleID):
         # A player's data in the list changed.
         self._log.write('onVehicleUpdated', {'vehicleID': vehicleID})
-        self._readPlayersAgain()
+        self._readArenaPlayers()
 
-    def _readPlayersAgain(self):
-        # Each player of the battle the player is in and its vehicle, as the client knows them now.
+    def _readArenaPlayers(self):
+        # Each player of the arena's list and its vehicle to the battle the player is in, as the client knows them now.
         current = currentBattle(self._store)
         if current is None:
             return
-        for battlePlayerId in current.playerIds:
-            current.setPlayer(readPlayer(self._arena, battlePlayerId))
-            meetVehicle(current, self._arena, battlePlayerId)
+        readArenaPlayers(current, self._arena)
 
     def _stopFollowing(self):
         if self._arena is not None:

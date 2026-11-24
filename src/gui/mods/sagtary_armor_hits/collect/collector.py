@@ -6,7 +6,7 @@ Version 2, beside the current code (data/): it shares only the hooks of the clie
 and writes files of its own; nothing reads them yet.
 
 - battle.py: the battles of the session in the store (store/battles.BattleStore) and their files;
-- players.py: the players the recorder met, their platoons updated in the battle, and their vehicles (vehicles.py);
+- players.py: the players of the arena's list, their platoons updated in the battle, and their vehicles (vehicles.py);
 - hits.py: the hits, on every vehicle the client sees;
 - tracers.py: the tracers, of every shell the client sees.
 Each hook has its own handler, which gives the raw data of its call to the event log (event_log.py) first, then adds
