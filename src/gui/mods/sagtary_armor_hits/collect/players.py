@@ -55,11 +55,11 @@ def readArenaPlayers(battle, arena):
         meetVehicle(battle, arena, vehicleID)
 
 
-def readHitPlayers(battle, vehicleID, attackerID):
-    # The two players of a hit (the vehicle hit, the attacker) and their vehicles to the battle, as the client knows
-    # them now. An attacker the client does not tell (0) is none.
+def readHitPlayers(battle, targetPlayerId, attackerPlayerId):
+    # The two players of a hit (the target, the attacker) and their vehicles to the battle, as the client knows them
+    # now. An attacker the client does not tell (0) is none.
     arena = getattr(BigWorld.player(), 'arena', None)
-    for battlePlayerId in (vehicleID, attackerID):
+    for battlePlayerId in (targetPlayerId, attackerPlayerId):
         if battlePlayerId:
             battle.setPlayer(readPlayer(arena, battlePlayerId))
             meetVehicle(battle, arena, battlePlayerId)

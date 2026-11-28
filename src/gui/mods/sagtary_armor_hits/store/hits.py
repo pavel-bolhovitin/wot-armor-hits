@@ -1,22 +1,25 @@
 # -*- coding: utf-8 -*-
 """Hits: each call of Vehicle.showDamageFromShot and showDamageFromExplosion, on every vehicle the client sees, with
-its arguments by the client's names (client 2.4.1, the types of entity_defs), the client's clock of the server at the
-call and what the collector read of the client then. "kind" tells the kind of a hit: "shot" (showDamageFromShot) or
+its arguments by the client's names (client 2.4.1, the types of entity_defs), the two players' by the mod's
+(targetPlayerId, attackerPlayerId: players.py's battlePlayerId), the client's clock of the server at the call and what
+the collector read of the client then. "kind" tells the kind of a hit: "shot" (showDamageFromShot) or
 "explosion" (showDamageFromExplosion).
 
 Each function makes one record from all its fields, in the file's order: a field missing or unknown is a TypeError."""
 from collections import OrderedDict
 
 
-def shotHit(serverTime, vehicleID, attackerID, hitPoints, effectsIndex, prefabEffIndex, damage, damageFactor,
-            lastMaterialIsShield, shellVelocity, gunInstallationIndex, decodedHitPoints, vehicle, attacker):
+def shotHit(serverTime, targetPlayerId, attackerPlayerId, hitPoints, effectsIndex, prefabEffIndex, damage,
+            damageFactor, lastMaterialIsShield, shellVelocity, gunInstallationIndex, decodedHitPoints, vehicle,
+            attacker):
     # A call of Vehicle.showDamageFromShot: a shell hit a vehicle.
     return OrderedDict((
         ('kind', 'shot'),
         ('serverTime', serverTime),
-        ('vehicleID', vehicleID),           # the vehicle hit: the entity the method is called on
+        ('targetPlayerId', targetPlayerId), # the player hit: the arena vehicleID of the entity the method is called on
         # Vehicle.showDamageFromShot:
-        ('attackerID', attackerID),         # OBJECT_ID
+        ('attackerPlayerId', attackerPlayerId),
+                                            # attackerID, OBJECT_ID: the attacker's arena vehicleID
         ('hitPoints', hitPoints),           # ARRAY<VEHICLE_HIT_POINT>: [hitPoint]
         ('effectsIndex', effectsIndex),     # UINT8
         ('prefabEffIndex', prefabEffIndex), # UINT8
@@ -38,15 +41,16 @@ def shotHit(serverTime, vehicleID, attackerID, hitPoints, effectsIndex, prefabEf
     ))
 
 
-def explosionHit(serverTime, vehicleID, attackerID, center, effectsIndex, damage, damageFactor, gunInstallationIndex,
-                 vehicle, attacker):
+def explosionHit(serverTime, targetPlayerId, attackerPlayerId, center, effectsIndex, damage, damageFactor,
+                 gunInstallationIndex, vehicle, attacker):
     # A call of Vehicle.showDamageFromExplosion: a high explosive shell burst near a vehicle or on it.
     return OrderedDict((
         ('kind', 'explosion'),
         ('serverTime', serverTime),
-        ('vehicleID', vehicleID),           # the vehicle hit: the entity the method is called on
+        ('targetPlayerId', targetPlayerId), # the player hit: the arena vehicleID of the entity the method is called on
         # Vehicle.showDamageFromExplosion:
-        ('attackerID', attackerID),         # OBJECT_ID
+        ('attackerPlayerId', attackerPlayerId),
+                                            # attackerID, OBJECT_ID: the attacker's arena vehicleID
         ('center', center),                 # VECTOR3: where the shell burst, in the world
         ('effectsIndex', effectsIndex),     # UINT8
         ('damage', damage),                 # INT32

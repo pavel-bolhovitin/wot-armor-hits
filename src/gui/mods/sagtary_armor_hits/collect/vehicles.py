@@ -44,7 +44,7 @@ def meetVehicle(battle, arena, vehicleID):
         if lastType == getVehicleTypeCompactDescr(compactDescr):
             return
     battle.addVehicle(vehicle(
-        battlePlayerId=vehicleID,
+        playerId=vehicleID,
         serverTime=BigWorld.serverTime(),
         vehicleDescriptor=compactDescr.encode('hex'),
     ))

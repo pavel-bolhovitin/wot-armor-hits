@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """Battle: one battle in memory, as its file keeps it (battle_file.py): its record "battle" and its arrays, each array
-in the order its calls came. A battle is made with its id only; the rest comes later, by its methods, as the events of
+in the order its calls came (the tracers: of each shell's first call, tracers.py). A battle is made with its id only; the rest comes later, by its methods, as the events of
 the battle come. A new entity is one more array of it: in __init__, a method that adds to it, in toDict.
 
 The record "battle" changes as the battle goes: the player's avatar when it is ready, the battle's start and end, how
@@ -8,6 +8,8 @@ it ended for the recorder's team; each is None until it comes. The recorder, who
 "players" (players.py), as each player of the battle: the only array changed in place; their vehicles are in
 "vehicles" (vehicles.py)."""
 from collections import OrderedDict
+
+from gui.mods.sagtary_armor_hits.store.tracers import tracer
 
 
 class TeamResult(object):
@@ -18,7 +20,7 @@ class TeamResult(object):
 
 
 class Battle(object):
-    __slots__ = ('_record', '_players', '_vehicles', '_hits', '_tracers')
+    __slots__ = ('_record', '_players', '_vehicles', '_hits', '_tracers', '_tracerOf')
 
     def __init__(self, arenaUniqueID):
         # arenaUniqueID: the battle on the server, its key in the store (battles.py).
@@ -41,7 +43,8 @@ class Battle(object):
         self._players = []              # players.player, the recorder first
         self._vehicles = []             # vehicles.vehicle
         self._hits = []                 # hits.shotHit, hits.explosionHit
-        self._tracers = []              # tracers.showTracer, tracers.stopTracer, tracers.explodeProjectile
+        self._tracers = []              # tracers.tracer, in the order of their first calls
+        self._tracerOf = {}             # shotID: its tracer in _tracers
 
     @property
     def arenaUniqueID(self):
@@ -106,10 +109,10 @@ class Battle(object):
                 return
         self._players.append(player)
 
-    def lastVehicle(self, battlePlayerId):
+    def lastVehicle(self, playerId):
         # The player's vehicle added last (vehicles.vehicle); None when the battle has none of the player.
         for known in reversed(self._vehicles):
-            if known['battlePlayerId'] == battlePlayerId:
+            if known['playerId'] == playerId:
                 return known
         return None
 
@@ -121,9 +124,14 @@ class Battle(object):
         # hit: hits.shotHit or hits.explosionHit.
         self._hits.append(hit)
 
-    def addTracer(self, tracer):
-        # tracer: tracers.showTracer, tracers.stopTracer or tracers.explodeProjectile.
-        self._tracers.append(tracer)
+    def addTracerEvent(self, shotID, event):
+        # event: tracers.showTracer, tracers.stopTracer or tracers.explodeProjectile, a call of the shell shotID; it
+        # goes after the shell's calls come before, in a new tracer when it is the shell's first.
+        known = self._tracerOf.get(shotID)
+        if known is None:
+            known = self._tracerOf[shotID] = tracer(shotID)
+            self._tracers.append(known)
+        known['events'].append(event)
 
     def toDict(self):
         # The battle as its file keeps it (battle_file.py).

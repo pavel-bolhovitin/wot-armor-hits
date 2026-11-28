@@ -42,10 +42,9 @@ class TracerCollector(object):
         current = currentBattle(self._store)
         if current is None:
             return
-        current.addTracer(showTracer(
+        current.addTracerEvent(call.get('shotID'), showTracer(
             serverTime=BigWorld.serverTime(),
-            shooterID=call.get('shooterID'),
-            shotID=call.get('shotID'),
+            attackerPlayerId=call.get('shooterID'),
             isRicochet=call.get('isRicochet'),
             effectsIndex=call.get('effectsIndex'),
             prefabEffIndex=call.get('prefabEffIndex'),
@@ -65,9 +64,8 @@ class TracerCollector(object):
         current = currentBattle(self._store)
         if current is None:
             return
-        current.addTracer(stopTracer(
+        current.addTracerEvent(call.get('shotID'), stopTracer(
             serverTime=BigWorld.serverTime(),
-            shotID=call.get('shotID'),
             endPoint=plain(call.get('endPoint')),
         ))
 
@@ -77,9 +75,8 @@ class TracerCollector(object):
         current = currentBattle(self._store)
         if current is None:
             return
-        current.addTracer(explodeProjectile(
+        current.addTracerEvent(call.get('shotID'), explodeProjectile(
             serverTime=BigWorld.serverTime(),
-            shotID=call.get('shotID'),
             effectsIndex=call.get('effectsIndex'),
             prefabEffIndex=call.get('prefabEffIndex'),
             effectMaterialIndex=call.get('effectMaterialIndex'),

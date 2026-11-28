@@ -9,10 +9,10 @@ Each function makes one record from all its fields, in the file's order: a field
 from collections import OrderedDict
 
 
-def vehicle(battlePlayerId, serverTime, vehicleDescriptor):
+def vehicle(playerId, serverTime, vehicleDescriptor):
     # A vehicle of a player, as the client knew it first.
     return OrderedDict((
-        ('battlePlayerId', battlePlayerId),         # the player: players.player
+        ('playerId', playerId),                     # the player: players.player's battlePlayerId
         ('serverTime', serverTime),                 # when the client knew it, BigWorld.serverTime
         ('vehicleDescriptor', vehicleDescriptor),   # VehicleDescr.makeCompactDescr(), hex: the type, the modules; the
                                                     # recorder's one also its optional devices

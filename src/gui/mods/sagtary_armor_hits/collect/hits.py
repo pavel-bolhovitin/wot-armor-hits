@@ -86,8 +86,8 @@ class HitCollector(object):
         readHitPlayers(current, vehicle.id, attackerID)
         current.addHit(shotHit(
             serverTime=BigWorld.serverTime(),
-            vehicleID=vehicle.id,
-            attackerID=attackerID,
+            targetPlayerId=vehicle.id,
+            attackerPlayerId=attackerID,
             hitPoints=_hitPoints(hitPoints),
             effectsIndex=call.get('effectsIndex'),
             prefabEffIndex=call.get('prefabEffIndex'),
@@ -112,8 +112,8 @@ class HitCollector(object):
         readHitPlayers(current, vehicle.id, attackerID)
         current.addHit(explosionHit(
             serverTime=BigWorld.serverTime(),
-            vehicleID=vehicle.id,
-            attackerID=attackerID,
+            targetPlayerId=vehicle.id,
+            attackerPlayerId=attackerID,
             center=plain(call.get('center')),
             effectsIndex=call.get('effectsIndex'),
             damage=call.get('damage'),
