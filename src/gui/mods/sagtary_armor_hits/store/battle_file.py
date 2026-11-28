@@ -6,8 +6,7 @@
       "battle": {...},                  # battle.Battle
       "players": [...],                 # players.py
       "vehicles": [...],                # vehicles.py
-      "hits": [...],                    # hits.py
-      "tracers": [...]                  # tracers.py
+      "hits": [...]                     # hits.py
     }
 the battle and its arrays as battle.Battle has them.
 

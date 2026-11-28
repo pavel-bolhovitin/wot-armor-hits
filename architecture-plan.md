@@ -26,23 +26,21 @@
 - `battle`: одна запись. `battleId` (`arenaUniqueID`), `arenaTypeId`, `arenaGuiType`, `startedAt`, `isReplay`, `winnerTeam`, `endReason`, `formatVersion`, `appVersion`. Мой игрок — в `players`.
 - `players`: все игроки боя из списка арены (для миникарты), я первый. `battlePlayerId` (`vehicleID` арены), `isRecorder` (только у меня), `name`, `clanAbbrev`, `team`, `platoon`.
 - `vehicles`: танк игрока из `players`. `playerId` (`battlePlayerId` игрока), `serverTime` (когда клиент узнал танк), `vehicleDescriptor`. Только известный танк; новая запись при смене типа (intCD): респаун на другом танке, тип, открытый туманом войны. Танк хита — последний танк игрока с `serverTime <= hit.serverTime`.
-- `tracers`: выстрел по трассеру, промахи тоже. `attackerPlayerId`, `time`, `start` (`refStartPoint`), `velocity`, `gravity`, `endTime`, `end`, `shellType`, `caliber`.
-- `hits`: попадание. `time`, `attackerPlayerId`, `targetPlayerId`, `tracerId`, `damage`, `shellType`, `caliber`, `points` (деталь, вход, выход, эффект), `shotDirection`, `isSplash`, `splashCenter`, `targetPose`, `distance`.
+- `hits`: попадание. `time`, `attackerPlayerId`, `targetPlayerId`, `damage`, `shellType`, `caliber`, `points` (деталь, вход, выход, эффект), `shotDirection`, `isSplash`, `splashCenter`, `targetPose`, `distance`.
 - `hitEvents`: поздние данные хита. `hitId`, `crits`, `critsCount`, `isGoldShell`, `mechanicShotMode`, `damagedDevices`, `hitDirYaw`.
 - `snapshots`: карта в момент хита. `hitId`, `time`, `cameraYaw`, танки: `vehicleId`, `position`, `positionSource`, `hullYaw`, `turretYaw`.
 
-Данные выстрела у снапшота не копируются. Старт и направление берутся из трассера хита (`hit.tracerId`), без трассера — из `hitEvents.hitDirYaw` или пути через броню.
+Данные выстрела у снапшота не копируются. Старт — поза стрелка в хите, без неё — луч от цели по пути через броню или `hitEvents.hitDirYaw`. Трассеры не собираются ([tracer-matching.md](tracer-matching.md)).
 
 ## Сбор
 
 - Каждое событие сразу переводит сырое в простые записи и дописывает их в текущий бой. Бой можно сохранить в любой момент.
-- Сырое живёт только в памяти сборщика и недолго: трассеры без конца, события, пришедшие раньше хита.
-- Трассер хита — очередь по стрелку: хит берёт самый ранний конец трассера в своём тике или на 1–2 тика раньше, с тем же `effectsIndex` и `gunInstallationIndex`, и забирает его. Два конца в одном тике — ближайший к точке хита. Сплэш трассер не забирает.
+- Сырое живёт только в памяти сборщика и недолго: события, пришедшие раньше хита.
 
 ## Шаги
 
 1. `store/`: записи из «Данные боя», чтение и запись файла. Новый `FORMAT_VERSION`, если текущий уже выпущен, и конвертер со старого.
-2. `collect/`: текущий бой, события сразу пишут записи, очередь трассеров. Автосейв переходит из входа сюда.
+2. `collect/`: текущий бой, события сразу пишут записи. Автосейв переходит из входа сюда.
 3. `views/`: функции, которые строят из массивов форму для экрана. Список загруженных боёв и первая загрузка при показе ангара переходят из входа сюда. Экран переходит на них.
 4. Удалить старое: `BattleStore`, правки хитов задним числом (`HitPairing`), правила показа в `hits.py` и `battles.py`.
 5. Проверить правило импортов через `grep`. Обновить `docs/architecture.md`.

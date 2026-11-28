@@ -1,5 +1,103 @@
 # Связь хитов с трассерами
 
+Сбор трассеров и связь хитов с ними в v2 убраны 2026-11-28: миникарте хватает данных хита («Решение»). Код сбора — коммит `704e1df` (`collect/tracers.py`, `store/tracers.py`); в файлах боёв, записанных до этого, массив `tracers` остаётся. Ниже — как их хранить, если сбор вернётся, и всё, что узнали.
+
+## Решение
+
+Линия на миникарте — из самого хита, без трассера (66 боёв, 9286 хитов `shot`):
+
+| Хиты `shot` | Хитов | Трассер есть (эталон) | Трассер даёт первый проход |
+| --- | --- | --- | --- |
+| поза стрелка в хите (`hit.attacker.matrix`) есть | 7664 (82.5%) | 7570 | 6199 |
+| позы стрелка нет | 1622 (17.5%) | 557 | 491 |
+
+- Поза стрелка есть: линия `hit.attacker.matrix.translation` → `hit.vehicle.matrix.translation`.
+- Позы нет: луч от цели в сторону `−hitVector` по горизонтали, `hitVector = rotate(hit.vehicle.partMatrices[part], decodedHitPoints[0].end − decodedHitPoints[0].start)`.
+- Сплэш (`explosion`): вектора в хите нет; направление было бы в `explodeProjectile.velocityDir`.
+- Трассер добавил бы точный старт только хитам без позы стрелка, у которых он пришёл: около 5% хитов. Когда стрелка не видно, трассеры часто не приходят.
+
+Точность (пары хит ↔ трассер эталона):
+
+| Сравнение | p50 | p90 | p99 |
+| --- | --- | --- | --- |
+| азимут `hitVector` против направления трассера в конце, танки | 0.49° | 2.8° | 14.7° |
+| то же, арта | 0.72° | 3.8° | 39.6° |
+| `showTracer.refStartPoint` в стороне от луча, танки | 1.3 м | 7.8 м | 42 м |
+| то же, арта | 4.9 м | 23 м | 177 м |
+| полёт: `hit.serverTime − showTracer.serverTime` | 0.09 с | 0.39 с | 0.61 с |
+| `hit.attacker` от `refStartPoint` по горизонтали (стрелок отъехал, дуло не центр) | 1.2 м | 2.0 м | 185 м |
+| азимут линии `hit.attacker` → цель против `refStartPoint` → цель | 0.09° | 0.67° | 3.6° |
+
+- Ошибка `hitVector` — от цели, не от стрелка: `decodeSegment` хранит каждую координату начала и конца отрезка в 8 битах в габарите детали (шаг `bbox / 255`), чем короче отрезок, тем хуже: < 0.3 м — p50 3.8°, ≥ 1 м — p50 0.53°. У башни и пушки p90 4–6° против 2–2.6° у корпуса при той же длине — вероятно, поза башни у клиента отстаёт от сервера. Наклон танка учтён: матрица детали полная (`yaw`, `pitch`, `roll`).
+- Азимут у арты работает: гравитация только по вертикали, по горизонтали вектор в точке попадания смотрит на арту.
+- Худший 1% ошибки линии — выстрелы в упор: дистанция до стрелка p50 6.7 м (у всех хитов 112 м). Сдвиг на 1–2 м в упор — десятки градусов, на карте — метры.
+- `hit.attacker` дальше 100 м от `refStartPoint` у 1%: поза стрелка устаревшая, не проверено.
+- Рикошет в другой танк: вектор смотрит на танк, от которого срикошетило; с позой стрелка не мешает.
+
+## Связь хита и `shotID` в клиенте
+
+Хит не несёт `shotID`: это так сделано, не пропущено. Проверены все 231 файл определений сущностей и компонентов клиента (`entity_defs`, `entity_defs/interfaces`, `component_defs`; три файла `Account` без `shotID`):
+
+- клиенту `shotID` приходит только в `Avatar.showTracer`, `stopTracer`, `explodeProjectile`, в `ShotsReceiver.receiveShot` (объекты сцены) и в kill cam (`KillCamDataComponent.capturedKillCamData`, `projectile.unspottedData.shotID` — убивший меня выстрел, только на моём танке);
+- результат попадания с `shotID` (`ATTACK_RESULTS`: `shotID`, `hitFlags`, `shellCompDescr`) — `harm_receiveAttackResults` в `CellMethods` (`Avatar.def`, `Harm.def`), на сервере;
+- `Vehicle.showDamageFromShot(attackerID, hitPoints, effectsIndex, prefabEffIndex, damage, damageFactor, lastMaterialIsShield, shellVelocity, gunInstallationIndex)`, `VEHICLE_HIT_POINT` — `networkID`, `segment`, `params`; `showDamageFromExplosion(attackerID, center, effectsIndex, damage, damageFactor, gunInstallationIndex)`.
+
+Точная пара «хит — `shotID`» есть только в kill cam: одна на мою смерть. Если записывать `killCamData`, будут настоящие ответы для проверки связи.
+
+`shotID = n · 2048 + c`, `c` один на бой для всех стрелков: счётчик выстрелов арены, не индекс хитов.
+
+## Хранение трассеров
+
+Один объект на снаряд, части — сырые записи вызовов в порядке вызовов:
+
+```json
+"tracers": [
+  {
+    "shotID": 18190487,
+    "events": [
+      {"event": "showTracer", "serverTime": 57810.4629, "attackerPlayerId": 2073214, "isRicochet": 0, "effectsIndex": 34, "prefabEffIndex": 3, "shellTypeIdx": 4, "shellCaliber": 105.0, "refStartPoint": [x, y, z], "velocity": [x, y, z], "gravity": 6.2784, "maxShotDist": 543.99, "gunIndex": 0, "gunInstallationIndex": 0},
+      {"event": "stopTracer", "serverTime": 57810.4629, "endPoint": [x, y, z]},
+      {"event": "showTracer", "serverTime": 57810.5579, "attackerPlayerId": 2073214, "isRicochet": 1, "...": "поля showTracer"},
+      {"event": "stopTracer", "serverTime": 57810.5579, "endPoint": [x, y, z]}
+    ]
+  }
+]
+```
+
+- Поля частей: `showTracer` — `event`, `serverTime`, `attackerPlayerId` (`shooterID`), `isRicochet`, `effectsIndex`, `prefabEffIndex`, `shellTypeIdx`, `shellCaliber`, `refStartPoint`, `velocity`, `gravity`, `maxShotDist`, `gunIndex`, `gunInstallationIndex`; `stopTracer` — `event`, `serverTime`, `endPoint`; `explodeProjectile` — `event`, `serverTime`, `effectsIndex`, `prefabEffIndex`, `effectMaterialIndex`, `shellTypeIdx`, `shellCaliber`, `endPoint`, `velocityDir`, `speed`, `damagedDestructibles`. Без `shotID` — он у объекта.
+- Сборка: словарь `shotID` → объект; часть — в конец `events`; новый `shotID` — новый объект в конец `tracers`. Не сортировать: порядок вызовов и есть порядок времени (ни одна часть не пришла с меньшим `serverTime`, чем предыдущая), а при равном `serverTime` только он верный. Правило «при равном времени `showTracer` первым» ломает 50 трассеров (`stopTracer`, затем `showTracer` рикошета в одном кадре), «`showTracer` последним» — 5487.
+- Повторы у `explodeProjectile` (`effectsIndex`, `prefabEffIndex`, `shellTypeIdx`, `shellCaliber`) не убирать: без `showTracer` их больше неоткуда взять, у 66 `explodeProjectile` `effectsIndex` не как у `showTracer`. У `showTracer` рикошета `gunIndex` в 5 из 215 не как у первого.
+- Рикошетов в теории сколько угодно: каждый — ещё `showTracer` с `isRicochet == 1` и его конец.
+
+Какие наборы частей бывают (66 боёв, 14037 трассеров, 27219 частей):
+
+| Части по порядку | Трассеров |
+| --- | --- |
+| `showTracer`, `stopTracer` | 8626 |
+| `showTracer`, `explodeProjectile` | 3901 |
+| только `explodeProjectile` | 893 |
+| только `showTracer` | 381 |
+| `showTracer`, `stopTracer`, рикошет, `stopTracer` | 149 |
+| `showTracer`, `stopTracer`, рикошет, `explodeProjectile` | 66 |
+| только `stopTracer` | 15 |
+| `showTracer`, `stopTracer`, `explodeProjectile` (фугас) | 4 |
+| рикошет без начала: `showTracer` с `isRicochet == 1`, `explodeProjectile` | 2 |
+
+Двух рикошетов и рикошета без конца в данных нет.
+
+## Особенности трассеров
+
+- `serverTime` ставит мод: `BigWorld.serverTime()` в момент вызова, не из вызова. Оценка часов сервера клиентом, один на пакет: вызовы пакета — одно значение (до 34 мс по часам ПК между ними). Шаг между пакетами обычно кадр, ~0.1 с, бывает 5–19 мс (8 из 21705). В бою не убывает (37864 вызова `v2/debug_events`; падает только при `onAvatarBecomeNonPlayer`). От часов ПК отходит на −19..+58 мс (p1..p99), до +0.72 с при задержке клиента. Начало и конец боя (`startServerTime`, `endServerTime`) — из значений арены сервера.
+- Конец трассера не приходит позже хита: в кадре хита 86.8%, на кадр раньше 12.7%, на два — 0.4%; в пакете `stopTracer` всегда раньше `showDamageFromShot`.
+- `explodeProjectile` — снаряд попал в карту (любой тип снаряда), не арта; с хитом `shot` не связывается ни разу (0 из 8127). `effectMaterialIndex`: 0 ground, 1 sand, 2 stone, 3 wood, 4 snow, 5 metal, 6 dirt, 7 oil, 8 blacksand, 9 water (`material_kinds.xml`). `damagedDestructibles` не пустой — сломан объект карты. `stopTracer` — снаряд остановился на танке; 847 `stopTracer` без хита — вероятно, танк, которого клиент не видит.
+- Арта — по танку стрелка, не по гравитации: `attackerPlayerId` → `vehicles.playerId` (последний с `vehicles.serverTime ≤ hit.serverTime`) → intCD из `vehicleDescriptor` (нация `header >> 4 & 15`, тип — байт 1, с флагом `header & 2` плюс байт 2 `<< 8`) → тег `SPG` в `item_defs/vehicles/<nation>/list.xml`. Хиты `explosion`: от `SPG` 52, остальные 23 — класс не узнан (стрелка нет в `vehicles` или танка нет в `list.xml`), от других классов ни одного. Сплэш связывается по стрелку и окну: у арты долгая перезарядка.
+- `maxShotDist` — сколько снаряду осталось лететь: у рикошета `ricochet.maxShotDist == first.maxShotDist − distance(first.refStartPoint, firstEnd.endPoint)` (215 из 215). Предел снаряда — `<maxDistance>` в `guns.xml`: 720 почти у всех, 400 у части пушек, 10000 у арты; у 674 первых `showTracer` танков меньше предела — вероятно, трассер пришёл, когда снаряд уже летел (не проверено). Конец на `≥ 0.97 · maxShotDist`: `stopTracer` 7, `explodeProjectile` 19.
+- Только `showTracer` (381): бой шёл дольше полёта у 379; 35 — мои выстрелы; летят вверх или горизонтально 81% (у целых 40%), у целых с подъёмом ≥ 2° конец всегда ближе `0.954 · maxShotDist` — вероятно, снаряд долетел до предела в воздухе, и конец не шлётся.
+- Только конец (910): `explodeProjectile` 895, `stopTracer` 15; не начало боя (первый через 9.6 с); хитов к ним почти нет. Вероятно, стрелка клиент не видит: пришёл только взрыв рядом.
+- Пропавшие части — разные снаряды, не половинки одного: `shotID` разные, ни одна траектория без конца не проходит ближе 5 м к концу без `showTracer`.
+- Трассер приходит и от стрелка, которого клиент не видит, но не всегда: серия из 8 хитов барабана за 3.6 с без единого трассера стрелка (бой `36096706542335085`, стрелок 10104612, 90 мм).
+- Хит — только попадание по танку: промахи хитов не дают. Одиночный хит не значит одиночный выстрел у быстрых пушек (барабан, кассета, автопушка, двуствольная): стрелков, у которых два выстрела или два хита в бою ближе 1 с, — 75 из 1750; на них 178 связей первого прохода из 6690. Их хиты — во второй проход; пушку узнавать по танку стрелка (теги пушки), без танка — по интервалам в данных.
+
 ## Статистика
 
 65 боёв v2 (`mods/sagtary_armor_hits/v2/battles`) на 2026-11-28.

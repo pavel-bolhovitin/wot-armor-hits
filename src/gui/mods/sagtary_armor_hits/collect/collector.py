@@ -7,15 +7,13 @@ and writes files of its own; nothing reads them yet.
 
 - battle.py: the battles of the session in the store (store/battles.BattleStore) and their files;
 - players.py: the players of the arena's list, their platoons updated in the battle, and their vehicles (vehicles.py);
-- hits.py: the hits, on every vehicle the client sees;
-- tracers.py: the tracers, of every shell the client sees.
+- hits.py: the hits, on every vehicle the client sees.
 Each hook has its own handler, which gives the raw data of its call to the event log (event_log.py) first, then adds
 its record to the battle the player is in (current_battle.py) as the client gave it: no conversion.
 """
 from gui.mods.sagtary_armor_hits.collect.battle import BattleCollector
 from gui.mods.sagtary_armor_hits.collect.hits import HitCollector
 from gui.mods.sagtary_armor_hits.collect.players import PlayerCollector
-from gui.mods.sagtary_armor_hits.collect.tracers import TracerCollector
 
 
 class Collector(object):
@@ -28,7 +26,6 @@ class Collector(object):
             BattleCollector(store, files, eventLog, isSaved),
             PlayerCollector(eventLog, store),
             HitCollector(hooks, eventLog, store),
-            TracerCollector(hooks, eventLog, store),
         )
 
     def install(self):
