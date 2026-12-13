@@ -1,0 +1,796 @@
+# План рефактора v2
+
+Цель: v2 собирает данные боя и показывает их; логика тестируется без игры; в режиме отладки всё, что приходит из клиента, пишется в трассу, и записи боёв становятся тестовыми сценариями; мод ни в коем случае не роняет игру: критическая ошибка мода пишется в `game.log`, игра работает дальше (см. «Ошибки»).
+
+Основа решений — стандарты и паттерны из раздела «Стандарты». Нынешний паттерн остаётся, если он уже совпадает со стандартом или лучшей практики нет; если в энтерпрайзе есть практика лучше, берём её.
+
+Рамки первой итерации:
+
+- v2 — отдельный мод внутри того же `.wotmod`: своя точка входа, свой пакет, свои хуки, настройки, логи и папки. В рантайме v1 и v2 ничего не делят; что нужно обоим, v2 дублирует. Общие только `build.py` и пакет `.wotmod`.
+- v1 (`sagtary_armor_hits/`) не трогаем. Из него только уходит старый v2: строки v2 из точки входа v1, `collect/`, `store/`, строки `V2_*` из `config.py`.
+- Трассеры не собираем и не пишем ни в файл боя, ни в трассу отладки ([tracer-matching.md](tracer-matching.md)).
+- Файл боя пишет все сырые значения; лишнее убираем, когда логика готова.
+- Сначала сбор, потом показ.
+
+## Стандарты
+
+| Источник | Что из него в плане |
+| --- | --- |
+| PEP 8, PEP 257 | стиль, имена, импорты, docstring |
+| Percival, Gregory. Architecture Patterns with Python (O'Reilly, 2020) | деление пакета на слои; шина событий; обработчик на событие; фейки хранилищ в тестах |
+| Cockburn. Hexagonal Architecture (2005) | интерфейсы и их реализации на границе с внешним миром: клиент вызывает мод (`game/`), мод пишет файлы (`storage/`) |
+| Martin. Clean Architecture (2017) | правило зависимостей: импорты идут только внутрь, к `models/` |
+| Evans. Domain-Driven Design (2003) | `Battle` — главный объект боя, все изменения боя идут через его методы (aggregate); неизменяемые значения (value object); хранилище (repository); слой перевода данных клиента в события (`game/mapper.py`, Anti-Corruption Layer) |
+| Hohpe, Woolf. Enterprise Integration Patterns (2003) | сообщения от клиента — события (Event Message): факты в прошедшем времени, мод их не отвергает |
+| Fowler: CQRS, Strangler Fig Application | сбор — сторона записи, показ — сторона чтения; v2 растёт отдельным пакетом рядом с v1 и заменяет его |
+| Seemann. Dependency Injection Principles, Practices, and Patterns (2019) | Composition Root: все объекты создаются и связываются в одном месте (`app.py`), глобальных объектов нет |
+| PEP 20 (The Zen of Python); Shore. Fail Fast (IEEE Software, 2004) | «Explicit is better than implicit», «Errors should never pass silently», «Simple is better than complex»: ошибка не ловится и не прячется, а падает сразу там, где возникла |
+| Ruzek. Effective Java Exceptions (Oracle, 2007): fault barrier | граница ошибок: исключение ловит одно место на входе из клиента, пишет в лог и возвращает управление; как Error Boundary в React |
+| Nygard. Release It! (2nd ed., 2018) | Steady State: память и диск не растут без предела |
+| Python `logging`: HOWTO, Cookbook | логгер на модуль, уровни, обработчики, `dictConfig`, строки JSON |
+| Cohn, Fowler: Test Pyramid; Meszaros. xUnit Test Patterns (2007); Feathers. Working Effectively with Legacy Code (2004) | много unit-тестов, меньше интеграционных; фейки вместо моков; тесты по записям боёв с ожидаемым результатом `.expected.json` (approval, golden master) |
+| Property-based testing (Hypothesis) | случайные искажения порядка событий: инварианты держатся |
+| Ford, Parsons, Kua. Building Evolutionary Architectures (2017) | архитектурный тест (fitness function): правило зависимостей проверяется тестом |
+| SOLID | модуль отвечает за одно; сервисы зависят от интерфейсов, не от реализаций; интерфейсы маленькие |
+
+Имена папок и классов — привычные в вебе. В Architecture Patterns with Python те же части называются иначе:
+
+| В плане | В вебе | В книге |
+| --- | --- | --- |
+| `models/` | models, entities: бизнес-логика | `domain/` |
+| `services/` | services | `service_layer/` |
+| `services/interfaces.py` | `interface` в TypeScript | `ports.py` |
+| `EventBus` (`services/event_bus.py`) | `dispatch` в Redux, `EventBus` в `@nestjs/cqrs` | `MessageBus` |
+| `storage/` | реализации репозиториев | `adapters/` |
+| `game/` | controllers | `entrypoints/` |
+| `app.py` | `main.ts` с `bootstrap()` в NestJS | `bootstrap.py` |
+
+Не берём, потому что задачи для них нет (YAGNI):
+
+- Unit of Work: транзакций нет.
+- DI-контейнер: хватает ручной сборки в `app.py`.
+- События между несколькими главными объектами: главный объект один, `Battle`.
+- async: игра однопоточная.
+- Event sourcing как хранилище: файл боя — снимок; записи событий нужны только тестам.
+
+### Что из нынешнего кода совпадает со стандартом и остаётся
+
+| Нынешнее | Стандарт | Что делаем |
+| --- | --- | --- |
+| `ClientHooks` v1: метод клиента обёрнут один раз на всех слушателей, метод клиента вызывается всегда | Decorator | v2 дублирует в своём `game/hooks.py` в простом виде: метод клиента, затем слушатель; ошибку слушателя ловит граница ошибок (см. «Ошибки») |
+| Миграции файла: один шаг на файл, без кода мода | версионные миграции схемы (как в Alembic, Django) | для файла v2 после первого выпуска формата |
+| Записи `store/` — функции с полным списком полей: пропуск или лишнее поле дают `TypeError` | неизменяемое значение (value object) | форма `collections.namedtuple`: то же и плюс неизменяемость, равенство, `_asdict()` |
+| `Battle` с явными методами, массивы только растут | aggregate DDD | правила сбора переходят в методы `Battle` |
+| Сырые значения клиента без пересчёта | — | остаётся, пока логика не готова |
+| Факты о клиенте в `.claude/rules/battle-modes.md` | единый язык DDD | правила `models/` |
+
+Что заменяется, потому что есть практика лучше:
+
+| Нынешнее | Лучше | Почему |
+| --- | --- | --- |
+| Модули `collect/` читают клиент посреди правил | слой перевода (`game/mapper.py`) и модели на чистом Python | правила тестируются без игры |
+| Две подписки на `onAvatarReady` в разных сборщиках, порядок не задан | одна подписка на событие, одна шина, обработчик на событие | порядок задан |
+| `currentBattle()` спрашивает у клиента текущий бой | бой находится по `arena_unique_id` события через хранилище | пропущенное событие не ломает следующие |
+| `EventLog`: сырые аргументы без прочитанного в клиенте | события как сообщения, запись событий | по записи бой повторяется |
+| Своя схема уровней трассы | stdlib `logging`: уровни, обработчики, `dictConfig` | стандарт Python, известен любому разработчику |
+| `camelCase` в коде мода | PEP 8 `snake_case` | стандарт Python; имена клиента остаются только в `game/` |
+| Код v2 внутри пакета v1, общая точка входа, `ClientHooks` и настройки v1 | отдельный мод: своя точка входа и пакет (Strangler Fig) | v2 не зависит от v1, граница видна по импортам и проверяется тестом |
+
+## Ограничения среды
+
+- Клиент WoT — Python 2.7. В рантайме доступны только stdlib и модули клиента. Нет `dataclasses`, `typing`, `enum`, f-strings.
+- На машине разработки есть только Python 2.7 (`C:\Python27`). Инструменты разработки — последние версии с поддержкой 2.7.
+- Код мода выполняется в главном потоке игры, между кадрами: на хите нет блокирующего I/O, запись файлов буферизуется.
+- Исключение, ушедшее из мода в клиент, ломает вызов клиента, а из `init()` мода закрывает клиент (см. «Ошибки»).
+- `build.py` компилирует `.pyc` Python 2.7 и пакует `.wotmod`.
+- Один метод клиента (`Vehicle.showDamageFromShot`) оборачивают v1, v2 и, возможно, другие моды; порядок загрузки модов не задан. Обёртка v2 вызывает то, что лежало под ней, поэтому чужие обёртки работают.
+
+## Стиль кода
+
+- PEP 8, проверка `flake8`, длина строки 99: верхняя граница PEP 8 по договорённости команды.
+- Имена по PEP 8: модули, функции, методы и поля — `snake_case`; классы — `CapWords`; константы — `UPPER_CASE`.
+- Имена клиента (`arenaUniqueID`, `showDamageFromShot`) встречаются только в `game/`.
+- Ключи JSON в файле боя и в трассе совпадают с именами полей Python (`snake_case`): одно имя на поле, без таблицы перевода.
+- В каждом модуле `from __future__ import absolute_import, division, print_function`. Без `unicode_literals`: API клиента в 2.7 ждёт `str`. Синтаксис общий для 2 и 3.
+- Внутри пакета — явные относительные импорты (`from ..models import battle`). Пакет не зависит от того, где лежит: `gui.mods` в игре, `src/gui/mods` в тестах.
+- `try/except` в v2 только на границе ошибок (см. «Ошибки»). Штатный случай (нет файла настроек, результаты без боя) проверяется условием; всё остальное — исключение (см. «Ошибки»).
+- Импорт модуля только определяет имена, ничего не меняет. Глобальных объектов и синглтонов нет: всё создаёт `app.py`.
+- Неизменяемые значения — `collections.namedtuple`. Интерфейсы — абстрактные классы `abc.ABCMeta`: ключевого слова `interface` в Python нет.
+- Docstring у публичных классов и функций (PEP 257): что делает, не как.
+- Типы: mypy требует Python 3, поэтому без проверки типов. Типы полей задают `namedtuple` и docstring.
+
+## Подходит ли лог клиента
+
+Для «писать всё» — нет:
+
+- Он общий для клиента и всех модов. `game.log` 2026-12-05: 18 МБ, 126 693 строки.
+- Уровни и формат задаёт клиент. Файла на бой нет, вложенные данные (точки хита, снапшоты) всё равно пришлось бы сериализовать.
+- У игроков он нужен для ошибок, своих и других модов.
+
+Решение — два выхода, см. «Логи».
+
+## Архитектура
+
+### Пакет
+
+```text
+src/gui/mods/
+  mod_sagtary_armor_hits.py         точка входа v1, без строк v2
+  sagtary_armor_hits/               v1, не трогаем
+  mod_sagtary_armor_hits_v2.py      точка входа v2: init вызывает app.start, fini — App.stop
+  sagtary_armor_hits_v2/            v2
+    app.py                          старт и стоп: логи, создание объектов, связи
+    config.py                       константы v2: папки, лимиты
+    models/                         бизнес-логика на чистом Python: без клиента, без файлов
+      events.py                     события: что случилось в клиенте, только данные
+      battle.py                     Battle, Player, Vehicle, ShotHit, ExplosionHit, Snapshot, SnapshotVehicle,
+                                    BattleEvent, HitDirection, VehicleAmmo, DamageInfo
+    services/                       сценарий на каждое событие
+      interfaces.py                 BattleRepository, BattleArchive: контракты хранилищ
+      handlers.py                   обработчик на событие
+      event_bus.py                  EventBus: событие в трассу и в обработчик
+    storage/                        реализации контрактов: память и файлы
+      memory_repository.py          InMemoryBattleRepository
+      json_archive.py               JsonBattleArchive: файл боя
+      json_settings.py              JsonSettings: файл настроек v2
+      trace.py                      JsonFormatter, BattleTraceHandler: файлы трассы
+    game/                           связь с клиентом; только здесь импорт модулей клиента
+      hooks.py                      GameHooks: обёртки методов клиента
+      listeners.py                  GameListeners: подписки и хуки, start, stop
+      mapper.py                     данные клиента в события
+      serialize.py                  значения клиента в JSON
+    ui/                             позже: страница в ангаре
+    queries/                        позже: данные для страницы
+tests/
+  conftest.py                       путь к пакету, заглушки модулей клиента, общие фикстуры
+  fakes.py                          FakeArchive, заглушки клиента
+  unit/                             models, services, serialize, JsonFormatter
+  integration/                      json_archive и trace во временной папке; mapper и listeners на заглушках
+  battles/                          тесты с ожидаемым результатом и property-тесты по записям реальных боёв
+    recordings/                     <дата>_<что>.events.jsonl, <дата>_<что>.expected.json
+  architecture/                     кто кого импортирует
+tools/
+  trace_report.py                   что в трассе: события, счёт, ошибки
+  trace_to_recording.py             трасса боя в запись событий и ожидаемый файл боя
+requirements-dev.txt                инструменты разработки, версии закреплены
+setup.cfg                           настройки flake8, pytest, coverage
+```
+
+Почему отдельные точка входа и пакет:
+
+- Загрузчик модов клиента грузит каждый `mod_*.py` из `gui/mods` сам, поэтому v2 стартует и падает независимо от v1.
+- Граница между v1 и v2 видна по импортам; архитектурный тест проверяет пакет целиком.
+- v2 не делит с v1 `config.py`, настройки, хуки и имена.
+- Префикс автора нужен, потому что `gui/mods` — общая папка всех модов.
+- Когда v1 уйдёт, его точка входа и пакет удаляются; v2 при желании переименовывается одним коммитом.
+
+Почему наверху слои, а не фичи:
+
+- У сбора и показа одна модель `Battle`. Поэтому пакет делится по слоям, как бэкенд: `game/` — контроллеры, `services/` — сервисы, `models/` — модели, `storage/` — репозитории.
+- Фичи видны внутри слоёв: запись (сбор) — события и `handlers.py`; чтение (показ) — `queries/` и `ui/` (CQRS).
+- Новая фича (например, таймлайн) — это новые события, методы `Battle` и обработчики. Когда `handlers.py` вырастет, он становится пакетом `handlers/` с модулем на фичу.
+
+### Правило зависимостей
+
+| Папка | Может импортировать |
+| --- | --- |
+| `models` | `models`; stdlib: `abc`, `collections`, `functools`, `itertools`, `math`, `re` |
+| `services` | `models`, `services`; stdlib `models` и `logging` |
+| `storage` | `models`, `services.interfaces`, `storage`; stdlib `models` и `io`, `json`, `logging`, `logging.handlers`, `os`, `time` |
+| `game` | `models.events`, `services.event_bus`, `game`; модули клиента; stdlib |
+| `queries` | `models`, `services.interfaces` |
+| `app.py` | всё в пакете v2; `logging.config` |
+
+Запреты:
+
+- v2 (пакет и точка входа) не импортирует `sagtary_armor_hits` (v1), v1 не импортирует v2.
+- Модули клиента импортирует только `game/`, позже и `ui/`.
+- `game` не импортирует `storage`: их связывает только `app.py`.
+
+Проверка: `tests/architecture/test_imports.py` разбирает модули v2 через `ast` и сверяет импорты с таблицей. Стандартный инструмент для этого, import-linter, требует Python 3, поэтому тест написан на stdlib 2.7.
+
+### Модели (`models/`)
+
+События (`models/events.py`) — неизменяемые объекты, только данные. Общие поля каждого события: `arena_unique_id` (`None` вне боя) и `server_time` (`None`, когда клиент его не даёт). Для каждого события выполняется `from_dict(event.to_dict()) == event`, поэтому строка трассы с событием и есть само событие.
+
+| Событие | Поля, кроме общих | Обработчик |
+| --- | --- | --- |
+| `AvatarReady` | `client_version`, `client_realm`, `arena_type_id`, `arena_gui_type`, `is_replay`, `recorder_id`, `players`, `wall_time` | `Battle.start(...)` в хранилище: рекордер первым, затем игроки списка и их танки |
+| `ArenaPeriodChanged` | `period` (имя мода: `battle`, `after_battle` и др.), `period_end_time`, `period_length`, `wall_time` | `battle.change_period(...)` |
+| `PlayersChanged` | `reason` (`list_received`, `added`, `updated`), `vehicle_id`, `players` | `battle.see_player(...)` на каждого игрока |
+| `ShotDamageShown` | аргументы `showDamageFromShot` в `snake_case`, `decoded_hit_points`, `players` (цель и стрелок), `snapshot` | `battle.see_player(...)`, `battle.add_shot_hit(...)`, затем `battle.add_snapshot(server_time, snapshot)` |
+| `ExplosionDamageShown` | аргументы `showDamageFromExplosion` в `snake_case`, `players`, `snapshot` | `battle.see_player(...)`, `battle.add_explosion_hit(...)`, затем `battle.add_snapshot(server_time, snapshot)` |
+| `BattleEventsReceived` | `battle_player_id` (танк компонента), `events` (элементы `BATTLE_EVENT` в `snake_case`) | `battle.add_battle_events(server_time, battle_player_id, events)` |
+| `HitDirectionShown` | поля `VEHICLE_HIT_DIRECTION` в `snake_case` | `battle.add_hit_direction(...)` |
+| `AmmoChanged` | `battle_player_id`, `ammo` (элементы `VEHICLE_AMMO` в `snake_case`) | `battle.add_vehicle_ammo(server_time, battle_player_id, ammo)` |
+| `DamageInfoChanged` | `battle_player_id`, `damage_infos` (элементы `VEHICLE_DAMAGE_INFO` в `snake_case`) | `battle.add_damage_infos(server_time, battle_player_id, damage_infos)` |
+| `ShotResultsShown` | `results` (элементы `CLIENT_SHOT_RESULT_DATA` в `snake_case`, `vehicleID` — `target_battle_player_id`) | `battle.add_shot_results(server_time, results)` |
+| `OtherVehicleDamagedDevicesShown` | аргументы `showOtherVehicleDamagedDevices` в `snake_case`, `vehicleID` — `target_battle_player_id` | `battle.add_other_vehicle_damaged_devices(server_time, target_battle_player_id, damaged_extras, destroyed_extras)` |
+| `RoundFinished` | `winner_team`, `reason` | `battle.finish_round(winner_team)` |
+| `AvatarLeft` | — | сохранить бой |
+| `BattleResultsReceived` | `is_winner` | `battle.apply_results(is_winner)`; сохранить бой |
+
+Игрок в бою — `vehicleID` арены (`.claude/rules/battle-modes.md`). Каждое поле с ним называется полным именем: `battle_player_id`, с ролью — `<роль>_battle_player_id` (`target_battle_player_id`, `attacker_battle_player_id`).
+
+Игрок в событии — `PlayerSeen`: `battle_player_id`, `name`, `clan_abbrev`, `team`, `platoon`, `vehicle`. `vehicle` = `VehicleSeen(vehicle_descriptor, max_health)` или `None`, когда клиент танк не знает (туман войны). Дескриптор `mapper` берёт по `.claude/rules/battle-modes.md`: из списка арены, из сущности только когда в списке его нет. Тип танка (`intCD`) отдельно не хранится: сервер его не шлёт, клиент вычисляет из первых байт дескриптора; `models/` считает его так же (`vehicle_type_cd`, см. правила `Battle`). `max_health` — из того же места, значение сервера: `arena.vehicles[vehicleID]['maxHealth']` или `vehicle.publicInfo.maxHealth`; не `typeDescriptor.maxHealth`, его клиент вычисляет из дескриптора. Проверка на записях боёв (шаг 7): меняется ли `maxHealth` без смены дескриптора (режимы с улучшениями танка в бою); если да, правило нового танка учтёт и его.
+
+Правила `Battle`:
+
+- Новый танк игрока: `seen.vehicle is not None and (last is None or vehicle_type_cd(seen.vehicle.vehicle_descriptor) != vehicle_type_cd(last.vehicle_descriptor))`. Строки дескрипторов не сравниваются: у рекордера дескриптор из списка арены с оборудованием, из сущности без него (`.claude/rules/battle-modes.md`).
+- `vehicle_type_cd(vehicle_descriptor)` — чистая функция в `models/`, формула клиента (`vehicles.getVehicleTypeCompactDescr`): `header = descriptor[0]`, `nation = header >> 4 & 15`, `vehicle_type_id = descriptor[1] + (descriptor[2] << 8 if header & 2 else 0)`, `vehicle_type_cd = 1 + (nation << 4) + (vehicle_type_id << 8)`. В файл не пишется.
+- Слияние полей игрока: новое значение заменяет старое, когда `new_value is not None and (new_value or old_value is None)`.
+- Начало боя при `period == 'battle'`: `start_server_time = period_end_time − period_length`, `started_at = wall_time − (server_time − start_server_time)`.
+- Конец боя при `period == 'after_battle'`: `end_server_time = period_end_time − period_length`.
+- Итог по `winner_team`: `winner_team == 0` — ничья; `winner_team == recorder.team` — победа; иначе поражение.
+- Итог по `is_winner`: `1` — победа, `0` — ничья, `−1` — поражение.
+- Итог ставится только при `battle.team_result is None`.
+
+Снапшоты:
+
+- Снапшот (`Snapshot`) — все танки, которые клиент знает в один момент, по `SnapshotVehicle` на танк: где танк, а у видимого ещё поворот, здоровье, поворот башни, наклон орудия и состояние переключателя снарядов; плюс поворот камеры игрока. Только сырые значения, без вычисленного клиентом (см. «Связь с клиентом»). Танка, которого клиент не знает (туман войны), в снапшоте нет.
+- На каждом хите (`ShotDamageShown`, `ExplosionDamageShown`) бой получает снапшот.
+- Хит хранит только то, что прислал сервер: аргументы метода и разбор точек. Всё, что `mapper` дочитывает у клиента в момент хита, лежит в снапшоте. Состояние цели хита — `SnapshotVehicle` снапшота хита с `battle_player_id == hit.target_battle_player_id`; стрелка — с `battle_player_id == hit.attacker_battle_player_id`.
+- Цель хита в снапшоте обычно `visible`: клиент показывает хит только при `vehicle.isStarted`. Хит по танку без `isStarted` всё равно пишется, полного состояния цели тогда в снапшоте нет.
+- Снапшоты лежат отдельным списком `battle.snapshots`, не внутри хита. Хит и снапшот берут одно время, `event.server_time`, поэтому ссылки нет: снапшот хита — тот, у которого `snapshot.server_time == hit.server_time`.
+- Один снапшот на время: `battle.add_snapshot` добавляет снапшот, когда `not battle.snapshots or battle.snapshots[-1].server_time != server_time`. Несколько хитов в одном кадре (сплэш по нескольким танкам) дают один снапшот.
+- Сейчас снапшоты только на хитах. Таймлайн боя потом добавит снапшоты по таймеру (новое событие) в тот же список; хиты и связь по времени не меняются. Позиции на момент `t` — последний снапшот с `snapshot.server_time <= t`.
+
+Данные моего танка (компонент `OwnVehicle`): события боя, направление хита по мне, боекомплект, повреждения модулей и экипажа. Из них `queries/` берёт то, чего нет в хите: золотой ли снаряд, криты, режим выстрела (см. «Показ»). `add_battle_events`, `add_vehicle_ammo`, `add_damage_infos` пишут по записи на элемент списка, с `server_time` и `battle_player_id` вызова; `add_hit_direction` — одну запись. Только добавление, без разбора.
+
+Данные моих выстрелов и прицела (методы `PlayerAvatar`): результаты моего выстрела по каждому задетому танку и модули танка в прицеле. `add_shot_results` пишет по записи на элемент `results`, с `server_time` вызова; `add_other_vehicle_damaged_devices` — одну запись на вызов, повторы и `target_battle_player_id == 0` тоже. Только добавление, без разбора.
+
+`models/` не импортирует константы клиента: `mapper` переводит их в имена мода (период арены).
+
+### Сервисы (`services/`)
+
+Интерфейсы (`services/interfaces.py`):
+
+- `BattleRepository`: `add(battle)`, `has(arena_unique_id)`, `get(arena_unique_id)`, `all()`.
+- `BattleArchive`: `save(battle)`.
+- Позже, вместе с показом: `VehicleItems` для `queries/` — снаряды и `extras` из дескриптора (см. «Показ»).
+
+Обработчики (`services/handlers.py`): функция на событие, зависимости — аргументами, например `handle_shot_damage_shown(event, repository)`. `app.py` привязывает зависимости через `functools.partial` (Architecture Patterns with Python, гл. 13).
+
+- `repository.get(arena_unique_id)` для неизвестного боя кидает `BattleNotFound`.
+- Единственное исключение — `BattleResultsReceived`: результаты боёв прошлой сессии и вытесненных из памяти приходят штатно, поэтому обработчик проверяет `repository.has(event.arena_unique_id)` и без боя ничего не делает.
+- Сохранить бой, когда `battle.arena_gui_type in settings.saved_arena_gui_types and not battle.is_replay`. Список режимов — своя настройка v2, см. «Настройки».
+
+`EventBus.handle(event)`: пишет событие в трассу, находит обработчик по `type(event)`, вызывает его. Исключения не ловит.
+
+### Связь с клиентом (`game/`)
+
+Колбэк каждой подписки и хука проходит путь: сырой вызов клиента в трассу → `mapper` → `EventBus.handle`.
+
+| Событие клиента | Что читает `mapper` | Событие |
+| --- | --- | --- |
+| `g_playerEvents.onAvatarReady` | `helpers.getClientVersion()`, `constants.CURRENT_REALM`; `BigWorld.player()`: `arenaUniqueID`, `arenaTypeID`, `arenaGuiType`, `playerVehicleID`; `BattleReplay.isPlaying()`; весь `arena.vehicles`, `squadIndex` из `arenaDP`, дескрипторы; `BigWorld.serverTime()`, `time.time()` | `AvatarReady` |
+| `arena.onPeriodChange` | аргументы, `serverTime`, `time.time()` | `ArenaPeriodChanged` |
+| `arena.onNewVehicleListReceived`, `onVehicleAdded`, `onVehicleUpdated` | весь список игроков | `PlayersChanged` |
+| `Vehicle.showDamageFromShot` (хук) | аргументы, `DamageFromShotDecoder.parseHitPoint` каждой точки, два игрока, снапшот | `ShotDamageShown` |
+| `Vehicle.showDamageFromExplosion` (хук) | аргументы, два игрока, снапшот | `ExplosionDamageShown` |
+| `OwnVehicle.onBattleEvents` (хук) | `events`, `component.entity.id` | `BattleEventsReceived` |
+| `OwnVehicle.showOwnVehicleHitDirection` (хук) | поля `data` | `HitDirectionShown` |
+| `OwnVehicle.update_vehicleAmmoList` (хук) | элементы аргумента, `component.entity.id` | `AmmoChanged` |
+| `OwnVehicle.update_vehicleDamageInfoList` (хук) | элементы аргумента, `component.entity.id` | `DamageInfoChanged` |
+| `PlayerAvatar.showShotResults` (хук) | элементы `results` | `ShotResultsShown` |
+| `PlayerAvatar.showOtherVehicleDamagedDevices` (хук) | аргументы | `OtherVehicleDamagedDevicesShown` |
+| `g_playerEvents.onRoundFinished` | `winnerTeam`, `reason` | `RoundFinished` |
+| `g_playerEvents.onAvatarBecomeNonPlayer` | `arenaUniqueID` | `AvatarLeft` |
+| `serviceChannel.onChatMessageReceived` | только `battleResults`: `arenaUniqueID`, `isWinner` | `BattleResultsReceived` |
+
+Только для трассы, без событий мода: `onAccountShowGUI`; до проверки шага 5 — `PlayerAvatar.onBattleEvents`, `showOwnVehicleHitDirection`, `updateVehicleAmmo`, `showVehicleDamageInfo`. При выключенной отладке их колбэк сразу возвращается.
+
+Данные моего танка сервер шлёт в компонент `OwnVehicle` танка (`component_defs/OwnVehicle.def`, код в `client_common/OwnVehicleBase.py`; у наблюдателя — наблюдаемого танка). Компонент пересылает их в `PlayerAvatar`, и по дороге клиент меняет часть значений, поэтому хуки стоят на компоненте:
+
+| Сервер шлёт | Метод `PlayerAvatar` | Что клиент меняет по дороге |
+| --- | --- | --- |
+| метод `onBattleEvents(events)` | `onBattleEvents` | ничего |
+| метод `showOwnVehicleHitDirection(data)`, тип `VEHICLE_HIT_DIRECTION` | `showOwnVehicleHitDirection` | ничего: поля `data` — аргументы |
+| свойство `vehicleAmmoList`, тип `VEHICLE_AMMO_LIST` | `updateVehicleAmmo` | `timeRemaining = max(endTime − serverTime, 0)` вместо `endTime`; `previousStage = None` при подключении к танку |
+| свойство `vehicleDamageInfoList`, тип `VEHICLE_DAMAGE_INFO_LIST` | `showVehicleDamageInfo` | при подключении к танку подменяет `damageIndex`; добавляет свой `ignoreMessages`; отбрасывает `damageExtIndex` |
+
+- Изменение свойства движок сообщает компоненту через `set_`, `setNested_` или `setSlice_`; все три зовут `update_vehicleAmmoList(list)` или `update_vehicleDamageInfoList(list)` со всем списком или изменённой частью. Хук пишет элементы аргумента как есть.
+- Мимо `update_vehicleAmmoList` идут: смена снаряда в слоте (`setNested_vehicleAmmoList` с другим `compactDescr` зовёт `avatar.resetVehicleAmmo`) и замена части списка (`setSlice_` с `oldValue`). Проверка на шаге 5: бывают ли они в обычном бою.
+
+`showShotResults` и `showOtherVehicleDamagedDevices` сервер зовёт у `PlayerAvatar` напрямую (`ClientMethods` в `entity_defs/Avatar.def`), без компонента; клиент значения по дороге не меняет, поэтому хуки стоят на `PlayerAvatar`. Мод их только слушает и ничего не вызывает:
+
+- `showShotResults(results)` приходит после каждого моего выстрела, задевшего хотя бы один танк: по элементу `CLIENT_SHOT_RESULT_DATA` (`vehicleID`, `hitFlags`, `gunInstallationIndex`) на задетый танк, у сплэша — несколько.
+- `showOtherVehicleDamagedDevices(vehicleID, damagedExtras, destroyedExtras)` приходит после запроса игры, не мода: при смене танка в прицеле игра зовёт `cell.monitorVehicleDamagedDevices(target.id)`, без танка — `cell.monitorVehicleDamagedDevices(0)`, только когда у игрока есть умение видеть модули врага (`__maySeeOtherVehicleDamagedDevices`, свойство `isOtherVehicleDamagedDevicesVisible` компонента `OwnVehicle`). Пока танк в прицеле, сервер шлёт его состояние при каждом изменении. Мод `monitorVehicleDamagedDevices` не зовёт: это запрос к серверу, и он сменил бы танк, за которым следит панель модулей игры.
+
+- Подписки арены живут от `onAvatarReady` до `onAvatarBecomeNonPlayer`.
+- Ссылки на сущности клиента живут только внутри колбэка. Модели и хранилище держат только JSON-значения.
+- `BigWorld.serverTime()` читается один раз на колбэк и идёт в `event.server_time`: у хита и его снапшота одно время.
+
+Снапшот (`snapshot`) `mapper` читает из тех же мест, что миникарта клиента, для каждого `vehicleID` из `arena.vehicles`:
+
+| Условие | `source` | `position` | `rotation`, `health`, `turret_rotation`, `gun_rotation` |
+| --- | --- | --- | --- |
+| `vehicle = BigWorld.entities.get(vehicleID)`, `vehicle is not None and vehicle.isStarted` | `visible` | `vehicle.position` | `[vehicle.pitch, vehicle.yaw, vehicle.roll]`; `vehicle.health`; `turret_yaw, gun_pitch = decodeGunAngles(vehicle.gunAnglesPacked, vehicle.typeDescriptor.gun.pitchLimits['absolute'])`: `[0.0, turret_yaw, 0.0]`, `[gun_pitch, 0.0, 0.0]` |
+| иначе `vehicleID in arena.positions` | `minimap` | `arena.positions[vehicleID]`, высота 0, точность миникарты | `None` |
+| иначе | — | танка в снапшоте нет: клиент его не знает | — |
+
+`is_alive` — `arena.vehicles[vehicleID]['isAlive']` для обоих `source`: уничтоженные танки в снапшоте есть.
+
+- Откуда: значение сервера, свойство `vehiclesInfo` компонента `AvatarVehiclesInfo` сущности `AvatarInfo` игрока (`component_defs/AvatarVehiclesInfo.def`: массив `VEHICLES_INFO`, `ALL_CLIENTS`), запись на каждого игрока боя, видимого или нет. Из него клиент собирает `arena.vehicles`.
+- Как меняется: сервер меняет `vehiclesInfo[i]['isAlive']`, клиент передаёт это арене (`setNested_vehiclesInfo` → `setVehInfo_isAlive` → `arena.updateVehicleIsAlive`). При `False` — событие `arena.onVehicleKilled(victimID, killerID, equipmentID, reasonID, numVehiclesAffected)`, аргументы из `deathInfo` той же записи; при `True` (возрождение) — `arena.onVehicleUpdated(vehicleID)`.
+- `isCrewActive` не пишется: свойство сущности `Vehicle` (`entity_defs/Vehicle.def`, `ALL_CLIENTS`), есть только у танков, сущность которых есть у клиента; отдельного `Event` нет, только хук `Vehicle.set_isCrewActive`. Гибель клиент видит по двум значениям сущности: экипаж — `isCrewActive == False` при `health > 0` (`Vehicle.set_isCrewActive`), урон — `health <= 0` (`Vehicle.onHealthChanged`). `Vehicle.isAlive()` = `isCrewActive and health > 0` — вычислено клиентом. `isAlive` списка арены покрывает всех игроков и обе причины гибели.
+- Момент хита: `isAlive`, `health` и хит приходят разными сообщениями сервера, порядок не проверен (обновлений `isAlive` в записях боёв нет). Поэтому по `is_alive` снапшота нельзя точно сказать, был ли танк мёртв в момент хита. Для моих выстрелов сервер говорит это прямо: флаг `VEHICLE_WAS_DEAD_BEFORE_ATTACK` в `Avatar.showShotResults`.
+
+`shell_params_switcher` — состояние переключателя снарядов (стандартный / калиброванный режим), только у `visible`, иначе `None`. Нужен для режима выстрела, когда события нет (мой хит без урона и крита, хит по мне без события, чужой по чужому), см. «Показ». Компонент сущности `ShellParamsSwitcherController` (`component_defs/ShellParamsSwitcherController.def`, свойства `ALL_CLIENTS`): `component = vehicle.dynamicComponents.get('shellParamsSwitcherController')`, нет компонента (у танка нет механики) — `None`.
+
+| Поле | Откуда | Тип сервера |
+| --- | --- | --- |
+| `status.state` | `component.status.state` | `UINT8` |
+| `status.end_time` | `component.status.endTime` | `FLOAT32`, время сервера |
+| `public_status.is_active` | `component.publicStatus.isActive` | `BOOL` |
+| `public_status.last_active_shot_timestamp` | `component.publicStatus.lastActiveShotTimestamp` | `FLOAT32`, время сервера |
+
+- Мод значения только читает: сервер шлёт их сам, движок сообщает изменение через `set_status`, `set_publicStatus` компонента. Вызовов к серверу и опроса по таймеру нет.
+- Стрелка, которого клиент не видит, нет среди `visible`: режим его выстрела без события неизвестен.
+- Проверка в игре на шаге 5: приходит ли новый `lastActiveShotTimestamp` до хита этого выстрела.
+- Режим 3 (досылатель, `BUSTLE_FEED_ACTIVE`) — другой компонент, `BustleFeedController` (`DetailLevel MY_VEHICLE`), не разобран; пока режим 3 только из событий.
+
+`camera_rotation` — поле снапшота, не танка: камера у клиента одна, после гибели она смотрит с чужого танка. `camera = Math.Matrix(BigWorld.camera().invViewMatrix)`, `[camera.pitch, camera.yaw, camera.roll]`. Сервер камеру не знает, после боя её не прочитать, поэтому это значение клиента пишется как есть.
+
+Снапшот берёт только сырые значения — то, что прислал сервер: свойства сущности `Vehicle` (`entity_defs/Vehicle.def`: `position`, `yaw`, `pitch`, `roll`, `health`, `gunAnglesPacked`), свойства её компонента `ShellParamsSwitcherController` и списки арены; от клиента — только камеру. Вычисленное клиентом не пишется:
+
+- матрицы частей танка (`compoundModel.node`, `collisions.getPartTransform`) — их клиент собирает из матрицы танка, смещений из дескриптора, углов орудия и своей физики подвески и колёс;
+- `vehicle.getAimParams()` — углы орудия после фильтра клиента; у своего танка это наводка мышкой (`avatar.gunRotator`), а не значение сервера.
+
+`turret_rotation` и `gun_rotation` — распакованный `gunAnglesPacked`: `decodeGunAngles` клиента (`common/gun_rotation_shared.py`) — чистая функция, без потерь, поэтому значение остаётся сырым. В `gunAnglesPacked` 16 бит: верхние 10 — поворот башни, шаг `2π / 1024`; нижние 6 — наклон орудия, шаг `(max − min) / 63` между `pitchLimits['absolute']` орудия.
+
+Фильтр сущности (`vehicle.filter`, `BigWorld.WGVehicleFilter`, C++ движка) сглаживает положение и углы танка между пакетами сервера (~10 в секунду), поэтому `vehicle.position` и `vehicle.yaw/pitch/roll` — уже после него; сырее из Python не достать. `gunAnglesPacked` фильтр не трогает: это последнее значение сервера.
+
+- Проверка в игре на шаге 5: читаются ли у сущности `vehicle.yaw`, `vehicle.pitch`, `vehicle.roll`; совпадают ли они с углами `Math.Matrix(vehicle.matrix)`. `createVehicleFilter` (`vehicle_systems/model_assembler.py`) задаёт фильтру точки опоры (`carryingTriangles`) и `forceGroundPlacingMatrix`: возможно, `pitch` и `roll` матрицы фильтр ставит по рельефу, а не берёт от сервера.
+
+Хуки (`game/hooks.py`), принцип Decorator:
+
+- Метод клиента оборачивается один раз на всех слушателей v2.
+- Обёртка сначала вызывает метод клиента, потом слушателей, каждого внутри границы ошибок: ошибка слушателя не мешает игре сделать своё и не уходит в движок.
+- `stop()` возвращает атрибут к тому, что лежало под обёрткой.
+
+`serialize.py` переводит значения клиента в JSON: векторы — списком, именованные кортежи и `FixedDict` — объектами, байты не UTF-8 — в hex.
+
+### Запуск (`app.py`)
+
+`app.start(mod_version)` возвращает `App`:
+
+1. Настраивает логи (`dictConfig`).
+2. Читает настройки (`JsonSettings`).
+3. Создаёт `GameHooks`, `InMemoryBattleRepository`, `JsonBattleArchive`, обработчики, `EventBus`, `GameListeners`.
+4. `listeners.start()`. Нет метода или события клиента — `AttributeError`, v2 не стартует.
+
+`App.stop()`: подписки, хуки, закрытие трассы.
+
+Точка входа `mod_sagtary_armor_hits_v2.py` импортирует пакет v2 и вызывает `app.start` в `init()`, `App.stop` в `fini()`, внутри границы ошибок (см. «Ошибки»): ошибка импорта, кроме `ImportError`, закрыла бы клиент.
+
+### Настройки
+
+v2 не читает настройки v1. Свой файл `mods/sagtary_armor_hits/v2/settings.json`:
+
+| Поле | По умолчанию | Что |
+| --- | --- | --- |
+| `debug` | `false` | трасса пишет всё |
+| `saved_arena_gui_types` | копия списка режимов, которые сейчас сохраняет v1 | какие бои пишутся в файл |
+
+- `JsonSettings` читает файл при старте и на каждом `AvatarReady`: правка файла между боями работает без перезапуска игры.
+- Файла нет — значения по умолчанию. Файл битый — исключение.
+- Экран настроек появится вместе с показом в ангаре.
+
+### Поток данных
+
+```mermaid
+flowchart LR
+  client[клиент WoT] -->|хук, подписка| mapper[mapper]
+  mapper -->|событие| bus[EventBus]
+  bus -->|DEBUG| trace[файл трассы]
+  bus --> handlers[handlers]
+  handlers --> battle[Battle]
+  handlers --> repo[BattleRepository]
+  handlers --> archive[BattleArchive]
+  repo -.-> queries[queries, позже]
+  recordings[tests/battles/recordings] -.->|проигрыш| bus
+```
+
+## Логи
+
+| Выход | Когда | Что |
+| --- | --- | --- |
+| Лог клиента (`game.log`) | всегда | только критические ошибки v2 (`ERROR` с traceback), их пишет граница ошибок, см. «Ошибки». Строки старта и других сообщений нет. Правило `.claude/rules/logging.md` |
+| Трасса (свои файлы JSON Lines) | только при включённой настройке `debug` | всё: события, сырые вызовы клиента (с наблюдаемыми методами), решения мода, старт и стоп мода |
+
+### Логгеры
+
+- В каждом модуле `logging.getLogger(__name__)`: ветка пакета v2. Уровень ветки `ERROR`, `propagate = True`: в обработчики клиента идут только ошибки.
+- Ветка трассы `<пакет>.trace`, `propagate = False`, поэтому её строки в лог клиента не попадают:
+  - `trace.event`: события, пишет `EventBus`;
+  - `trace.game`: сырые вызовы клиента, пишет `GameListeners`;
+  - `trace.decision`: решения мода (`app_started`, `app_stopped`, `battle_started`, `battle_saved`, `results_without_battle`).
+- Настройка — `logging.config.dictConfig` в `app.py`.
+- Отладка выключена: уровень ветки трассы выше `CRITICAL`. Код проверяет `logger.isEnabledFor(logging.DEBUG)` и не строит данные строки (перевод в JSON, разбор аргументов). Цена в релизе — одна проверка на вызов.
+- `debug` читается на `AvatarReady`: смена посреди боя действует со следующего боя, трасса боя не обрывается на середине.
+
+### Строка трассы
+
+`JsonFormatter`, одна строка — один JSON-объект:
+
+```json
+{"time": 12.3456, "server_time": 734.21, "level": "DEBUG", "kind": "event", "name": "ShotDamageShown", "data": {...}}
+```
+
+- `time`: секунды от начала файла по часам ПК (`record.created`).
+- `server_time`: из `extra` строки; `null`, когда его нет.
+- `kind`: последняя часть имени логгера ветки трассы: `event`, `game`, `decision`.
+
+### Файлы трассы
+
+- Папка `logs/sagtary_armor_hits_v2/` в папке игры.
+- `BattleTraceHandler` открывает файл старта сессии, затем новый файл на каждый `AvatarReady`. Файл боя идёт до следующего боя, потому что результаты боя приходят уже в ангаре.
+- Имя: `trace_<дата>_<время>_<номер>_<start|battle>[_<arena_unique_id>].jsonl`.
+- Первая строка файла: версия мода, версия клиента, настройки.
+- Steady State: хранятся последние `TRACE_BATTLES_KEPT = 20` файлов.
+- Запись построчная, как у `logging.FileHandler`: строка, которая предшествовала исключению, уже на диске.
+- Объём: трасса боя примерно в 1.5–2 раза больше файла боя (0.3–5 МБ). Измерить на шаге 7.
+
+## Ошибки
+
+Главное правило: мод ни в коем случае не роняет игру и не ломает её код.
+
+| Что | Куда |
+| --- | --- |
+| Критическая ошибка — неверное поведение мода (исключение v2) | `game.log`, всегда: `ERROR` с traceback |
+| Всё остальное: старт и стоп мода, решения мода, штатные случаи (нет файла настроек, результаты без боя) | только трасса, при `debug` |
+
+Клиент сам ошибки мода не гасит (код клиента):
+
+| Где клиент вызывает мод | Что клиент делает с исключением |
+| --- | --- |
+| импорт `mod_*.py`, `init()` | `gui/mods/__init__.py` пропускает только `ImportError` и, молча, `AttributeError`; остальное доходит до `game.init`, там `BigWorld.quit()`: клиент закрывается |
+| `fini()` | исключение прерывает `fini()` остальных модов |
+| подписка на `Event` | `common/Event.py`: пишет исключение в лог и бросает дальше; слушатели после мода не вызываются, исключение уходит в код игры, который вызвал событие (например, вход в бой) |
+| хук метода клиента | метод клиента уже отработал (обёртка вызывает его первым); исключение уходит в движок |
+
+Поэтому в v2 есть граница ошибок (fault barrier, как Error Boundary в React) — единственное место с `try/except`, ровно на входах из клиента:
+
+- точка входа: импорт пакета v2 и `app.start` в `init()`, `App.stop` в `fini()`;
+- колбэк каждой подписки (`GameListeners`);
+- слушатель каждого хука (`GameHooks`), после вызова метода клиента.
+
+Граница делает одно: пишет исключение с traceback в `game.log` (`logger.exception`) и возвращает управление клиенту. Ошибка при старте: v2 останавливает то, что успел запустить, и не работает до перезапуска игры. Ошибка в бою: пропадает одно событие, следующие идут.
+
+Внутри границы — Fail Fast (PEP 20, Shore): код явный, ошибок не ловит и не прячет; своих перехватчиков, порогов, счётчиков ошибок и запасных значений нет. Ошибка — это баг, который ловят тесты до выпуска.
+
+- Код кидает исключение там, где увидел ошибку: неизвестный бой — `BattleNotFound`, нет метода клиента — `AttributeError`, битый файл настроек — `ValueError`, сбой записи файла — `IOError`.
+- Проверка в игре на шаге 6: исключение, брошенное нарочно в `init()`, в подписке и в хуке, пишется в `game.log`, игра и v1 работают.
+- При `debug` последняя строка трассы перед ошибкой — событие, которое её вызвало. Запись этого боя в тесте повторяет ошибку.
+
+Steady State, без отдельной логики:
+
+- в памяти только JSON-значения, без ссылок на сущности клиента;
+- боёв в памяти не больше `BATTLES_IN_MEMORY`;
+- файлов трассы не больше 20;
+- файл боя пишется только на `AvatarLeft` и `BattleResultsReceived`, не в бою.
+
+## Тесты
+
+Окружение разработки: `.venv` (virtualenv для 2.7; модуля `venv` в 2.7 нет), в `.gitignore`. `requirements-dev.txt` — последние версии с поддержкой 2.7:
+
+```text
+pytest==4.6.11
+pytest-cov==2.12.1
+coverage==5.5
+hypothesis==4.57.1
+flake8==3.9.2
+```
+
+Запуск: `.venv\Scripts\python.exe -m pytest`. `build.py` перед сборкой запускает `flake8` по v2 и тестам, затем `pytest`; упало — пакет не собирается. Тесты идут секунды: `build.py --install` после каждой правки.
+
+### Пирамида
+
+| Уровень | Что проверяет | Подмены |
+| --- | --- | --- |
+| unit | правила `Battle`, обратимость `to_dict`/`from_dict` событий и боя, обработчики, `EventBus`, `serialize`, `JsonFormatter`; что и где кидает исключение | настоящий `InMemoryBattleRepository`, `FakeArchive` |
+| integration | `JsonBattleArchive` и `BattleTraceHandler` во временной папке; `mapper` и `GameListeners` на заглушках клиента | заглушки модулей клиента в `sys.modules`: `BigWorld`, `Math`, `PlayerEvents`, `Vehicle`, арена |
+| battles | expected: записи событий реальных боёв через `EventBus`, результат сравнивается с `.expected.json`; property: случайные искажения записей | `FakeArchive` |
+| architecture | правило зависимостей | — |
+
+- Фейки вместо моков: тест проверяет состояние (бой, сохранённые бои), а не порядок вызовов.
+- Контрактный тест: один набор тестов `BattleArchive` гоняется на `FakeArchive` и на `JsonBattleArchive`, поэтому фейк ведёт себя как настоящий.
+- Заглушки клиента мелкие: `game/` тонкий, а настоящее поведение клиента проверяют записи реальных боёв.
+- Покрытие: `models` и `services` не ниже 95 % ветвей (`--cov-fail-under`). Меньше — значит, тест забыт.
+
+### Тесты по записям боёв
+
+Ожидаемый файл боя `.expected.json`, один раз проверенный глазами, лежит в репозитории; тест проигрывает запись событий и сравнивает результат с ним. Приём тот же, что `toMatchSnapshot()` в Jest.
+
+1. Сыграть бой с включённой настройкой `debug`.
+2. `tools/trace_to_recording.py <трасса> tests/battles/recordings/<дата>_<что>`: строки `kind == "event"` одного боя идут в `.events.jsonl`, их проигрыш — в `.expected.json`.
+3. Проверить `.expected.json` глазами и закоммитить: это одобрение.
+4. Правило поменялось намеренно: `pytest --update-expected` переписывает `.expected.json` (как `jest -u`), разница видна в `git diff`.
+
+Полнота трассы: трасса и файл боя, записанные в одной игре. Проигрыш трассы равен файлу без `format_version`, `app_version`. Это доказывает, что трасса хранит все входы.
+
+Property-тесты (Hypothesis) на каждой записи — искажения, которые клиент может дать штатно: событие игроков удвоено или переставлено с соседним, хвост боя обрезан (выход из игры), результаты пришли без боя. Свойства: исключений нет, инварианты держатся. Искажение, которого клиент дать не может (хит до `AvatarReady`), даёт явное исключение.
+
+Инварианты боя:
+
+- `battle_player_id` в `players` уникален; рекордер один и первый, если был `AvatarReady`.
+- Соседние танки игрока: `vehicle_type_cd(vehicles[i].vehicle_descriptor) != vehicle_type_cd(vehicles[i + 1].vehicle_descriptor) and vehicles[i].server_time <= vehicles[i + 1].server_time`.
+- Хит ссылается на игроков из `players`: `hit.target_battle_player_id` всегда, `hit.attacker_battle_player_id` когда `hit.attacker_battle_player_id != 0`.
+- `team_result`, став не `None`, не меняется.
+- Снапшоты идут по времени: `snapshots[i].server_time < snapshots[i + 1].server_time`.
+- У каждого хита есть снапшот: `any(snapshot.server_time == hit.server_time for snapshot in battle.snapshots)`.
+- В снапшоте `battle_player_id` уникален и есть в `players`.
+- Записи `battle_events`, `hit_directions`, `vehicle_ammo`, `damage_infos`, `shot_results`, `other_vehicle_damaged_devices` идут по времени: `records[i].server_time <= records[i + 1].server_time`.
+- `archive.save` вызывается только при `battle.arena_gui_type in settings.saved_arena_gui_types and not battle.is_replay`.
+- `json.dumps(battle.to_dict())` без ошибки и `Battle.from_dict(battle.to_dict()) == battle`.
+
+Реплей игры для проверки `mapper`: один и тот же `.wotreplay` даёт те же вызовы сервера. Значит, события в трассах реплея до и после правки `mapper` совпадают.
+
+Набор записей:
+
+- случайный бой до конца;
+- выход до конца боя и результаты потом;
+- учебный бой с ботами (имена не уникальны);
+- режим с туманом войны (`arena.hasFogOfWarHiddenVehicles`);
+- режим с возрождением (`arena_gui_type` 103);
+- взвод, собранный в бою;
+- реплей.
+
+## Файл боя
+
+- JSON, ключи `snake_case`. `FORMAT_VERSION = 1` не выпущен, поэтому формат меняется на месте, без конвертера (`.claude/rules/battle-file-format.md`).
+- Пока пишет все сырые значения. Записи событий хранят все входы, поэтому любой бой пересобирается новыми моделями из записи: когда лишнее уберём из файла, для разработки ничего не потеряется.
+- Без сжатия и без компактного формата. gzip — когда таймлайн сделает файл большим: `zlib` встроен в клиент, `gzip` есть в его `common/Lib`.
+
+### Структура
+
+Файл `battle_<arena_unique_id>.json`, пишется в одну строку; ниже отформатирован для чтения:
+
+```json
+{
+  "format_version": 1,
+  "app_version": "2.0.0",
+  "battle": {
+    "client_version": "v.2.4.2.1 #1011",
+    "client_realm": "EU",
+    "arena_unique_id": 3112245891209364,
+    "arena_type_id": 1245,
+    "arena_gui_type": 1,
+    "is_replay": false,
+    "started_at": 1765012345.6,
+    "start_server_time": 120.0,
+    "end_server_time": 545.3,
+    "team_result": "win"
+  },
+  "players": [
+    {
+      "battle_player_id": 7, "is_recorder": true,
+      "name": "Sagtary", "clan_abbrev": "", "team": 1, "platoon": 0
+    },
+    {
+      "battle_player_id": 12, "is_recorder": false,
+      "name": "Enemy", "clan_abbrev": "ABC", "team": 2, "platoon": 1
+    }
+  ],
+  "vehicles": [
+    {
+      "battle_player_id": 7, "server_time": 3.2,
+      "vehicle_descriptor": "01141401140101010114010002002d0038004e00", "max_health": 1650
+    },
+    {"battle_player_id": 12, "server_time": 3.2, "vehicle_descriptor": "...", "max_health": 1300}
+  ],
+  "hits": [
+    {
+      "kind": "shot",
+      "server_time": 301.52,
+      "target_battle_player_id": 7,
+      "attacker_battle_player_id": 12,
+      "hit_points": [{"network_id": 0, "segment": 1234567, "params": 256004}],
+      "effects_index": 3,
+      "prefab_eff_index": 0,
+      "damage": 240,
+      "damage_factor": 1,
+      "last_material_is_shield": false,
+      "shell_velocity": 950.0,
+      "gun_installation_index": 0,
+      "decoded_hit_points": [
+        {
+          "comp_idx": 1, "hit_effect_code": 4,
+          "start": [0.1, 1.2, 2.3], "end": [0.1, 1.1, 2.1],
+          "hit_type": 4, "shell_type": 0, "caliber": 100
+        }
+      ]
+    },
+    {
+      "kind": "explosion",
+      "server_time": 315.08,
+      "target_battle_player_id": 7,
+      "attacker_battle_player_id": 12,
+      "center": [101.9, 8.0, -31.5],
+      "effects_index": 5,
+      "damage": 60,
+      "damage_factor": 1,
+      "gun_installation_index": 0
+    }
+  ],
+  "snapshots": [
+    {
+      "server_time": 301.52,
+      "camera_rotation": [0.12, 1.45, 0.0],
+      "vehicles": [
+        {
+          "battle_player_id": 7, "source": "visible", "is_alive": true,
+          "position": [102.4, 8.1, -33.0], "rotation": [0.02, 1.571, 0.0],
+          "health": 1450, "turret_rotation": [0.0, 0.368, 0.0], "gun_rotation": [-0.047, 0.0, 0.0],
+          "shell_params_switcher": {
+            "status": {"state": 1, "end_time": 0.0},
+            "public_status": {"is_active": true, "last_active_shot_timestamp": 301.4}
+          }
+        },
+        {
+          "battle_player_id": 12, "source": "minimap", "is_alive": true,
+          "position": [240.0, 0.0, 115.5], "rotation": null,
+          "health": null, "turret_rotation": null, "gun_rotation": null, "shell_params_switcher": null
+        }
+      ]
+    },
+    {"server_time": 315.08, "camera_rotation": [0.1, 1.52, 0.0], "vehicles": [...]}
+  ],
+  "battle_events": [
+    {
+      "server_time": 301.52, "battle_player_id": 7,
+      "event_type": 10, "target_battle_player_id": 12, "details": 2243011773726992, "count": 1
+    }
+  ],
+  "hit_directions": [
+    {
+      "server_time": 301.52, "hit_dir_yaw": -1.8026505708694458, "attacker_battle_player_id": 12, "damage": 240,
+      "crits": 0, "is_blocked": 0, "is_shell_he": 0, "target_battle_player_id": 7, "attack_reason_id": 0
+    }
+  ],
+  "vehicle_ammo": [
+    {
+      "server_time": 299.1, "battle_player_id": 7,
+      "compact_descr": 1290, "quantity": 29, "quantity_in_clip": 1, "previous_stage": 0,
+      "end_time": 0.0, "total_time": -1, "index": 0
+    }
+  ],
+  "damage_infos": [
+    {
+      "server_time": 301.52, "battle_player_id": 7,
+      "extra_index": 167, "damage_index": 4, "attacker_battle_player_id": 12, "equipment_id": 0,
+      "damage_ext_index": 0
+    }
+  ],
+  "shot_results": [
+    {"server_time": 302.4, "target_battle_player_id": 12, "hit_flags": 1048848, "gun_installation_index": 0}
+  ],
+  "other_vehicle_damaged_devices": [
+    {"server_time": 302.9, "target_battle_player_id": 12, "damaged_extras": [64, 66], "destroyed_extras": []},
+    {"server_time": 305.1, "target_battle_player_id": 0, "damaged_extras": [], "destroyed_extras": []}
+  ]
+}
+```
+
+- Ключи — имена полей `namedtuple`, в их порядке. `null` — клиент значение не знает.
+- Массивы растут в порядке прихода. На месте меняется только `players` (слияние полей, «Правила `Battle`»).
+- `client_version` — версия клиента, записавшего бой, строкой как есть (`helpers.getClientVersion()`: поле `version` файла `version.xml` клиента); `client_realm` — регион игры (`constants.CURRENT_REALM`: `EU`, `NA`, `ASIA`, `CT` — общий тест, `SB` — песочница и др.). В маппинге не участвуют: показ переводит номера в имена по таблицам запущенного клиента, старых таблиц у мода нет. Нужны, чтобы знать, те ли это таблицы: `extra_index`, `damaged_extras`, `destroyed_extras`, `damage_index`, `event_type`, биты `hit_flags`, `arena_gui_type`, id модулей в `vehicle_descriptor` — индексы в таблицах клиента, патч может их сдвинуть, а на общем тесте и в песочнице таблицы другие. Что показ делает при `battle.client_version` или `battle.client_realm`, отличных от запущенного клиента, решим вместе с показом.
+- Время: каждый `server_time` — по часам сервера (`BigWorld.serverTime()`); `started_at` — Unix-время ПК.
+- Оси BigWorld: X — вправо, Y — вверх, Z — вперёд. Векторы — списки `[x, y, z]`. Повороты (`rotation`, `turret_rotation`, `gun_rotation`, `camera_rotation`) — тоже `[x, y, z]`: угол вокруг каждой оси в радианах, `[pitch, yaw, roll]`. Применяются, как в BigWorld, сначала `yaw`, потом `pitch`, потом `roll` (`Matrix.setRotateYPR((r[1], r[0], r[2]))`). Имена как у объекта сцены three.js (`Object3D.position`, `Object3D.rotation`).
+- Связи:
+  - `vehicles[].battle_player_id`, `snapshots[].vehicles[].battle_player_id`, `hits[].target_battle_player_id`, `hits[].attacker_battle_player_id` указывают на `players[].battle_player_id`; `attacker_battle_player_id == 0` — стрелка нет;
+  - танк игрока в хите — последний `vehicles[]` этого игрока с `vehicle.server_time <= hit.server_time`;
+  - снапшот хита — `snapshots[]` с `snapshot.server_time == hit.server_time`;
+  - `battle_player_id`, `target_battle_player_id`, `attacker_battle_player_id` в `battle_events`, `hit_directions`, `vehicle_ammo`, `damage_infos`, `shot_results`, `other_vehicle_damaged_devices` указывают на `players[].battle_player_id`, когда не `0`;
+  - с хитом их связывает пара танков и время, `abs(record.server_time − hit.server_time) <= 1.5`; правила — в `queries/`, см. «Показ».
+- Процент здоровья сервер по танку не шлёт (только по команде, `arena.onTeamHealthPercentUpdate`). Показ считает его сам: `health` танка из снапшота, делённое на `max_health` его танка в `vehicles[]`. Пример: `1450 / 1650 ≈ 0.88`.
+- `hit_points` — аргумент клиента как есть; `decoded_hit_points` — каждая точка через `parseHitPoint`, `null` для точки, которую он не разобрал.
+- `position` и `rotation` — в мире. `turret_rotation` — поворот башни относительно корпуса, только вокруг Y (`yaw`); у машин без башни — поворот орудия по горизонтали в секторе `gun.turretYawLimits` (башня у них в описании есть, но невидима). `gun_rotation` — наклон орудия относительно башни, только вокруг X (`pitch`, минус — вверх). Клиент строит матрицы башни и орудия из тех же углов: `createRTMatrix(Vector3(turretYaw, 0, 0), ...)`, `createRTMatrix(Vector3(0, gunPitch, 0), ...)` (`AimingSystems`; там `Vector3` — `(yaw, pitch, roll)`, а не оси). Пример: `gunAnglesPacked == 36647` при `pitchLimits['absolute'] == (-0.349, 0.1396)` даёт `turret_rotation == [0.0, 0.368, 0.0]`, `gun_rotation == [-0.047, 0.0, 0.0]`.
+- `battle_events`, `hit_directions`, `vehicle_ammo`, `damage_infos` — данные моего танка (компонент `OwnVehicle`), значения сервера как есть, по записи на элемент списка. `battle_player_id` — танк компонента: мой, у наблюдателя — наблюдаемый.
+- `battle_events[].target_battle_player_id` — второй танк события: в событиях по мне (`event_type` 5 `TANKING`, 9 `RECEIVED_CRIT`, 10 `RECEIVED_DAMAGE`) это стрелок, в событиях моих хитов (6 `CRIT`, 7 `DAMAGE`) — цель.
+- `details` — упакованные поля события (`BattleFeedbackCommon.BATTLE_EVENT_TYPE.packDamage`, `packCrits`). В примере: урон `details >> 25 & 65535 == 240`, тип снаряда `details >> 9 & 127 == 0`, золотой `details >> 8 & 1 == 1`. Тип снаряда здесь по `BATTLE_LOG_SHELL_TYPES`, не по `SHELL_TYPES_LIST` хита, см. «Показ». `details` бывает больше `2^53`: Python читает его точно, `JSON.parse` в JS — нет, поэтому `ui/` получает из `queries/` готовые значения, не `details`.
+- В событиях моих хитов (6, 7) тип снаряда всегда `NONE_SHELL_TYPE` (127) и бит золота 0: проверено на 369 записях боёв (5930 событий). Золото своего снаряда — только по `vehicle_ammo`.
+- `crits` в `hit_directions`: `crits & 4095` — повреждённые модули, `crits >> 12 & 4095` — уничтоженные, `crits >> 24 & 255` — выбывший экипаж (`crits_mask_parser.critsParserGenerator`). `is_blocked`, `is_shell_he` — `BOOL` сервера, приходит числом.
+- `damage_index` — индекс в `DAMAGE_INFO_CODES` (в примере 4 — `DEVICE_DESTROYED_AT_SHOT`); `extra_index` — индекс в `extras` дескриптора танка `battle_player_id`.
+- `shot_results` — результаты моих выстрелов (`PlayerAvatar.showShotResults`), значения сервера как есть, по записи на задетый танк; записи одного вызова имеют один `server_time`. Стрелок — рекордер: в 424 записях боёв среди 16 871 результата цель-рекордер 0 раз. `hit_flags` — биты `VEHICLE_HIT_FLAGS`; в примере `1048848` = `ATTACK_IS_DIRECT_PROJECTILE` (1048576) + `DEVICE_PIERCED_BY_PROJECTILE` (256) + `MATERIAL_WITH_POSITIVE_DF_PIERCED_BY_PROJECTILE` (16). Среди битов: `VEHICLE_KILLED`, `VEHICLE_WAS_DEAD_BEFORE_ATTACK`, `FIRE_STARTED`, `STUN_STARTED`, `RICOCHET`, пробития брони и модулей, повреждения модулей, гусениц и орудия, прямое попадание или сплэш. Имена битов — в `queries/`.
+- `other_vehicle_damaged_devices` — модули танка в прицеле (`PlayerAvatar.showOtherVehicleDamagedDevices`), значения сервера как есть, запись на каждый вызов. `damaged_extras`, `destroyed_extras` — индексы в `extras` дескриптора танка `target_battle_player_id`, весь список на момент вызова; `target_battle_player_id == 0` — игра перестала следить. К хиту не привязаны, повторяются; приходят только при умении видеть модули врага (в записях — 19 боёв из 424).
+- `end_time` в `vehicle_ammo` — время сервера; при `end_time > 0` клиент показывает остаток `max(end_time − serverTime, 0)`.
+- `start` и `end` в `decoded_hit_points` лежат в системе части `comp_idx`: для показа хита на модели танка этого хватает. В мир точку переводит показ: смещения частей — из `vehicle_descriptor` танка хита, положение и повороты — `position`, `rotation`, `turret_rotation`, `gun_rotation` цели из снапшота хита. Подвеску и колёса так не восстановить: это физика клиента, сервер её не шлёт.
+
+## Показ, после сбора
+
+Только экран в ангаре; в бою v2 ничего не показывает. Сторона чтения (CQRS), детали — отдельным планом:
+
+- `queries/`: чистый код, из `Battle` в данные экрана: список боёв, строки хитов, правила фильтра, шаг выбора хита, место танка на миникарте по `bounding_box`. Сюда же смысл сырых значений: сторона хита, результат, тип снаряда.
+- `ui/`: представления и view models Gameface (MVVM), ангар, камера, `DebugDrawer`; имена танков и карт из кэшей клиента. Тонкий слой: команда страницы — запрос в `queries/` — view model.
+- Код Python экрана v2 свой, как и весь v2. Ресурсы общие, см. «Общие ресурсы».
+- Тесты: `.expected.json` записей боёв на входе, ожидаемые данные экрана на выходе.
+
+Правила `queries/` для данных хита из записей моего танка. Пара записи и хита: `abs(record.server_time − hit.server_time) <= 1.5` и танки пары совпадают; если у одной пары за это время несколько хитов, записи и хиты сопоставляются по порядку. `shell_type` хита — из `decoded_hit_points`; у `explosion` его нет, для него правило 1 и условие на тип снаряда пропускаются. Модули клиента `queries/` не импортирует, поэтому дескриптор и снаряд читает через интерфейс `VehicleItems` (`services/interfaces.py`): снаряды орудия, снаряд по `compact_descr`, `extras` танка. Реализация на `items.vehicles` клиента — в `ui/`, в тестах — подделка.
+
+Золотой ли снаряд, первое сработавшее правило:
+
+1. `shells = [shot.shell for shot in VehicleDescr(attacker_vehicle.vehicle_descriptor).gun.shots if shot.shell.kindIdx == hit.shell_type]`, где `attacker_vehicle` — танк стрелка в хите (см. «Связи»); при `len(shells) == 1` — `shells[0].isGold`.
+2. Хит по мне: событие с `event_type in (5, 9, 10)`, `event.battle_player_id == hit.target_battle_player_id`, `event.target_battle_player_id == hit.attacker_battle_player_id`, `(event.details >> 9 & 127) in LOG_SHELL_TYPES[hit.shell_type]` — `event.details >> 8 & 1`.
+3. Мой хит: последняя запись `ammo` с `ammo.battle_player_id == hit.attacker_battle_player_id`, `ammo.server_time <= hit.server_time`, `ammo.quantity == previous.quantity − 1` (`previous` — прошлая запись с тем же `battle_player_id` и `compact_descr`) и типом снаряда `compact_descr == hit.shell_type` — `isGold` снаряда `compact_descr`.
+4. Иначе `None`.
+
+`LOG_SHELL_TYPES` — соответствие типов хита (`SHELL_TYPES_LIST`) типам событий (`BATTLE_LOG_SHELL_TYPES`):
+
+| Снаряд | `SHELL_TYPES_LIST` | `BATTLE_LOG_SHELL_TYPES` |
+| --- | --- | --- |
+| `HOLLOW_CHARGE` | 0 | 0 |
+| `HIGH_EXPLOSIVE` | 1 | 5 `HE_MODERN`, 6 `HE_LEGACY_STUN`, 7 `HE_LEGACY_NO_STUN` |
+| `ARMOR_PIERCING` | 2 | 1 |
+| `ARMOR_PIERCING_HE` | 3 | 2 |
+| `ARMOR_PIERCING_CR` | 4 | 3 |
+| `SMOKE` | 5 | 4 |
+
+Правило 1 решает не всё: у 158 орудий есть обычный и золотой снаряд одного типа, и эффекты (`effectsIndex`) у них одинаковые. Игра сама показывает золото только для хитов по мне, из тех же событий (`damage_log_panel._getShellTypeBg`, `isShellGold()`).
+
+Остальное из записей моего танка:
+
+- Число критов моего хита: событие `event_type == 6` с `event.battle_player_id == hit.attacker_battle_player_id` и `event.target_battle_player_id == hit.target_battle_player_id` — `event.details >> 24 & 65535`.
+- Криты хита по мне: `hit_directions` с `attacker_battle_player_id == hit.attacker_battle_player_id` и `attack_reason_id == 0` — маска `crits`; `damage_infos` с `attacker_battle_player_id == hit.attacker_battle_player_id` и `'_AT_SHOT' in DAMAGE_INFO_CODES[damage_index]` — модуль или член экипажа `extras[extra_index]` моего танка.
+- Направление хита по мне, когда стрелка не видно: `hit_directions[].hit_dir_yaw`.
+- Режим выстрела стрелка: событие с причиной «выстрел» (`details >> 17 & 255 == 0` у урона, `details >> 16 & 255 == 0` у критов) — `details >> 51 & 31` у урона, `details >> 49 & 31` у критов (`BATTLE_LOG_MECHANIC_SHOT`).
+- Режим выстрела без события: `shell_params_switcher.public_status.last_active_shot_timestamp` стрелка в снапшоте хита. v1 считает выстрел калиброванным при `abs(hit.server_time − last_active_shot_timestamp) <= 1.0`; окно проверить на записях боёв (шаг 7). Событие, если есть, важнее.
+
+## Общие ресурсы
+
+Независимость v1 и v2 касается кода Python: его v2 дублирует. Статические ресурсы в `resources/` не дублируются, одна копия на оба мода:
+
+| Ресурс | Папка |
+| --- | --- |
+| картинки: иконки, миникарта, хиты, модули, снаряды, сцена, страница мода | `resources/gui/maps/sagtary_armor_hits/` |
+| компоненты Gameface (HTML, CSS, JS): `CheckBox`, `DropMenu`, `ScrollView` и др. | `resources/gui/gameface/mods/sagtary_armor_hits/` |
+
+- Ресурсы принадлежат пакету `.wotmod`, а не v1: когда v1 уйдёт, они остаются.
+- Пока жив v1, общий ресурс меняется только совместимо: новый файл можно добавить; если меняется существующий, экран v1 проверяется в игре. Несовместимое изменение — новый файл рядом.
+- Свои у v2: страница Gameface и её регистрация (`gen_resources`, свои `id`), view models, тексты в Python.
+
+## Шаги
+
+Каждый шаг оставляет мод рабочим (Strangler Fig): собирается, ставится (`build.py --install`), v1 работает как раньше. Старый v2 (`collect/`, `store/`) пишет файл боя до шага 6, затем удаляется.
+
+1. Инструменты: `.venv`, `requirements-dev.txt`, `setup.cfg`, `.gitignore`; `tests/conftest.py`, архитектурный тест. `build.py` запускает `flake8` и `pytest` перед сборкой.
+2. `models/`: события, `Battle` с правилами, инварианты; unit-тесты. Код новый; из старого v2 берутся только факты о клиенте (`.claude/rules/battle-modes.md`, формулы периодов).
+3. `services/`: интерфейсы, обработчики, `EventBus`; unit-тесты с `FakeArchive`.
+4. `storage/`: `InMemoryBattleRepository`, `JsonBattleArchive`, `JsonFormatter`, `BattleTraceHandler`; интеграционные и контрактные тесты.
+5. `game/`: `hooks`, `serialize`, `mapper`, `GameListeners` с хуками только для трассы; тесты на заглушках клиента. Проверка в игре:
+   - `vehicle.yaw`, `vehicle.pitch`, `vehicle.roll` у сущности и их совпадение с углами `vehicle.matrix` (см. «Связь с клиентом», снапшот);
+   - у каждого вызова `PlayerAvatar.onBattleEvents`, `showOwnVehicleHitDirection`, `updateVehicleAmmo`, `showVehicleDamageInfo` есть вызов компонента `OwnVehicle` перед ним, то есть сервер не зовёт `PlayerAvatar` напрямую; после проверки эти четыре хука `PlayerAvatar` убираются (хуки `showShotResults`, `showOtherVehicleDamagedDevices` остаются);
+   - `update_vehicleAmmoList` получает весь список или изменённые элементы; бывают ли в обычном бою смена снаряда в слоте и замена части списка, которые идут мимо него;
+   - на выстрел `quantity` снаряда в `vehicle_ammo` меньше на 1, и запись приходит до хита;
+   - новый `publicStatus.lastActiveShotTimestamp` компонента `ShellParamsSwitcherController` приходит до хита этого выстрела.
+6. `app.py`, `config.py`, `JsonSettings`, точка входа `mod_sagtary_armor_hits_v2.py`. Из v1 убрать старый v2: строки v2 в `mod_sagtary_armor_hits.py`, `collect/`, `store/`, `V2_*` в `config.py`. Проверить в игре: v1 работает как раньше, v2 пишет файл боя, при `debug` пишется трасса; исключение, брошенное нарочно в `init()`, в подписке и в хуке, пишется в `game.log`, а игра и v1 работают (см. «Ошибки»).
+7. Реальные бои с `debug`: набор записей; `tools/`; тесты по записям боёв, полнота трассы, property-тесты; замер объёма трассы и файла боя со снапшотами.
+8. Документы:
+   - раздел v2 в `docs/architecture.md`;
+   - `.claude/rules/logging.md`: у v2 в лог клиента только критические ошибки, всё остальное — трасса при `debug`;
+   - новое правило `.claude/rules/python-style.md` для v2 из раздела «Стиль кода»;
+   - пометка в [architecture-plan.md](architecture-plan.md), что его «Шаги» заменены этим планом.
+9. Показ в ангаре — отдельным планом.
+
+## Решения
+
+- Показ только в ангаре.
+- v2 — отдельный мод: код Python не общий с v1; ресурсы общие.
+- `BATTLES_IN_MEMORY = 50` (сырой бой 0.2–2.5 МБ, до ~100 МБ в клиенте). Снапшоты на хитах увеличат файл боя; замерить на шаге 7. Если память в клиенте велика — меньше `BATTLES_IN_MEMORY`.
+- Снапшот хранит только сырые значения сервера (`position`, `rotation`, `health`, `turret_rotation` и `gun_rotation` из `gunAnglesPacked`, `shell_params_switcher` из компонента `ShellParamsSwitcherController`), без матриц частей и `getAimParams()`: их клиент вычисляет. Точку хита в мир переводит показ из `vehicle_descriptor` и снапшота. От клиента — только `camera_rotation`: камеру сервер не знает.
+- `max_health` — в `vehicles[]` рядом с дескриптором, значение сервера из списка арены; процент здоровья считает показ.
+- Трассеры не хранятся ни в файле боя, ни в трассе отладки: `showTracer`, `stopTracer` не перехватываются.
+- Данные моего танка — четыре списка `battle_events`, `hit_directions`, `vehicle_ammo`, `damage_infos`, сырыми значениями компонента `OwnVehicle`, не методов `PlayerAvatar`: там клиент часть значений вычисляет. Золотой ли снаряд, криты и режим выстрела вычисляет `queries/`: сначала дескриптор, потом записи.
+- Результаты моих выстрелов (`shot_results`) и модули танка в прицеле (`other_vehicle_damaged_devices`) — сырыми аргументами методов `PlayerAvatar`, по хуку. Мод их только слушает: `cell.monitorVehicleDamagedDevices` не зовёт, по таймеру ничего не опрашивает.
+- Позиции и состояние танков — отдельный список снапшотов `snapshots`, связь с хитом только по `server_time`. Снапшот только на хитах; снапшоты по таймеру — вместе с таймлайном.
+- Хит хранит только данные сервера (аргументы и разбор точек); всё, что дочитано у клиента, — в снапшоте.
+- Файл боя — JSON без сжатия; gzip — когда понадобится.
+- Мод ни в коем случае не роняет игру: граница ошибок на входах из клиента пишет исключение в `game.log` и возвращает управление. В `game.log` только критические ошибки мода, всё остальное — в трассе при `debug`.
+- Внутри границы код максимально простой и явный: ошибки не ловятся, порогов и счётчиков ошибок нет (Fail Fast).
+- Показ v2 — своя страница Gameface из общих компонентов, не разметка `HitsView` v1: UI v2 меняется, не задевая v1.
+- Имена папок и классов — привычные в вебе (`models`, `services`, `storage`, `game`, `app.py`, `EventBus`); соответствие книге — в «Стандартах».
+
+## Открытые вопросы
+
+Нет.
