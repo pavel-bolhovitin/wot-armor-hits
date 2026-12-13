@@ -9,7 +9,6 @@
 - v2 — отдельный мод внутри того же `.wotmod`: своя точка входа, свой пакет, свои хуки, настройки, логи и папки. В рантайме v1 и v2 ничего не делят; что нужно обоим, v2 дублирует. Общие только `build.py` и пакет `.wotmod`.
 - v1 (`sagtary_armor_hits/`) не трогаем. Из него только уходит старый v2: строки v2 из точки входа v1, `collect/`, `store/`, строки `V2_*` из `config.py`.
 - Трассеры не собираем и не пишем ни в файл боя, ни в трассу отладки ([tracer-matching.md](tracer-matching.md)).
-- Файл боя пишет все сырые значения; лишнее убираем, когда логика готова.
 - Сначала сбор, потом показ.
 
 ## Стандарты
@@ -61,7 +60,6 @@
 | Миграции файла: один шаг на файл, без кода мода | версионные миграции схемы (как в Alembic, Django) | для файла v2 после первого выпуска формата |
 | Записи `store/` — функции с полным списком полей: пропуск или лишнее поле дают `TypeError` | неизменяемое значение (value object) | форма `collections.namedtuple`: то же и плюс неизменяемость, равенство, `_asdict()` |
 | `Battle` с явными методами, массивы только растут | aggregate DDD | правила сбора переходят в методы `Battle` |
-| Сырые значения клиента без пересчёта | — | остаётся, пока логика не готова |
 | Факты о клиенте в `.claude/rules/battle-modes.md` | единый язык DDD | правила `models/` |
 
 Что заменяется, потому что есть практика лучше:
@@ -197,8 +195,8 @@ setup.cfg                           настройки flake8, pytest, coverage
 | --- | --- | --- |
 | `AvatarReady` | `client_version`, `client_realm`, `arena_type_id`, `arena_gui_type`, `is_replay`, `recorder_id`, `players`, `wall_time` | `Battle.start(...)` в хранилище: рекордер первым, затем игроки списка и их танки |
 | `ArenaPeriodChanged` | `period` (имя мода: `battle`, `after_battle` и др.), `period_end_time`, `period_length`, `wall_time` | `battle.change_period(...)` |
-| `PlayersChanged` | `reason` (`list_received`, `added`, `updated`), `vehicle_id`, `players` | `battle.see_player(...)` на каждого игрока |
-| `ShotDamageShown` | аргументы `showDamageFromShot` в `snake_case`, `decoded_hit_points`, `players` (цель и стрелок), `snapshot` | `battle.see_player(...)`, `battle.add_shot_hit(...)`, затем `battle.add_snapshot(server_time, snapshot)` |
+| `PlayersChanged` | `reason` (`list_received`, `added`, `updated`), `battle_player_id`, `players` | `battle.see_player(...)` на каждого игрока |
+| `ShotDamageShown` | аргументы `showDamageFromShot` в `snake_case`, `hit_points` — разобранными (см. «Файл боя»), `players` (цель и стрелок), `snapshot` | `battle.see_player(...)`, `battle.add_shot_hit(...)`, затем `battle.add_snapshot(server_time, snapshot)` |
 | `ExplosionDamageShown` | аргументы `showDamageFromExplosion` в `snake_case`, `players`, `snapshot` | `battle.see_player(...)`, `battle.add_explosion_hit(...)`, затем `battle.add_snapshot(server_time, snapshot)` |
 | `BattleEventsReceived` | `battle_player_id` (танк компонента), `events` (элементы `BATTLE_EVENT` в `snake_case`) | `battle.add_battle_events(server_time, battle_player_id, events)` |
 | `HitDirectionShown` | поля `VEHICLE_HIT_DIRECTION` в `snake_case` | `battle.add_hit_direction(...)` |
@@ -229,7 +227,7 @@ setup.cfg                           настройки flake8, pytest, coverage
 
 - Снапшот (`Snapshot`) — все танки, которые клиент знает в один момент, по `SnapshotVehicle` на танк: где танк, а у видимого ещё поворот, здоровье, поворот башни, наклон орудия и состояние переключателя снарядов; плюс поворот камеры игрока. Только сырые значения, без вычисленного клиентом (см. «Связь с клиентом»). Танка, которого клиент не знает (туман войны), в снапшоте нет.
 - На каждом хите (`ShotDamageShown`, `ExplosionDamageShown`) бой получает снапшот.
-- Хит хранит только то, что прислал сервер: аргументы метода и разбор точек. Всё, что `mapper` дочитывает у клиента в момент хита, лежит в снапшоте. Состояние цели хита — `SnapshotVehicle` снапшота хита с `battle_player_id == hit.target_battle_player_id`; стрелка — с `battle_player_id == hit.attacker_battle_player_id`.
+- Хит хранит только то, что прислал сервер: аргументы метода, точки — разобранными. Всё, что `mapper` дочитывает у клиента в момент хита, лежит в снапшоте. Состояние цели хита — `SnapshotVehicle` снапшота хита с `battle_player_id == hit.target_battle_player_id`; стрелка — с `battle_player_id == hit.attacker_battle_player_id`.
 - Цель хита в снапшоте обычно `visible`: клиент показывает хит только при `vehicle.isStarted`. Хит по танку без `isStarted` всё равно пишется, полного состояния цели тогда в снапшоте нет.
 - Снапшоты лежат отдельным списком `battle.snapshots`, не внутри хита. Хит и снапшот берут одно время, `event.server_time`, поэтому ссылки нет: снапшот хита — тот, у которого `snapshot.server_time == hit.server_time`.
 - Один снапшот на время: `battle.add_snapshot` добавляет снапшот, когда `not battle.snapshots or battle.snapshots[-1].server_time != server_time`. Несколько хитов в одном кадре (сплэш по нескольким танкам) дают один снапшот.
@@ -266,7 +264,7 @@ setup.cfg                           настройки flake8, pytest, coverage
 | `g_playerEvents.onAvatarReady` | `helpers.getClientVersion()`, `constants.CURRENT_REALM`; `BigWorld.player()`: `arenaUniqueID`, `arenaTypeID`, `arenaGuiType`, `playerVehicleID`; `BattleReplay.isPlaying()`; весь `arena.vehicles`, `squadIndex` из `arenaDP`, дескрипторы; `BigWorld.serverTime()`, `time.time()` | `AvatarReady` |
 | `arena.onPeriodChange` | аргументы, `serverTime`, `time.time()` | `ArenaPeriodChanged` |
 | `arena.onNewVehicleListReceived`, `onVehicleAdded`, `onVehicleUpdated` | весь список игроков | `PlayersChanged` |
-| `Vehicle.showDamageFromShot` (хук) | аргументы, `DamageFromShotDecoder.parseHitPoint` каждой точки, два игрока, снапшот | `ShotDamageShown` |
+| `Vehicle.showDamageFromShot` (хук) | аргументы; вместо `hitPoints` — `DamageFromShotDecoder.parseHitPoint` каждой точки и `getParentPartIndex` подвижной части у `vehicle.appearance.collisions`; два игрока, снапшот | `ShotDamageShown` |
 | `Vehicle.showDamageFromExplosion` (хук) | аргументы, два игрока, снапшот | `ExplosionDamageShown` |
 | `OwnVehicle.onBattleEvents` (хук) | `events`, `component.entity.id` | `BattleEventsReceived` |
 | `OwnVehicle.showOwnVehicleHitDirection` (хук) | поля `data` | `HitDirectionShown` |
@@ -540,7 +538,7 @@ Property-тесты (Hypothesis) на каждой записи — искаже
 ## Файл боя
 
 - JSON, ключи `snake_case`. `FORMAT_VERSION = 1` не выпущен, поэтому формат меняется на месте, без конвертера (`.claude/rules/battle-file-format.md`).
-- Пока пишет все сырые значения. Записи событий хранят все входы, поэтому любой бой пересобирается новыми моделями из записи: когда лишнее уберём из файла, для разработки ничего не потеряется.
+- Записи событий хранят все входы, поэтому любой бой пересобирается новыми моделями из записи: смена состава файла для разработки ничего не теряет.
 - Без сжатия и без компактного формата. gzip — когда таймлайн сделает файл большим: `zlib` встроен в клиент, `gzip` есть в его `common/Lib`.
 
 ### Структура
@@ -586,21 +584,20 @@ Property-тесты (Hypothesis) на каждой записи — искаже
       "server_time": 301.52,
       "target_battle_player_id": 7,
       "attacker_battle_player_id": 12,
-      "hit_points": [{"network_id": 0, "segment": 1234567, "params": 256004}],
+      "hit_points": [
+        {
+          "part_index": 1, "parent_part_index": null,
+          "start": [0.1, 1.2, 2.3], "end": [0.1, 1.1, 2.1],
+          "hit_effect_code": 4, "hit_type": 4, "shell_type": 0, "caliber": 100.0
+        }
+      ],
       "effects_index": 3,
       "prefab_eff_index": 0,
       "damage": 240,
       "damage_factor": 1,
       "last_material_is_shield": false,
       "shell_velocity": 950.0,
-      "gun_installation_index": 0,
-      "decoded_hit_points": [
-        {
-          "comp_idx": 1, "hit_effect_code": 4,
-          "start": [0.1, 1.2, 2.3], "end": [0.1, 1.1, 2.1],
-          "hit_type": 4, "shell_type": 0, "caliber": 100
-        }
-      ]
+      "gun_installation_index": 0
     },
     {
       "kind": "explosion",
@@ -685,7 +682,9 @@ Property-тесты (Hypothesis) на каждой записи — искаже
   - `battle_player_id`, `target_battle_player_id`, `attacker_battle_player_id` в `battle_events`, `hit_directions`, `vehicle_ammo`, `damage_infos`, `shot_results`, `other_vehicle_damaged_devices` указывают на `players[].battle_player_id`, когда не `0`;
   - с хитом их связывает пара танков и время, `abs(record.server_time − hit.server_time) <= 1.5`; правила — в `queries/`, см. «Показ».
 - Процент здоровья сервер по танку не шлёт (только по команде, `arena.onTeamHealthPercentUpdate`). Показ считает его сам: `health` танка из снапшота, делённое на `max_health` его танка в `vehicles[]`. Пример: `1450 / 1650 ≈ 0.88`.
-- `hit_points` — аргумент клиента как есть; `decoded_hit_points` — каждая точка через `parseHitPoint`, `null` для точки, которую он не разобрал.
+- `hit_points` — точки хита, разобранные в момент хита: каждая точка аргумента `hitPoints` (`networkID`, `segment`, `params`) через `DamageFromShotDecoder.parseHitPoint` клиента. Сырые точки в файл не пишутся, только в трассу (сырой вызов клиента). Разбору нужен живой компонент коллизий цели (`vehicle.appearance.collisions`): `getBoundingBox` части — перевести доли 0–255 из `segment` в метры, `maxStaticPartIndex`, `getParentPartIndex`, номер части по `networkID` через объект сцены. После хита его не прочитать, а разобранная точка содержит всё, что было в сырой.
+- `part_index` — номер части в компоненте коллизий, как `partIndex` в `getPartName`: `0..maxStaticPartIndex` — статичная часть (корпус, башня и др.), отрицательный — подвижная по `segment` (`convertComponentIndex`), больше `maxStaticPartIndex` — подвижная по `networkID`. `parent_part_index` — `getParentPartIndex(part_index)` при `part_index > maxStaticPartIndex` (у такой части нет своего имени, игра берёт имя родителя), иначе `null`. `hit_effect_code` — `VEHICLE_HIT_EFFECT`; `hit_type`, `shell_type`, `caliber` — из `params` (`HitParamsEncoder.decode`).
+- Точка, которую `parseHitPoint` не разобрал, — `null`; у цели без `isStarted` (компонента коллизий нет) — все точки `null`.
 - `position` и `rotation` — в мире. `turret_rotation` — поворот башни относительно корпуса, только вокруг Y (`yaw`); у машин без башни — поворот орудия по горизонтали в секторе `gun.turretYawLimits` (башня у них в описании есть, но невидима). `gun_rotation` — наклон орудия относительно башни, только вокруг X (`pitch`, минус — вверх). Клиент строит матрицы башни и орудия из тех же углов: `createRTMatrix(Vector3(turretYaw, 0, 0), ...)`, `createRTMatrix(Vector3(0, gunPitch, 0), ...)` (`AimingSystems`; там `Vector3` — `(yaw, pitch, roll)`, а не оси). Пример: `gunAnglesPacked == 36647` при `pitchLimits['absolute'] == (-0.349, 0.1396)` даёт `turret_rotation == [0.0, 0.368, 0.0]`, `gun_rotation == [-0.047, 0.0, 0.0]`.
 - `battle_events`, `hit_directions`, `vehicle_ammo`, `damage_infos` — данные моего танка (компонент `OwnVehicle`), значения сервера как есть, по записи на элемент списка. `battle_player_id` — танк компонента: мой, у наблюдателя — наблюдаемый.
 - `battle_events[].target_battle_player_id` — второй танк события: в событиях по мне (`event_type` 5 `TANKING`, 9 `RECEIVED_CRIT`, 10 `RECEIVED_DAMAGE`) это стрелок, в событиях моих хитов (6 `CRIT`, 7 `DAMAGE`) — цель.
@@ -696,7 +695,7 @@ Property-тесты (Hypothesis) на каждой записи — искаже
 - `shot_results` — результаты моих выстрелов (`PlayerAvatar.showShotResults`), значения сервера как есть, по записи на задетый танк; записи одного вызова имеют один `server_time`. Стрелок — рекордер: в 424 записях боёв среди 16 871 результата цель-рекордер 0 раз. `hit_flags` — биты `VEHICLE_HIT_FLAGS`; в примере `1048848` = `ATTACK_IS_DIRECT_PROJECTILE` (1048576) + `DEVICE_PIERCED_BY_PROJECTILE` (256) + `MATERIAL_WITH_POSITIVE_DF_PIERCED_BY_PROJECTILE` (16). Среди битов: `VEHICLE_KILLED`, `VEHICLE_WAS_DEAD_BEFORE_ATTACK`, `FIRE_STARTED`, `STUN_STARTED`, `RICOCHET`, пробития брони и модулей, повреждения модулей, гусениц и орудия, прямое попадание или сплэш. Имена битов — в `queries/`.
 - `other_vehicle_damaged_devices` — модули танка в прицеле (`PlayerAvatar.showOtherVehicleDamagedDevices`), значения сервера как есть, запись на каждый вызов. `damaged_extras`, `destroyed_extras` — индексы в `extras` дескриптора танка `target_battle_player_id`, весь список на момент вызова; `target_battle_player_id == 0` — игра перестала следить. К хиту не привязаны, повторяются; приходят только при умении видеть модули врага (в записях — 19 боёв из 424).
 - `end_time` в `vehicle_ammo` — время сервера; при `end_time > 0` клиент показывает остаток `max(end_time − serverTime, 0)`.
-- `start` и `end` в `decoded_hit_points` лежат в системе части `comp_idx`: для показа хита на модели танка этого хватает. В мир точку переводит показ: смещения частей — из `vehicle_descriptor` танка хита, положение и повороты — `position`, `rotation`, `turret_rotation`, `gun_rotation` цели из снапшота хита. Подвеску и колёса так не восстановить: это физика клиента, сервер её не шлёт.
+- `start` и `end` в `hit_points` лежат в системе части `part_index`: для показа хита на модели танка этого хватает. В мир точку переводит показ: смещения частей — из `vehicle_descriptor` танка хита, положение и повороты — `position`, `rotation`, `turret_rotation`, `gun_rotation` цели из снапшота хита. Подвеску и колёса так не восстановить: это физика клиента, сервер её не шлёт.
 
 ## Показ, после сбора
 
@@ -707,7 +706,7 @@ Property-тесты (Hypothesis) на каждой записи — искаже
 - Код Python экрана v2 свой, как и весь v2. Ресурсы общие, см. «Общие ресурсы».
 - Тесты: `.expected.json` записей боёв на входе, ожидаемые данные экрана на выходе.
 
-Правила `queries/` для данных хита из записей моего танка. Пара записи и хита: `abs(record.server_time − hit.server_time) <= 1.5` и танки пары совпадают; если у одной пары за это время несколько хитов, записи и хиты сопоставляются по порядку. `shell_type` хита — из `decoded_hit_points`; у `explosion` его нет, для него правило 1 и условие на тип снаряда пропускаются. Модули клиента `queries/` не импортирует, поэтому дескриптор и снаряд читает через интерфейс `VehicleItems` (`services/interfaces.py`): снаряды орудия, снаряд по `compact_descr`, `extras` танка. Реализация на `items.vehicles` клиента — в `ui/`, в тестах — подделка.
+Правила `queries/` для данных хита из записей моего танка. Пара записи и хита: `abs(record.server_time − hit.server_time) <= 1.5` и танки пары совпадают; если у одной пары за это время несколько хитов, записи и хиты сопоставляются по порядку. `shell_type` хита — из `hit_points`; у `explosion` его нет, для него правило 1 и условие на тип снаряда пропускаются. Модули клиента `queries/` не импортирует, поэтому дескриптор и снаряд читает через интерфейс `VehicleItems` (`services/interfaces.py`): снаряды орудия, снаряд по `compact_descr`, `extras` танка. Реализация на `items.vehicles` клиента — в `ui/`, в тестах — подделка.
 
 Золотой ли снаряд, первое сработавшее правило:
 
@@ -784,7 +783,8 @@ Property-тесты (Hypothesis) на каждой записи — искаже
 - Данные моего танка — четыре списка `battle_events`, `hit_directions`, `vehicle_ammo`, `damage_infos`, сырыми значениями компонента `OwnVehicle`, не методов `PlayerAvatar`: там клиент часть значений вычисляет. Золотой ли снаряд, криты и режим выстрела вычисляет `queries/`: сначала дескриптор, потом записи.
 - Результаты моих выстрелов (`shot_results`) и модули танка в прицеле (`other_vehicle_damaged_devices`) — сырыми аргументами методов `PlayerAvatar`, по хуку. Мод их только слушает: `cell.monitorVehicleDamagedDevices` не зовёт, по таймеру ничего не опрашивает.
 - Позиции и состояние танков — отдельный список снапшотов `snapshots`, связь с хитом только по `server_time`. Снапшот только на хитах; снапшоты по таймеру — вместе с таймлайном.
-- Хит хранит только данные сервера (аргументы и разбор точек); всё, что дочитано у клиента, — в снапшоте.
+- Хит хранит только данные сервера (аргументы, точки — разобранными); всё, что дочитано у клиента, — в снапшоте.
+- Точки хита в файле — только разобранные (`part_index`, `parent_part_index`, `start`, `end`, `hit_effect_code`, `hit_type`, `shell_type`, `caliber`): разбор возможен только в момент хита, а сырая точка не даёт ничего сверх разобранной. Сырые точки — только в трассе.
 - Файл боя — JSON без сжатия; gzip — когда понадобится.
 - Мод ни в коем случае не роняет игру: граница ошибок на входах из клиента пишет исключение в `game.log` и возвращает управление. В `game.log` только критические ошибки мода, всё остальное — в трассе при `debug`.
 - Внутри границы код максимально простой и явный: ошибки не ловятся, порогов и счётчиков ошибок нет (Fail Fast).
