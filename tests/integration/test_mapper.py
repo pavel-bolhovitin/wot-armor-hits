@@ -1,0 +1,125 @@
+# -*- coding: utf-8 -*-
+from __future__ import absolute_import, division, print_function
+
+import pytest
+from client_stubs import ArenaPeriod, Array, FixedDict, Vehicle, hit_point
+from sagtary_armor_hits_v2.game import mapper
+
+
+def shot(vehicle, attacker_id, *points):
+    return mapper.shot_damage_shown(
+        1, 301.5, vehicle, attacker_id, points, 3, 0, 240, 1, False, 950.0, 0)
+
+
+def seen_by_id(records):
+    return {record.battle_player_id: record for record in records}
+
+
+def test_avatar_ready(client):
+    event = mapper.avatar_ready(1, 100.0)
+    assert (event.client_version, event.client_realm) == ('v.2.4.2.1 #1011', 'EU')
+    assert (event.recorder_id, event.is_replay) == (client.RECORDER, False)
+    enemy = seen_by_id(event.players)[client.ENEMY]
+    assert (enemy.name, enemy.team, enemy.platoon) == (u'Враг', 2, 1)
+    assert enemy.vehicle == ('110501', 1650)
+
+
+def test_the_recorder_is_there_without_the_list(client):
+    client.arena.vehicles.clear()
+    client.entities.clear()
+    recorder, = mapper.avatar_ready(1, 100.0).players
+    assert recorder == (client.RECORDER, None, None, None, None, None)
+
+
+def test_a_vehicle_the_list_hides_is_read_from_its_entity(client):
+    client.arena.vehicles[client.ENEMY].update(vehicleType=None, maxHealth=0)
+    client.arena.vehicles[client.ALLY].update(vehicleType=None, maxHealth=0)
+    players = seen_by_id(mapper.player_list_received(1, 130.0).players)
+    assert players[client.ENEMY].vehicle == ('110501', 1650)
+    assert players[client.ALLY].vehicle is None
+
+
+def test_shot(client):
+    event = shot(client.recorder, client.ENEMY,
+                 hit_point(1), hit_point(-2), hit_point(5), hit_point(None))
+    assert event.target_battle_player_id == client.RECORDER
+    assert event.attacker_battle_player_id == client.ENEMY
+    assert sorted(seen_by_id(event.players)) == [client.RECORDER, client.ENEMY]
+    static, dynamic, dynamic_by_id, unknown = event.hit_points
+    assert (static.part_index, static.parent_part_index) == (1, None)
+    assert (dynamic.part_index, dynamic.parent_part_index) == (-2, None)
+    assert (dynamic_by_id.part_index, dynamic_by_id.parent_part_index) == (5, 0)
+    assert static.start == (0.1, 1.2, 2.3)
+    assert unknown is None
+
+
+def test_the_points_of_a_vehicle_not_started_cannot_be_decoded(client):
+    client.enemy.isStarted = False
+    client.enemy.appearance = None
+    event = shot(client.enemy, client.RECORDER, hit_point(), hit_point())
+    assert event.hit_points == (None, None)
+    assert client.ENEMY not in seen_by_id(event.snapshot.vehicles)
+
+
+def test_a_hit_without_an_attacker(client):
+    assert list(seen_by_id(shot(client.enemy, 0).players)) == [client.ENEMY]
+
+
+def test_a_hit_on_a_vehicle_that_is_no_player(client):
+    stranger = Vehicle(99)
+    stranger.isStarted = False
+    seen = seen_by_id(shot(stranger, client.RECORDER).players)[99]
+    assert (seen.name, seen.team, seen.vehicle) == (None, None, None)
+
+
+def test_snapshot(client):
+    client.recorder.dynamicComponents['shellParamsSwitcherController'] = FixedDict(
+        status=FixedDict(state=1, endTime=0.0),
+        publicStatus=FixedDict(isActive=1, lastActiveShotTimestamp=301.4))
+    client.enemy.dynamicComponents['shellParamsSwitcherController'] = FixedDict(
+        status=None, publicStatus=None)
+    client.arena.vehicles[client.ALLY]['isAlive'] = 0
+    snapshot = shot(client.recorder, client.ENEMY).snapshot
+    assert snapshot.camera_rotation == (0.12, 1.45, 0.0)
+    vehicles = seen_by_id(snapshot.vehicles)
+    recorder, ally = vehicles[client.RECORDER], vehicles[client.ALLY]
+    assert (recorder.source, recorder.is_alive, recorder.health) == ('visible', 1, 1450)
+    assert recorder.position == (102.4, 8.1, -33.0)
+    assert recorder.rotation == (0.02, 1.571, 0.0)
+    # The example of v2-refactor-plan.md.
+    assert recorder.turret_rotation == (0.0, pytest.approx(0.368, abs=1e-3), 0.0)
+    assert recorder.gun_rotation == (pytest.approx(-0.047, abs=1e-3), 0.0, 0.0)
+    assert recorder.shell_params_switcher == ((1, 0.0), (True, 301.4))
+    assert vehicles[client.ENEMY].shell_params_switcher == (None, None)
+    assert ally[:4] == (client.ALLY, 'minimap', False, (240.0, 0, 115.5))
+    assert set(ally[4:]) == {None}
+
+
+def test_a_vehicle_of_an_unknown_place_is_not_in_the_snapshot(client):
+    client.arena.positions.clear()
+    snapshot = shot(client.recorder, client.ENEMY).snapshot
+    assert sorted(seen_by_id(snapshot.vehicles)) == [client.RECORDER, client.ENEMY]
+
+
+@pytest.mark.parametrize('period, name', [
+    (ArenaPeriod.PREBATTLE, 'prebattle'), (ArenaPeriod.BATTLE, 'battle'),
+    (ArenaPeriod.AFTERBATTLE, 'after_battle')])
+def test_period(client, period, name):
+    event = mapper.arena_period_changed(1, 120.5, period, 1020.0, 900.0, None)
+    assert (event.period, event.period_end_time, event.period_length) == (name, 1020.0, 900.0)
+
+
+def test_the_times_of_the_client_are_in_milliseconds(client):
+    client.recorder.dynamicComponents['shellParamsSwitcherController'] = FixedDict(
+        status=FixedDict(state=1, endTime=60036.05428636737),
+        publicStatus=FixedDict(isActive=1, lastActiveShotTimestamp=5.6e-09))
+    recorder = seen_by_id(shot(client.recorder, 0).snapshot.vehicles)[client.RECORDER]
+    switcher = recorder.shell_params_switcher
+    assert switcher.status.end_time == 60036.054
+    assert switcher.public_status.last_active_shot_timestamp == 0.0
+    event = mapper.ammo_changed(1, 120.5, client.own_vehicle, Array(FixedDict(
+        compactDescr=1290, quantity=29, quantityInClip=1, previousStage=0,
+        endTime=60036.05428636737, totalTime=90, index=0)))
+    assert (event.ammo[0].end_time, event.ammo[0].total_time) == (60036.054, 90)
+    event = mapper.arena_period_changed(1, 120.5, 3, 60883.60000001, 900, None)
+    assert (event.period_end_time, event.period_length) == (60883.6, 900)

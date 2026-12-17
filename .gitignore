@@ -19,3 +19,9 @@ Thumbs.db
 Desktop.ini
 .DS_Store
 
+
+# Python 2.7 test environment and what the tests leave (requirements-dev.txt)
+.venv/
+.pytest_cache/
+.hypothesis/
+.coverage

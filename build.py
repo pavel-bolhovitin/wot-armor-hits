@@ -4,12 +4,14 @@
 Run with the game's Python version (2.7):
     C:\\Python27\\python.exe build.py            -> build/<id>_<version>.wotmod
     C:\\Python27\\python.exe build.py --install  -> also copy into the game mods folder
+flake8 and the tests of the v2 mod run first, in .venv (requirements-dev.txt): nothing is built when they fail.
 """
 import glob
 import os
 import py_compile
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 import zipfile
@@ -31,6 +33,9 @@ RESOURCES_DIR = os.path.join(ROOT, 'resources')
 BUILD_DIR = os.path.join(ROOT, 'build')
 PACKAGE_SCRIPT_DIR = 'res/scripts/client/gui/mods/'
 PACKAGE_RESOURCES_DIR = 'res/'
+# Python 2.7 with the development tools.
+TEST_PYTHON = os.path.join(ROOT, '.venv', 'Scripts', 'python.exe')
+CHECKED = ['src/gui/mods/sagtary_armor_hits_v2', 'src/gui/mods/mod_sagtary_armor_hits_v2.py', 'tests', 'tools']
 
 META_XML = """<root>
   <id>{id}</id>
@@ -39,6 +44,14 @@ META_XML = """<root>
   <description>{description}</description>
 </root>
 """
+
+
+def check():
+    if not os.path.isfile(TEST_PYTHON):
+        sys.exit('no %s: make it as requirements-dev.txt tells' % TEST_PYTHON)
+    for tool in (['flake8'] + CHECKED, ['pytest', '-q']):
+        if subprocess.call([TEST_PYTHON, '-m'] + tool, cwd=ROOT) != 0:
+            sys.exit('%s failed: nothing is built' % tool[0])
 
 
 def read_version():
@@ -121,6 +134,7 @@ def main():
     if sys.version_info[:2] != (2, 7):
         sys.exit('Run with Python 2.7 (the game bytecode version), got ' + sys.version.split()[0])
 
+    check()
     version = read_version()
     tmp_dir = tempfile.mkdtemp()
     try:

@@ -1,0 +1,143 @@
+"""Fakes of the storage, and events made with few words."""
+from __future__ import absolute_import, division, print_function
+
+import json
+import logging
+
+from sagtary_armor_hits_v2 import config
+from sagtary_armor_hits_v2.app import make_handlers
+from sagtary_armor_hits_v2.models import events
+from sagtary_armor_hits_v2.models.battle import Battle
+from sagtary_armor_hits_v2.services.event_bus import EventBus
+from sagtary_armor_hits_v2.services.interfaces import BattleArchive, Saving
+from sagtary_armor_hits_v2.storage.memory_repository import InMemoryBattleRepository
+
+ARENA = 3112245891209364
+RECORDER, ENEMY, ALLY = 7, 12, 15
+# Compact descriptors of three vehicle types.
+HEAVY, MEDIUM, LIGHT = '011401', '110501', '210601'
+
+
+class FakeArchive(BattleArchive):
+    """Keeps the files in memory: {arena_unique_id: the file's JSON text without the versions}."""
+
+    def __init__(self):
+        self.files = {}
+
+    def save(self, battle):
+        self.files[battle.arena_unique_id] = json.dumps(battle.to_dict())
+
+    def load(self, arena_unique_id):
+        return Battle.from_dict(json.loads(self.files[arena_unique_id]))
+
+
+class FakeSettings(object):
+    """Settings with one way of saving for all groups of modes."""
+
+    def __init__(self, saving=Saving.FILE):
+        self.battle_modes = dict.fromkeys(config.DEFAULT_SETTINGS['battle_modes'], saving)
+
+
+class Mod(object):
+    """The event bus with its handlers, without the client and files."""
+
+    def __init__(self, saving=Saving.FILE, limit=50):
+        self.repository = InMemoryBattleRepository(limit)
+        self.archive = FakeArchive()
+        quiet = logging.getLogger('tests.quiet')
+        quiet.setLevel(logging.CRITICAL)
+        self.bus = EventBus(make_handlers(self.repository, self.archive, FakeSettings(saving),
+                                          lambda arena_gui_type: 'random', quiet), quiet)
+
+    def handle(self, *happened):
+        """Handle the events; return the battle of the last one, None when it is not in memory."""
+        for event in happened:
+            self.bus.handle(event)
+        arena_unique_id = happened[-1].arena_unique_id
+        if not self.repository.has(arena_unique_id):
+            return None
+        return self.repository.get(arena_unique_id)
+
+
+def player_seen(battle_player_id, descriptor=HEAVY, name='', clan_abbrev='', team=1, platoon=0):
+    """A player; its vehicle is not known with descriptor None."""
+    vehicle = None if descriptor is None else events.VehicleSeen(descriptor, 1650)
+    return events.PlayerSeen(battle_player_id, name, clan_abbrev, team, platoon, vehicle)
+
+
+PLAYERS = (player_seen(RECORDER, HEAVY, 'Recorder'),
+           player_seen(ENEMY, MEDIUM, 'Enemy', 'ABC', 2, 1),
+           player_seen(ALLY, LIGHT, 'Ally'))
+
+
+def avatar_ready(server_time=100.0, players=PLAYERS, is_replay=False, arena_unique_id=ARENA):
+    """The recorder entered the battle."""
+    return events.AvatarReady(
+        arena_unique_id=arena_unique_id, server_time=server_time,
+        client_version='v.2.4.2.1 #1011', client_realm='EU', arena_type_id=1245, arena_gui_type=1,
+        is_replay=is_replay, recorder_id=RECORDER, players=players, wall_time=1765012300.0)
+
+
+def players_changed(server_time, *players):
+    """The client told the players again."""
+    return events.PlayersChanged(ARENA, server_time, events.LIST_RECEIVED, None, players)
+
+
+def _snapshot_seen():
+    return events.SnapshotSeen.from_dict({'camera_rotation': [0.1, 1.5, 0.0], 'vehicles': [{
+        'battle_player_id': RECORDER, 'source': 'visible', 'is_alive': 1,
+        'position': [102.4, 8.1, -33.0], 'rotation': [0.02, 1.571, 0.0], 'health': 1450,
+        'turret_rotation': [0.0, 0.368, 0.0],
+        'gun_rotation': [-0.047, 0.0, 0.0], 'shell_params_switcher': {
+            'status': {'state': 1, 'end_time': 0.0},
+            'public_status': {'is_active': 1, 'last_active_shot_timestamp': 301.4}}}]})
+
+
+def shot(server_time, target=RECORDER, attacker=ENEMY, players=None):
+    """A shell hit the target."""
+    if players is None:
+        players = tuple(seen for seen in PLAYERS if seen.battle_player_id in (target, attacker))
+    return events.ShotDamageShown.from_dict(dict(
+        arena_unique_id=ARENA, server_time=server_time, target_battle_player_id=target,
+        attacker_battle_player_id=attacker, hit_points=[{
+            'part_index': 1, 'parent_part_index': None, 'start': [0.1, 1.2, 2.3],
+            'end': [0.1, 1.1, 2.1], 'hit_effect_code': 4, 'hit_type': 4, 'shell_type': 0,
+            'caliber': 100.0}, None],
+        effects_index=3, prefab_eff_index=0, damage=240, damage_factor=1,
+        last_material_is_shield=0, shell_velocity=950.0, gun_installation_index=0,
+        players=[seen.to_dict() for seen in players], snapshot=_snapshot_seen().to_dict()))
+
+
+def explosion(server_time, target=RECORDER, attacker=ENEMY):
+    """A shell burst near the target."""
+    return events.ExplosionDamageShown(
+        ARENA, server_time, target, attacker, center=(101.9, 8.0, -31.5), effects_index=5,
+        damage=60, damage_factor=1, gun_installation_index=0, players=PLAYERS[:2],
+        snapshot=_snapshot_seen())
+
+
+def whole_battle():
+    """The events of a battle to its end, one of every class."""
+    return [
+        avatar_ready(),
+        events.ArenaPeriodChanged(ARENA, 100.1, 'prebattle', 120.0, 30.0, 1765012300.1),
+        events.ArenaPeriodChanged(ARENA, 120.5, 'battle', 1020.0, 900.0, 1765012320.5),
+        events.AmmoChanged(ARENA, 121.0, RECORDER, (events.AmmoSeen(1290, 29, 1, 0, 0.0, -1, 0),)),
+        players_changed(130.0, *PLAYERS),
+        shot(301.5),
+        events.BattleEventsReceived(
+            ARENA, 301.5, RECORDER, (events.BattleEventSeen(10, ENEMY, 2243011773726992, 1),)),
+        events.HitDirectionShown(ARENA, 301.5, -1.8, ENEMY, 240, 0, 0, 0, RECORDER, 0),
+        events.DamageInfoChanged(
+            ARENA, 301.6, RECORDER, (events.DamageInfoSeen(167, 4, ENEMY, 0, 0),)),
+        shot(302.4, target=ENEMY, attacker=RECORDER),
+        events.ShotResultsShown(ARENA, 302.4, (events.ShotResultSeen(ENEMY, 1048848, 0),)),
+        events.OtherVehicleDamagedDevicesShown(ARENA, 302.9, ENEMY, (64, 66), ()),
+        explosion(315.0),
+        explosion(315.0, target=ALLY),
+        players_changed(320.0, PLAYERS[0]._replace(platoon=2), *PLAYERS[1:]),
+        events.ArenaPeriodChanged(ARENA, 545.4, 'after_battle', 575.3, 30.0, 1765012745.4),
+        events.RoundFinished(ARENA, 545.5, 1, 1),
+        events.AvatarLeft(ARENA, None),
+        events.BattleResultsReceived(ARENA, None, 1),
+    ]

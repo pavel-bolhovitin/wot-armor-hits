@@ -7,6 +7,7 @@ build.py                      build the .wotmod, optionally install it
 src/gui/mods/                 Python sources, packed to res/scripts/client/gui/mods/ as .pyc
   mod_sagtary_armor_hits.py   entry point: the game imports it and calls init() / fini()
   sagtary_armor_hits/         code of the mod
+  mod_sagtary_armor_hits_v2.py, sagtary_armor_hits_v2/   version 2, a mod of its own (Version 2)
 resources/                    packed to res/ as they are
   gui/gen_resources/            declarations of the mod's own R.mods.sagtary_armor_hits.* resources
   gui/gameface/mods/sagtary_armor_hits/   Gameface pages, scripts and styles
@@ -15,6 +16,9 @@ resources/                    packed to res/ as they are
       components/<Name>/        a part of the page or a reusable piece: its script and its styles
   gui/maps/sagtary_armor_hits/  images
 docs/                         notes
+tests/                        tests of version 2, run by build.py
+tools/                        tools for version 2's trace files
+requirements-dev.txt, setup.cfg   development tools (.venv, Python 2.7) and their settings
 ```
 
 The game loads every `gui/mods/mod_*.pyc` and then calls its `init()`; `fini()` runs when the client shuts down.
@@ -246,3 +250,31 @@ setting), and then only what fails: warnings and errors with their tracebacks. T
 record only (`data/debug_recorder.py`): raw server calls in files, nothing more in the log.
 
 A handler of a client event that passes an error on (`Event.Event`: the hangar space's, the camera manager's, the service channel's, a window's) catches and logs its failures: an error out of it goes into the client's code, and the event's other listeners miss the call. The events of `g_playerEvents` and of the arena (`SafeEvent`) and of `g_eventBus` log an error themselves and go on.
+
+## Version 2
+
+`mod_sagtary_armor_hits_v2.py` and the package `sagtary_armor_hits_v2` are a mod of their own in the same `.wotmod`: own hooks, settings, logs and folders. Version 1 and version 2 never import each other. Version 2 collects the data of a battle; nothing shows it yet. The design and its reasons: [v2-refactor-plan.md](../v2-refactor-plan.md).
+
+| Part | Does |
+| --- | --- |
+| `app.py` | makes the objects and wires them; `App.start()`, `App.stop()` |
+| `config.py` | folders, limits, default settings |
+| `game/` | the only part that knows the client: hooks and subscriptions (`listeners.py`, `hooks.py`), the client's data to events (`mapper.py`), groups of battle modes, the error boundary |
+| `services/` | a handler for each event, `EventBus`, the interfaces of the storages |
+| `models/` | `Battle` with its rules and the events, plain Python |
+| `storage/` | battles in memory, battle files, the settings file, the trace files |
+
+A call of the client goes one way: `GameListeners`, `mapper`, an event, `EventBus`, its handler, `Battle`. `tests/architecture` checks which part imports which.
+
+Files, relative to the game folder:
+
+- `mods/sagtary_armor_hits_v2/settings.json`: `debug` (the trace) and `battle_modes` (`off`, `session` or `file` for each of `random`, `competitive`, `training`, `fun`, `other`). Read at the start and at the start of each battle; the mod does not write it. No file: `debug` off, all groups `session`.
+- `mods/sagtary_armor_hits_v2/battles/`: a file for each battle of a group with `file`.
+- `logs/sagtary_armor_hits_v2/`: the trace with `debug`, JSON Lines, a file for the start of the game and for each battle, the last 20.
+
+`game.log` gets only version 2's errors, each time one happens. Everything else is in the trace.
+
+Tools, run with `.venv\Scripts\python.exe`:
+
+- `tools/trace_report.py <trace>...`: what is in a trace.
+- `tools/trace_to_recording.py <trace> <name>`: a battle's trace as a test in `tests/battles/recordings/`.
