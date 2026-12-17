@@ -264,7 +264,7 @@ A handler of a client event that passes an error on (`Event.Event`: the hangar s
 | `models/` | `Battle` with its rules and the events, plain Python |
 | `storage/` | battles in memory, battle files, the settings file, the trace files |
 
-A call of the client goes one way: `GameListeners`, `mapper`, an event, `EventBus`, its handler, `Battle`. `tests/architecture` checks which part imports which.
+A call of the client goes one way: `GameListeners`, `mapper`, an event, `EventBus`, its handler, `Battle`. Two things are only in the trace, not in the battle: a hit on a vehicle already destroyed, and the data (battle events, hit directions, ammo, damage infos) of the ally the player watches after the own death. `tests/architecture` checks which part imports which.
 
 Files, relative to the game folder:
 

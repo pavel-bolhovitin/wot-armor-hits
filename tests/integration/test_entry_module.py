@@ -59,7 +59,7 @@ def test_the_import_fails(gui_mods, client, caplog):
 
 def test_the_start_fails(gui_mods, client, caplog, monkeypatch):
     entry = importlib.import_module(NAME)
-    monkeypatch.delattr(PlayerAvatar, 'showVehicleDamageInfo')
+    monkeypatch.delattr(PlayerAvatar, 'resetVehicleAmmo')
     original = vars(Vehicle)['showDamageFromShot']
     entry.init()
     assert messages(caplog) == ['init failed: the mod is off']

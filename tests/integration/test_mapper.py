@@ -7,8 +7,17 @@ from sagtary_armor_hits_v2.game import mapper
 
 
 def shot(vehicle, attacker_id, *points):
+    return shot_with_damage(240, vehicle, attacker_id, *points)
+
+
+def shot_with_damage(damage, vehicle, attacker_id, *points):
     return mapper.shot_damage_shown(
-        1, 301.5, vehicle, attacker_id, points, 3, 0, 240, 1, False, 950.0, 0)
+        1, 301.5, vehicle, attacker_id, points, 3, 0, damage, 1, False, 950.0, 0)
+
+
+def explosion(damage, vehicle, attacker_id):
+    return mapper.explosion_damage_shown(
+        1, 301.5, vehicle, attacker_id, (101.9, 8.0, -31.5), 5, damage, 1, 0)
 
 
 def seen_by_id(records):
@@ -70,6 +79,22 @@ def test_a_hit_on_a_vehicle_that_is_no_player(client):
     stranger.isStarted = False
     seen = seen_by_id(shot(stranger, client.RECORDER).players)[99]
     assert (seen.name, seen.team, seen.vehicle) == (None, None, None)
+
+
+@pytest.mark.parametrize('hit', [shot_with_damage, explosion])
+@pytest.mark.parametrize('damage, is_crew_active, health, is_hit', [
+    (240, 1, 240, True),
+    (0, 1, 1450, True),
+    # The shell that kills the crew, then one on the vehicle with no crew, or drowned.
+    (240, 0, 1450, True),
+    (0, 0, 1210, False),
+    (0, 1, 0, False),
+    (0, 0, -5, False),
+])
+def test_a_hit_on_a_destroyed_vehicle_is_no_event(client, hit, damage, is_crew_active, health,
+                                                  is_hit):
+    client.enemy.isCrewActive, client.enemy.health = is_crew_active, health
+    assert (hit(damage, client.enemy, client.RECORDER) is not None) == is_hit
 
 
 def test_snapshot(client):

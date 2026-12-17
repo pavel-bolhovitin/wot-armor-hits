@@ -247,10 +247,19 @@ def player_updated(arena_unique_id, server_time, vehicleID):
     return _players_changed(arena_unique_id, server_time, events.UPDATED, vehicleID)
 
 
+def _was_destroyed(vehicle, damage):
+    # Whether the vehicle was destroyed before the hit. Not by the health: a vehicle that drowned
+    # or lost its crew has some left. Not by isAlive() alone: it is already False at the shell that
+    # kills the crew, but that one does damage, and a destroyed vehicle takes none.
+    return not vehicle.isAlive() and not damage
+
+
 def shot_damage_shown(arena_unique_id, server_time, vehicle, attackerID, hitPoints, effectsIndex,
                       prefabEffIndex, damage, damageFactor, lastMaterialIsShield, shellVelocity,
                       gunInstallationIndex):
-    """Vehicle.showDamageFromShot."""
+    """Vehicle.showDamageFromShot; None for a hit on a vehicle already destroyed."""
+    if _was_destroyed(vehicle, damage):
+        return None
     return events.ShotDamageShown.from_dict({
         'arena_unique_id': arena_unique_id,
         'server_time': server_time,
@@ -271,7 +280,9 @@ def shot_damage_shown(arena_unique_id, server_time, vehicle, attackerID, hitPoin
 
 def explosion_damage_shown(arena_unique_id, server_time, vehicle, attackerID, center, effectsIndex,
                            damage, damageFactor, gunInstallationIndex):
-    """Vehicle.showDamageFromExplosion."""
+    """Vehicle.showDamageFromExplosion; None for a hit on a vehicle already destroyed."""
+    if _was_destroyed(vehicle, damage):
+        return None
     return events.ExplosionDamageShown.from_dict({
         'arena_unique_id': arena_unique_id,
         'server_time': server_time,

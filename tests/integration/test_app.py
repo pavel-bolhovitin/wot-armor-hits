@@ -116,6 +116,26 @@ def test_the_raw_calls_in_the_trace(app, client, game_folder, write_settings):
     assert calls['OwnVehicleBase.onBattleEvents']['data']['entity_id'] == client.RECORDER
 
 
+def test_a_hit_on_a_destroyed_vehicle_is_only_in_the_trace(app, client, game_folder,
+                                                           write_settings):
+    write_settings(DEBUG)
+    app.start()
+    client.player_events.onAvatarReady()
+    # The shell that destroys the vehicle comes before its health changes.
+    client.shoot(client.enemy, client.RECORDER, hit_point())
+    client.server_time = 101.0
+    client.enemy.health = 0
+    client.shoot(client.enemy, client.RECORDER, hit_point())
+    client.explode(client.enemy, client.RECORDER)
+    client.player_events.onAvatarBecomeNonPlayer()
+    data = battle_file(game_folder, client)
+    assert [hit['server_time'] for hit in data['hits']] == [100.0]
+    assert [snapshot['server_time'] for snapshot in data['snapshots']] == [100.0]
+    calls = [line['name'] for line in trace_lines(game_folder, 'battle') if line['kind'] == 'game']
+    assert calls.count('Vehicle.showDamageFromShot') == 2
+    assert calls.count('Vehicle.showDamageFromExplosion') == 1
+
+
 def test_settings_change_between_battles(app, client, game_folder, write_settings):
     app.start()
     client.play_battle()

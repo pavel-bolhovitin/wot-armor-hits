@@ -85,12 +85,16 @@ class Vehicle(object):
         self.position = Vector3(102.4, 8.1, -33.0)
         self.pitch, self.yaw, self.roll = 0.02, 1.571, 0.0
         self.health = 1450
+        self.isCrewActive = 1
         self.gunAnglesPacked = 36647
         self.publicInfo = FixedDict(maxHealth=1650)
         self.appearance = types.ModuleType('appearance')
         self.appearance.collisions = Collisions()
         self.dynamicComponents = {}
         self.calls = []
+
+    def isAlive(self):
+        return self.isCrewActive and self.health > 0
 
     def showDamageFromShot(self, *args):
         self.calls.append(('showDamageFromShot', args))
@@ -130,18 +134,6 @@ class PlayerAvatar(object):
         pass
 
     def showOtherVehicleDamagedDevices(self, vehicleID, damagedExtras, destroyedExtras):
-        pass
-
-    def onBattleEvents(self, events):
-        pass
-
-    def showOwnVehicleHitDirection(self, *args):
-        pass
-
-    def updateVehicleAmmo(self, *args):
-        pass
-
-    def showVehicleDamageInfo(self, *args):
         pass
 
     def resetVehicleAmmo(self, *args):
@@ -314,13 +306,15 @@ class Client(object):
         return self.entities[self.ENEMY]
 
     def shoot(self, target, attacker_id, *points):
-        """The server tells a shell hit the target."""
+        """The server tells a shell hit the target; a destroyed one takes no damage."""
+        damage = 240 if target.isAlive() else 0
         return target.showDamageFromShot(
-            attacker_id, Array(*points), 3, 0, 240, 1, 0, 950.0, 0)
+            attacker_id, Array(*points), 3, 0, damage, 1, 0, 950.0, 0)
 
     def explode(self, target, attacker_id):
-        """The server tells a shell burst near the target."""
-        target.showDamageFromExplosion(attacker_id, Vector3(101.9, 8.0, -31.5), 5, 60, 1, 0)
+        """The server tells a shell burst near the target; a destroyed one takes no damage."""
+        damage = 60 if target.isAlive() else 0
+        target.showDamageFromExplosion(attacker_id, Vector3(101.9, 8.0, -31.5), 5, damage, 1, 0)
 
     def send_results(self, is_winner, arena_unique_id=None):
         """The server sends the battle results into the service channel."""

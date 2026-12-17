@@ -106,6 +106,21 @@ def test_records_keep_the_time_and_the_player_of_the_call():
     assert battle.shot_results[0][:3] == (302.4, ENEMY, 1048848)
 
 
+def test_the_data_of_the_ally_the_dead_recorder_watches_are_not_kept():
+    arena = avatar_ready().arena_unique_id
+    battle = Mod().handle(
+        avatar_ready(),
+        events.AmmoChanged(arena, 400.0, ALLY, (events.AmmoSeen(1290, 29, 1, 0, 0.0, -1, 0),)),
+        # The other vehicle of a record can be the recorder's: the record is still the ally's.
+        events.BattleEventsReceived(
+            arena, 401.0, ALLY, (events.BattleEventSeen(10, RECORDER, 2243011773726992, 1),)),
+        events.HitDirectionShown(arena, 401.0, -1.8, RECORDER, 240, 0, 0, 0, ALLY, 0),
+        events.DamageInfoChanged(
+            arena, 401.0, ALLY, (events.DamageInfoSeen(167, 4, RECORDER, 0, 0),)))
+    assert battle.vehicle_ammo == battle.battle_events == []
+    assert battle.hit_directions == battle.damage_infos == []
+
+
 def test_json_form():
     battle = Mod().handle(*whole_battle())
     data = json.loads(json.dumps(battle.to_dict()))

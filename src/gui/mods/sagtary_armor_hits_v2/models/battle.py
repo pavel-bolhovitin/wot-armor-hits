@@ -223,6 +223,11 @@ class Battle(object):
         """The player whose client records the battle."""
         return self.players[0]
 
+    def _is_recorder(self, battle_player_id):
+        # After the recorder's death the client gets the same data of the ally it watches: those
+        # are not kept.
+        return battle_player_id == self.recorder.battle_player_id
+
     def see_player(self, seen, server_time, is_recorder=False):
         """Add or update the player (PlayerSeen); add its vehicle when it is another one."""
         self._set_player(seen, is_recorder)
@@ -298,23 +303,28 @@ class Battle(object):
             self.snapshots.append(Snapshot(server_time, **seen._asdict()))
 
     def add_battle_events(self, server_time, battle_player_id, events):
-        """Add the battle events (events.BattleEventSeen) of the vehicle battle_player_id."""
-        self.battle_events.extend(
-            BattleEvent(server_time, battle_player_id, **seen._asdict()) for seen in events)
+        """Add the battle events (events.BattleEventSeen) when they are the recorder's."""
+        if self._is_recorder(battle_player_id):
+            self.battle_events.extend(
+                BattleEvent(server_time, battle_player_id, **seen._asdict()) for seen in events)
 
     def add_hit_direction(self, hit_direction):
-        """Add a HitDirection."""
-        self.hit_directions.append(hit_direction)
+        """Add the HitDirection when the recorder was hit."""
+        if self._is_recorder(hit_direction.target_battle_player_id):
+            self.hit_directions.append(hit_direction)
 
     def add_vehicle_ammo(self, server_time, battle_player_id, ammo):
-        """Add the ammo slots (events.AmmoSeen) of the vehicle battle_player_id."""
-        self.vehicle_ammo.extend(
-            VehicleAmmo(server_time, battle_player_id, **seen._asdict()) for seen in ammo)
+        """Add the ammo slots (events.AmmoSeen) when they are the recorder's."""
+        if self._is_recorder(battle_player_id):
+            self.vehicle_ammo.extend(
+                VehicleAmmo(server_time, battle_player_id, **seen._asdict()) for seen in ammo)
 
     def add_damage_infos(self, server_time, battle_player_id, damage_infos):
-        """Add the module changes (events.DamageInfoSeen) of the vehicle battle_player_id."""
-        self.damage_infos.extend(
-            DamageInfo(server_time, battle_player_id, **seen._asdict()) for seen in damage_infos)
+        """Add the module changes (events.DamageInfoSeen) when they are the recorder's."""
+        if self._is_recorder(battle_player_id):
+            self.damage_infos.extend(
+                DamageInfo(server_time, battle_player_id, **seen._asdict())
+                for seen in damage_infos)
 
     def add_shot_results(self, server_time, results):
         """Add what a shot of the player did to each vehicle (events.ShotResultSeen)."""

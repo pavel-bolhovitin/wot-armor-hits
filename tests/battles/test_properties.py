@@ -39,6 +39,10 @@ def check_battle(battle):
     for name in BY_TIME:
         times = [record.server_time for record in getattr(battle, name)]
         assert times == sorted(times), name
+    own = battle.battle_events + battle.vehicle_ammo + battle.damage_infos
+    assert {record.battle_player_id for record in own} <= {player_ids[0]}
+    hit_players = {record.target_battle_player_id for record in battle.hit_directions}
+    assert hit_players <= {player_ids[0]}
     assert Battle.from_dict(json.loads(json.dumps(battle.to_dict()))) == battle
 
 
