@@ -240,6 +240,8 @@ def install():
         setattr(modules['Math'], vector.__name__, vector)
     modules['constants'].ARENA_PERIOD = ArenaPeriod
     modules['constants'].ARENA_GUI_TYPE = ArenaGuiType
+    modules['constants'].VEHICLE_HIT_FLAGS = types.ModuleType('VEHICLE_HIT_FLAGS')
+    modules['constants'].VEHICLE_HIT_FLAGS.VEHICLE_WAS_DEAD_BEFORE_ATTACK = 2
     modules['constants'].CURRENT_REALM = 'EU'
     modules['chat_shared'].SYS_MESSAGE_TYPE = types.ModuleType('SYS_MESSAGE_TYPE')
     modules['chat_shared'].SYS_MESSAGE_TYPE.battleResults = MessageType(BATTLE_RESULTS)

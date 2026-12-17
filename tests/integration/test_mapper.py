@@ -97,6 +97,19 @@ def test_a_hit_on_a_destroyed_vehicle_is_no_event(client, hit, damage, is_crew_a
     assert (hit(damage, client.enemy, client.RECORDER) is not None) == is_hit
 
 
+@pytest.mark.parametrize('hit_flags, kept', [
+    ([1048592], [1048592]),
+    # 2: the vehicle was dead before the shot. Each result of a call is looked at by itself.
+    ([1048848, 1048850, 1048593], [1048848, 1048593]),
+    ([2097154], []),
+])
+def test_a_shot_result_on_a_destroyed_vehicle_is_left_out(client, hit_flags, kept):
+    results = [FixedDict(vehicleID=client.ENEMY, hitFlags=flags, gunInstallationIndex=0)
+               for flags in hit_flags]
+    event = mapper.shot_results_shown(1, 301.5, client.avatar, results)
+    assert [result.hit_flags for result in event.results] == kept
+
+
 def test_snapshot(client):
     client.recorder.dynamicComponents['shellParamsSwitcherController'] = FixedDict(
         status=FixedDict(state=1, endTime=0.0),

@@ -250,7 +250,7 @@ def player_updated(arena_unique_id, server_time, vehicleID):
 def _was_destroyed(vehicle, damage):
     # Whether the vehicle was destroyed before the hit. Not by the health: a vehicle that drowned
     # or lost its crew has some left. Not by isAlive() alone: it is already False at the shell that
-    # kills the crew, but that one does damage, and a destroyed vehicle takes none.
+    # kills the crew, but that one does damage.
     return not vehicle.isAlive() and not damage
 
 
@@ -359,14 +359,17 @@ def damage_info_changed(arena_unique_id, server_time, component, damageInfoList)
 
 
 def shot_results_shown(arena_unique_id, server_time, avatar, results):
-    """PlayerAvatar.showShotResults."""
+    """PlayerAvatar.showShotResults, without the results on vehicles already destroyed."""
+    # A call has a result for each vehicle and shell: a splash, a salvo, a burst.
+    was_destroyed = constants.VEHICLE_HIT_FLAGS.VEHICLE_WAS_DEAD_BEFORE_ATTACK
     return events.ShotResultsShown.from_dict({
         'arena_unique_id': arena_unique_id,
         'server_time': server_time,
         'results': [_fields(result, (
             ('target_battle_player_id', 'vehicleID'),
             ('hit_flags', 'hitFlags'),
-            ('gun_installation_index', 'gunInstallationIndex'))) for result in results],
+            ('gun_installation_index', 'gunInstallationIndex')))
+            for result in results if not result.hitFlags & was_destroyed],
     })
 
 
