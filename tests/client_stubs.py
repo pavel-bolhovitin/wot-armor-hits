@@ -458,7 +458,13 @@ class LobbyApp(object):
 
     def loadView(self, loadParams, **kwargs):
         """The client makes the window of the view's setting with the keyword arguments."""
+        _create_view(loadParams, **kwargs)
         self.loaded.append((loadParams, kwargs))
+
+
+def _create_view(settings, *args, **kwargs):
+    # The client's view factory (gui/impl/gui_factories.py): its own arguments are not the view's.
+    pass
 
 
 class Footer(object):

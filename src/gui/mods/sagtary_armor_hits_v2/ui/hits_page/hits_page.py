@@ -87,11 +87,13 @@ class HitsPageView(ViewComponent):
 
 
 class HitsPageWindow(WindowImpl):
-    """The page's window; the client makes it with the arguments of App.loadView."""
+    """The page's window; the client makes it with the arguments of App.loadView. Its view
+    factory has an argument settings of its own (the view's setting): the mod's settings come as
+    mod_settings."""
 
-    def __init__(self, layer, repository, settings, items, session, **kwargs):
+    def __init__(self, layer, repository, mod_settings, items, session, **kwargs):
         super(HitsPageWindow, self).__init__(
-            content=HitsPageView(repository, settings, items, session),
+            content=HitsPageView(repository, mod_settings, items, session),
             wndFlags=WindowFlags.WINDOW, layer=layer)
 
 
@@ -170,4 +172,4 @@ class HitsPage(object):
             return
         app = dependency.instance(IAppLoader).getApp()
         app.loadView(event.loadParams, ctx=event.ctx, repository=self._repository,
-                     settings=self._settings, items=self._items, session=self._session)
+                     mod_settings=self._settings, items=self._items, session=self._session)
