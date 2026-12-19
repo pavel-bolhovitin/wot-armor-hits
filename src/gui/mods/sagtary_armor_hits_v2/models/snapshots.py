@@ -1,6 +1,7 @@
 """Snapshots: where the vehicles were at each moment of a hit, kept as columns."""
 from __future__ import absolute_import, division, print_function
 
+from bisect import bisect_left
 from collections import OrderedDict, namedtuple
 
 from .columns import FLOAT, Columns, checked, index_in, rows
@@ -85,6 +86,14 @@ class Snapshots(object):
 
     def __iter__(self):
         return (self[index] for index in range(len(self)))
+
+    def at(self, server_time):
+        """Return the snapshot of the moment; None without one."""
+        times = self._moments.column('server_time')
+        index = bisect_left(times, server_time)
+        if index < len(times) and times[index] == server_time:
+            return self[index]
+        return None
 
     def add(self, server_time, seen):
         """Add the vehicles the client knew of (events.SnapshotSeen), once for a moment."""

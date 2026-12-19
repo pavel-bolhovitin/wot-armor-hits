@@ -1,5 +1,6 @@
 """The battle selector: the card of the selected battle, and the list of the battles under it,
-the newest first, a row for each day. Choosing a battle in the list does nothing yet.
+the newest first, a row for each day. A battle chosen in the list is the selected one: the page
+shows its hits.
 
 The card and a battle of the list show the map, the result when it is known, the recorder's
 vehicle (the first it had, and how many more) and the time. The texts are the client's
@@ -12,37 +13,24 @@ from frameworks.wulf import Array, ViewModel
 
 from ..client_names import day, map_image, map_name, result_text, time_of_day, vehicle_name
 from ..texts import text
-
-# The fields of a battle of the list, as the page reads them.
-_BATTLE_FIELDS = ('id', 'mapName', 'mapImage', 'vehicleName', 'day', 'time', 'result',
-                  'resultText')
+from .fields_model import FieldsModel
 
 
-class BattleModel(ViewModel):
+class BattleModel(FieldsModel):
     """View model of a battle of the list."""
 
-    def __init__(self):
-        super(BattleModel, self).__init__(properties=len(_BATTLE_FIELDS))
-
-    def set_fields(self, fields):
-        """Set the fields: {name of _BATTLE_FIELDS: text}."""
-        for name, value in fields.items():
-            self._setString(_BATTLE_FIELDS.index(name), value)
-
-    def _initialize(self):
-        super(BattleModel, self)._initialize()
-        for name in _BATTLE_FIELDS:
-            self._addStringProperty(name, '')
+    FIELDS = (('id', ''), ('mapName', ''), ('mapImage', ''), ('vehicleName', ''), ('day', ''),
+              ('time', ''), ('result', ''), ('resultText', ''))
 
 
 class BattleSelectorModel(ViewModel):
-    """View model of the selector: the battles, the selected one's id, the text without
-    battles."""
+    """View model of the selector: the battles, the selected one's id, the text without battles;
+    the command onSelect({id}) of a battle chosen in the list."""
 
     def __init__(self):
-        super(BattleSelectorModel, self).__init__(properties=3)
+        super(BattleSelectorModel, self).__init__(properties=3, commands=1)
 
-    def set_battles(self, battles, selected_id, empty_title):
+    def set_battles(self, battles, empty_title):
         """Put the battles (BattleModel) in place of those shown."""
         with self.transaction():
             items = self._getArray(0)
@@ -50,14 +38,18 @@ class BattleSelectorModel(ViewModel):
             for battle in battles:
                 items.addViewModel(battle)
             items.invalidate()
-            self._setString(1, selected_id)
             self._setString(2, empty_title)
+
+    def set_selected_id(self, selected_id):
+        """Select the battle of the id; '' for none."""
+        self._setString(1, selected_id)
 
     def _initialize(self):
         super(BattleSelectorModel, self)._initialize()
         self._addArrayProperty('battles', Array())
         self._addStringProperty('selectedId', '')
         self._addStringProperty('emptyTitle', '')
+        self.onSelect = self._addCommand('onSelect')
 
 
 def _vehicle_name(type_cds):
@@ -84,13 +76,26 @@ def _battle_model(battle):
 
 
 class BattleSelectorPresenter(object):
-    """Shows the battles in the selector's model; the newest one is selected."""
+    """Shows the battles in the selector's model, the newest one selected, and selects the one
+    chosen in the list.
 
-    def __init__(self, model):
+    on_selected(arena_unique_id): called with the selected battle's id, None without battles.
+    """
+
+    def __init__(self, model, on_selected):
         self._model = model
+        self._on_selected = on_selected
 
     def show(self, battles):
-        """Show the battles (queries.battle_list.BattleListItem), the newest first."""
-        selected_id = str(battles[0].arena_unique_id) if battles else ''
-        self._model.set_battles([_battle_model(battle) for battle in battles], selected_id,
-                                text('no_battles'))
+        """Show the battles (queries.battle_list.BattleListItem), the newest first; select the
+        newest."""
+        self._model.set_battles([_battle_model(battle) for battle in battles], text('no_battles'))
+        self._select(battles[0].arena_unique_id if battles else None)
+
+    def select(self, args):
+        """The command onSelect({id}): the battle of the id is chosen in the list."""
+        self._select(int(args['id']))
+
+    def _select(self, arena_unique_id):
+        self._model.set_selected_id('' if arena_unique_id is None else str(arena_unique_id))
+        self._on_selected(arena_unique_id)

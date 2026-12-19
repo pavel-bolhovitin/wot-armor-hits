@@ -1,0 +1,185 @@
+/* Hits list (HitList.js): the columns over the rows' backgrounds. It takes the panel's height
+   under the header, never less than 4 rows (28rem each). */
+.hitList {
+    display: flex;
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 112rem;
+    min-height: 112rem;
+    overflow: hidden;
+}
+
+.hitList__items {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+}
+
+.hitList__rows {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+/* A row: the hit's side as a bar at its left and a faint gradient from it, in the side's color; a
+   frame inside its height, light on hover, the accent's on the chosen hit. Its height is
+   HIT_ROW_REM of HitList.js and the cells' height: change them together. */
+.hitList__row {
+    position: relative;
+    flex-shrink: 0;
+    height: 28rem;
+    border: 1rem solid transparent;
+    border-top-color: rgba(255, 255, 255, 0.05);
+    cursor: pointer;
+}
+
+.hitList__row__received {
+    background: linear-gradient(to right, rgba(245, 40, 26, 0.08) 0, rgba(245, 40, 26, 0) 80rem);
+}
+
+.hitList__row__dealt {
+    background: linear-gradient(to right, rgba(123, 236, 55, 0.08) 0, rgba(123, 236, 55, 0) 80rem);
+}
+
+.hitList__rowBar {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 4rem;
+}
+
+.hitList__row__received .hitList__rowBar {
+    background-color: #f5281a;
+}
+
+.hitList__row__dealt .hitList__rowBar {
+    background-color: #7bec37;
+}
+
+.hitList__row:hover {
+    border-color: rgba(255, 255, 255, 0.2);
+}
+
+.hitList__rowSelected,
+.hitList__rowSelected:hover {
+    border-color: rgba(224, 162, 72, 0.7);
+}
+
+/* Left: a row's frame, its bar and a gap. The mouse goes through to the rows. The panel's width
+   is fixed: what does not fit is cut, never drawn past its edge. */
+.hitList__columns {
+    position: relative;
+    display: flex;
+    overflow: hidden;
+    padding: 0 10rem 0 13rem;
+    font-size: 13rem;
+    color: var(--color-general-secondary);
+    pointer-events: none;
+}
+
+/* As wide as its widest cell; the gap after it is its right margin. */
+.hitList__column {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    margin-right: 6rem;
+}
+
+.hitList__cell {
+    height: 28rem;
+    line-height: 28rem;
+    white-space: nowrap;
+}
+
+.hitList__cellBox {
+    display: flex;
+    align-items: center;
+}
+
+.hitList__column__time {
+    min-width: 32rem;
+    color: var(--color-general-tertiary);
+}
+
+/* The chosen hit's time in the accent of its frame. */
+.hitList__column__time .hitList__cellSelected {
+    color: #f2c47e;
+}
+
+.hitList__column__damage {
+    min-width: 28rem;
+    font-weight: bold;
+    text-align: right;
+    color: var(--color-general-primary);
+}
+
+.hitList__criticalNone {
+    visibility: hidden;
+}
+
+/* The plate and the mode icon keep their own right margin. */
+.hitList__column__shell,
+.hitList__column__shellMode {
+    margin-right: 0;
+}
+
+/* The plates of the list are all as wide: each fills its cell, as wide as the column's widest
+   plate, at least 40rem; the kind's text in the middle (ShellPlate.css). A text of a language too
+   long for a plate is cut: the vehicle and the player keep their room. */
+.hitList__column__shell .shellPlate {
+    flex-grow: 1;
+    min-width: 40rem;
+    max-width: 64rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* The vehicle and the player share the rest, a long name cut. */
+.hitList__column__vehicle,
+.hitList__column__player {
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    min-width: 0;
+}
+
+.hitList__column__vehicle .hitList__cell,
+.hitList__column__player .hitList__cell {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.hitList__column__vehicle {
+    color: var(--color-general-primary);
+}
+
+.hitList__column__player {
+    margin-right: 0;
+    font-size: 12rem;
+    color: var(--color-general-tertiary);
+}
+
+/* The shell mode's icon after the shell plate (the shell params switcher's icons, cut out of the
+   client's damage log atlas); empty on a row of an unknown mode. */
+.hitList__shellMode {
+    width: 16rem;
+    height: 16rem;
+    flex-shrink: 0;
+    margin-right: 6rem;
+    background-repeat: no-repeat;
+    background-size: 16rem 16rem;
+}
+
+.hitList__shellMode__standard {
+    background-image: url(img://gui/maps/sagtary_armor_hits/hits/shell_standard.png);
+}
+
+.hitList__shellMode__calibrated {
+    background-image: url(img://gui/maps/sagtary_armor_hits/hits/shell_calibrated.png);
+}

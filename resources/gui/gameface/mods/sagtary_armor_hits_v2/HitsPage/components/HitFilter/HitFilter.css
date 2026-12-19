@@ -1,0 +1,156 @@
+/* Hits filter (HitFilter.js): the button in the hits panel's header, its menu over the list. The
+   button is text and icons only, no frame: the hover brightens it, the accent while the menu is
+   open. */
+.hitFilter {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+}
+
+.hitFilter__button {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    height: 26rem;
+    margin-left: 4rem;
+    padding: 0 6rem;
+    font-size: 13rem;
+    font-weight: bold;
+    color: var(--color-general-primary);
+    cursor: pointer;
+}
+
+.hitFilter__button:hover {
+    color: #ffffff;
+}
+
+.hitFilter__open .hitFilter__button {
+    color: #f2c47e;
+}
+
+/* The client's carousel filter icon. */
+.hitFilter__icon {
+    width: 16rem;
+    height: 16rem;
+    flex-shrink: 0;
+    margin-right: 6rem;
+    background: url(img://gui/maps/icons/hangar/filter/filter_button.png) no-repeat center;
+    background-size: 16rem 16rem;
+    opacity: 0.8;
+}
+
+.hitFilter__button:hover .hitFilter__icon,
+.hitFilter__open .hitFilter__icon {
+    opacity: 1;
+}
+
+/* What the list shows: all hits, or the chosen side's mark and name, the chosen results'
+   icons. */
+.hitFilter__summary {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+}
+
+.hitFilter__summary .hitFilter__sideMark,
+.hitFilter__summary .hitIcon {
+    margin-right: 5rem;
+}
+
+.hitFilter__summaryText {
+    margin-right: 8rem;
+    white-space: nowrap;
+}
+
+/* The arrow down of the menu: the client's arrow of the armor page. */
+.hitFilter__caret {
+    width: 10rem;
+    height: 10rem;
+    flex-shrink: 0;
+    background: url(img://gui/maps/icons/lobby/armor_inspector/arrow.png) no-repeat center;
+    background-size: 9rem 6rem;
+    opacity: 0.7;
+}
+
+.hitFilter__open .hitFilter__caret {
+    transform: rotate(-180deg);
+}
+
+/* The side of a hit: a bar of its color, red on the recorder, green by the recorder. */
+.hitFilter__sideMark {
+    width: 4rem;
+    height: 12rem;
+    flex-shrink: 0;
+}
+
+.hitFilter__sideMark__received {
+    background-color: #f5281a;
+}
+
+.hitFilter__sideMark__dealt {
+    background-color: #7bec37;
+}
+
+/* The menu under the panel's header, over the list: the sides, a line, the results; each line a
+   check box, the side's mark or the result's icon, the name and how many hits it has. */
+.hitFilter__menu {
+    display: none;
+    position: absolute;
+    top: 34rem;
+    left: 8rem;
+    z-index: 10;
+    width: 280rem;
+    padding: 6rem 0;
+}
+
+.hitFilter__open .hitFilter__menu {
+    display: block;
+}
+
+.hitFilter__group + .hitFilter__group {
+    margin-top: 6rem;
+    padding-top: 6rem;
+    border-top: 1rem solid rgba(255, 255, 255, 0.08);
+}
+
+.hitFilter__item {
+    align-items: center;
+}
+
+.hitFilter__box {
+    margin-right: 10rem;
+}
+
+/* The mark or the icon in a column of the icons' width, so the names start at the same place. */
+.hitFilter__mark {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 16rem;
+    height: 16rem;
+    flex-shrink: 0;
+    margin-right: 8rem;
+}
+
+.hitFilter__label {
+    flex-grow: 1;
+    min-width: 0;
+    font-size: 14rem;
+    line-height: 17rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--color-general-secondary);
+}
+
+.hitFilter__item:hover .hitFilter__label,
+.hitFilter__itemOn .hitFilter__label {
+    color: var(--color-general-primary);
+}
+
+.hitFilter__count {
+    flex-shrink: 0;
+    margin-left: 10rem;
+    font-size: 13rem;
+    color: var(--color-general-tertiary);
+}

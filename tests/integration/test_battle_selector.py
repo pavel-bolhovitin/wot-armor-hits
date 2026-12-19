@@ -11,23 +11,35 @@ BATTLE = BattleListItem(3112245891209364, 1245, (5121,), 1765012320.0, 'win')
 
 
 @pytest.fixture
-def show(client):
+def selected():
+    """The ids the presenter selected, in order."""
+    return []
+
+
+@pytest.fixture
+def presenter(client, selected):
+    return BattleSelectorPresenter(BattleSelectorModel(), selected.append)
+
+
+@pytest.fixture
+def show(presenter):
     def show(*battles):
-        model = BattleSelectorModel()
-        BattleSelectorPresenter(model).show(list(battles))
-        fields = model.fields()
+        presenter.show(list(battles))
+        fields = presenter._model.fields()
         fields['battles'] = [battle.fields() for battle in fields['battles']]
         return fields
     return show
 
 
-def test_no_battles(show):
+def test_no_battles(show, selected):
     assert show() == {'battles': [], 'selectedId': '', 'emptyTitle': 'No battles yet'}
+    assert selected == [None]
 
 
-def test_the_newest_battle_is_selected(show):
+def test_the_newest_battle_is_selected(show, selected):
     selector = show(BATTLE, BATTLE._replace(arena_unique_id=42))
     assert selector['selectedId'] == '3112245891209364'
+    assert selected == [3112245891209364]
     assert selector['battles'][0] == {
         'id': '3112245891209364', 'mapName': 'Murovanka',
         'mapImage': 'img://gui/maps/icons/map/small/99_poland.png', 'vehicleName': 'T-34',
@@ -54,3 +66,10 @@ def test_the_first_vehicle_and_how_many_more(show):
 def test_the_text_without_battles_in_the_clients_language(show, client):
     client.language = 'ru'
     assert show()['emptyTitle'] == u'Боёв пока нет'
+
+
+def test_a_battle_chosen_in_the_list_is_selected(show, presenter, selected):
+    show(BATTLE, BATTLE._replace(arena_unique_id=42))
+    presenter.select({'id': '42'})
+    assert presenter._model.fields()['selectedId'] == '42'
+    assert selected == [3112245891209364, 42]

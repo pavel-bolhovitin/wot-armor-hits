@@ -1,7 +1,10 @@
-"""What the services need of the storage."""
+"""What the services need of the storage, and the queries of the client's items."""
 from __future__ import absolute_import, division, print_function
 
 import abc
+from collections import namedtuple
+
+from ..models.record import Record
 
 
 class Saving(object):
@@ -55,3 +58,26 @@ class BattleArchive(object):
     @abc.abstractmethod
     def load_newest(self, count):
         """Return the battles of the count files saved last, the battle started first first."""
+
+
+class Shell(Record, namedtuple('Shell', ('kind', 'is_gold'))):
+    """A shell of the client's items: its kind, the index in the client's SHELL_TYPES_LIST (as
+    hit_points[].shell_type), and whether it is a premium one."""
+
+    __slots__ = ()
+
+
+class VehicleItems(object):
+    """The client's vehicles and shells, by the ids a battle keeps."""
+
+    __metaclass__ = abc.ABCMeta
+
+    @abc.abstractmethod
+    def gun_shells(self, vehicle_descriptor):
+        """Return the shells (Shell) of the gun of the vehicle (compact descriptor in hex), in the
+        gun's order."""
+
+    @abc.abstractmethod
+    def shell(self, compact_descr):
+        """Return the shell (Shell) of the item (compact descriptor, a number); None when the item
+        is not a shell."""

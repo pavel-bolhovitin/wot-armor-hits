@@ -18,6 +18,19 @@ _RESULTS = {
     'lose': '#event_boards:summary/result/loss',
     'draw': '#event_boards:summary/result/draw',
 }
+# The client's texts of the hits list: 'All' of the filter's groups, the results (the battle
+# results' damage, the hit markers' blocked and ricochet, the armor page's no damage), the shell
+# kind as the damage log shows it and in full, the settings' title.
+_ALL = '#menu:carousel_tank_filter/all'
+_HIT_RESULTS = {
+    'damage': '#battle_results:common/tooltip/damage/header',
+    'blocked': '#ingame_gui:hitMarker/blocked',
+    'ricochet': '#ingame_gui:hitMarker/ricochet',
+    'no_damage': '#armor_inspector:armorValues/title/no_damage',
+}
+_SHELL_TEXT = '#ingame_gui:damageLog/shellType/%s'
+_SHELL_NAME = '#item_types:shell/kinds/%s'
+_SETTINGS = '#settings:title'
 # A maps training dummy ('ussr:R72_T150_MapsTraining_Dummy_HT_2') is named by its class only;
 # the vehicle it copies ('ussr:R72_T150') has the name.
 _MAPS_TRAINING_MARK = '_MapsTraining_'
@@ -56,3 +69,43 @@ def day(timestamp):
 def time_of_day(timestamp):
     """Return the time of the moment (seconds since the epoch) in the client's format."""
     return backport.getShortTimeFormat(timestamp)
+
+
+def vehicle_class(type_cd):
+    """Return the class tag of the vehicle type (intCD): 'lightTank', 'mediumTank', 'heavyTank',
+    'AT-SPG', 'SPG'."""
+    return vehicles.getVehicleClass(type_cd)
+
+
+def all_text():
+    """Return the client's 'All' of a filter."""
+    return i18n.makeString(_ALL)
+
+
+def hit_result_text(result):
+    """Return the client's name of the hit's result (queries.hit_rows.RESULTS)."""
+    return i18n.makeString(_HIT_RESULTS[result])
+
+
+def _text_if_any(key):
+    # The client has no text of some keys (the damage log of a smoke shell): makeString gives the
+    # key back.
+    text = i18n.makeString(key)
+    return '' if text == key else text
+
+
+def shell_text(shell_kind):
+    """Return the shell kind (a name of SHELL_TYPES_LIST) as the damage log shows it: 'AP',
+    'HE'...; '' when the client has none."""
+    return _text_if_any(_SHELL_TEXT % shell_kind)
+
+
+def shell_name(shell_kind):
+    """Return the shell kind (a name of SHELL_TYPES_LIST) in full; '' when the client has
+    none."""
+    return _text_if_any(_SHELL_NAME % shell_kind)
+
+
+def settings_title():
+    """Return the client's title of the settings."""
+    return i18n.makeString(_SETTINGS)

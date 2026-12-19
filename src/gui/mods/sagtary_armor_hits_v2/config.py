@@ -16,6 +16,9 @@ DEFAULT_SETTINGS = {
     # The button that opens the page: an entry of the mods list of ModsList API when it is
     # installed; else, or when this is off, a button in the hangar footer (ui/lobby_button.py).
     'show_button_in_mods_menu': True,
+    # Show the friendly fire in the hits list: the hits of a player on its own team without
+    # damage.
+    'show_friendly_fire': False,
     # How the battles of each group of modes (game/battle_modes.py) are kept
     # (services/interfaces.Saving).
     'battle_modes': {

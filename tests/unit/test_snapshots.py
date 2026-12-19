@@ -44,6 +44,12 @@ def test_a_snapshot_is_read_as_it_was_added():
     assert [snapshot.server_time for snapshot in snapshots] == [301.5, 302.0, 303.0]
 
 
+def test_the_snapshot_of_a_moment():
+    snapshots = snapshots_of((301.5, [VISIBLE]), (302.0, []), (303.0, [MINIMAP]))
+    assert snapshots.at(302.0) == snapshots[1]
+    assert [snapshots.at(server_time) for server_time in (301.0, 302.5, 304.0)] == [None] * 3
+
+
 @pytest.mark.parametrize('index', [3, -4])
 def test_a_snapshot_out_of_range_is_an_index_error(index):
     snapshots = snapshots_of((301.5, []), (302.0, []), (303.0, []))

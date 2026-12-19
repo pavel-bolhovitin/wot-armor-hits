@@ -1,6 +1,7 @@
 // Battle selector (window.model.battleSelector): the card of the selected battle; a click on it
 // opens the list of the battles under it, the newest first, a row for each day; a click on the
-// card again, elsewhere or Escape closes it. Choosing a battle in the list does nothing yet.
+// card again, elsewhere or Escape closes it. A click on a battle of the list selects it
+// (onSelect) and closes the list.
 // Without battles the card shows only the empty title. The list is a scroll view.
 // Its styles are in BattleSelector.css.
 import { element, setImage, withChildren } from "../../common/dom.js";
@@ -40,7 +41,7 @@ function cardNodes(battle) {
     ];
 }
 
-function listItem(battle, isSelected) {
+function listItem(battle, isSelected, onPick) {
     const item = withChildren(element("div", "battleSelector__item"), [
         element("div", "battleSelector__itemBg"),
         picture("battleSelector__itemImage", battle.mapImage),
@@ -51,11 +52,14 @@ function listItem(battle, isSelected) {
         element("div", "battleSelector__itemTime", battle.time),
     ]);
     item.classList.toggle("battleSelector__itemSelected", isSelected);
+    // Handlers keep plain values: the model's items are destroyed when it is filled again.
+    const id = battle.id;
+    item.addEventListener("click", () => onPick(id));
     return item;
 }
 
 // The battles come newest first: a day row starts each day.
-function listNodes(battles, selected) {
+function listNodes(battles, selected, onPick) {
     const nodes = [];
     let day = null;
     battles.forEach((battle) => {
@@ -63,7 +67,7 @@ function listNodes(battles, selected) {
             day = battle.day;
             nodes.push(element("div", "battleSelector__day", day));
         }
-        nodes.push(listItem(battle, battle === selected));
+        nodes.push(listItem(battle, battle === selected, onPick));
     });
     return nodes;
 }
@@ -84,14 +88,12 @@ export function mountBattleSelector(parent) {
     const setOpen = (open) => {
         root.classList.toggle("battleSelector__open", open && !root.classList.contains("battleSelector__empty"));
     };
-    card.addEventListener("click", (event) => {
-        event.stopPropagation();
-        setOpen(!isOpen());
-    });
+    card.addEventListener("click", () => setOpen(!isOpen()));
+    // A click in the list does not go on: its rows are made again when the model changes.
     list.addEventListener("click", (event) => event.stopPropagation());
-    document.addEventListener("click", () => {
+    document.addEventListener("click", (event) => {
         // A thumb dragged out of the list and let go is not a click elsewhere.
-        if (!isDragEnding()) {
+        if (!root.contains(event.target) && !isDragEnding()) {
             setOpen(false);
         }
     });
@@ -113,7 +115,10 @@ export function mountBattleSelector(parent) {
             return;
         }
         withChildren(card, cardNodes(selected));
-        withChildren(items, listNodes(battles, selected));
+        withChildren(items, listNodes(battles, selected, (id) => {
+            setOpen(false);
+            window.model.battleSelector.onSelect({ id });
+        }));
     }
 
     return {

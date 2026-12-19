@@ -14,8 +14,8 @@ from sagtary_armor_hits_v2.models.events import EVENTS
 
 BATTLES = config.BATTLES_DIR
 TRACES = config.TRACE_DIR
-SAVED = {'debug': False, 'show_button_in_mods_menu': True, 'battle_modes': dict.fromkeys(
-    config.DEFAULT_SETTINGS['battle_modes'], 'file')}
+SAVED = {'debug': False, 'show_button_in_mods_menu': True, 'show_friendly_fire': False,
+         'battle_modes': dict.fromkeys(config.DEFAULT_SETTINGS['battle_modes'], 'file')}
 DEBUG = dict(SAVED, debug=True)
 HOOKED = (Vehicle, OwnVehicleBase, PlayerAvatar)
 

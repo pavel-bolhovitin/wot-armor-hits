@@ -1,0 +1,68 @@
+/* Settings button right of the battle selector (SettingsButton.js), in the middle of its card's
+   height: the icon alone, dim, bright on hover and while the menu is open. */
+.settingsButton {
+    position: absolute;
+    top: 16rem;
+    left: 448rem;
+    z-index: 20;
+    width: 30rem;
+    height: 30rem;
+    pointer-events: auto;
+    cursor: pointer;
+}
+
+/* Lucide's settings-2 (two sliders), the mod's copy drawn at 48 x 48 for 24rem. */
+.settingsButton__icon {
+    width: 24rem;
+    height: 24rem;
+    margin: 3rem;
+    background: url(img://gui/maps/sagtary_armor_hits/settings.png) no-repeat center/contain;
+    opacity: 0.6;
+}
+
+.settingsButton:hover .settingsButton__icon,
+.settingsButton__open .settingsButton__icon {
+    opacity: 1;
+}
+
+/* The menu below the icon, a drop-down menu (components/DropMenu/); shown while open. */
+.settingsButton__menu {
+    display: none;
+    position: absolute;
+    left: 0;
+    top: 36rem;
+    width: 340rem;
+    padding: 10rem 0 6rem;
+}
+
+.settingsButton__open .settingsButton__menu {
+    display: block;
+}
+
+.settingsButton__title {
+    padding: 0 14rem 8rem;
+    font-size: 13rem;
+    font-weight: bold;
+    color: var(--color-general-primary);
+}
+
+/* A setting: a check box (components/CheckBox/) and its label. */
+.settingsButton__item {
+    align-items: flex-start;
+}
+
+.settingsButton__box {
+    margin: 1rem 10rem 0 0;
+}
+
+.settingsButton__label {
+    min-width: 0;
+    font-size: 14rem;
+    line-height: 17rem;
+    color: var(--color-general-secondary);
+}
+
+.settingsButton__item:hover .settingsButton__label,
+.settingsButton__itemOn .settingsButton__label {
+    color: var(--color-general-primary);
+}

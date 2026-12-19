@@ -127,6 +127,34 @@ def test_the_page_shows_the_battles_of_the_session(app, client):
     assert battle.fields()['resultText'] == 'Victory'
 
 
+def test_the_page_shows_the_hits_of_the_selected_battle(app, client, game_folder):
+    saved = Mod().handle(*whole_battle())
+    saved.arena_unique_id = 42
+    JsonBattleArchive(str(game_folder.join(config.BATTLES_DIR)), '2.0.0').save(saved)
+    app.start()
+    client.play_battle()
+    page = open_page(client)
+    selector, panel = page.battle_selector, page.hits_panel
+    assert selector.fields()['selectedId'] == str(client.avatar.arenaUniqueID)
+    assert [hit.fields()['time'] for hit in panel.fields()['hits']] == ['3:01', '3:02', '3:15']
+    selector.onSelect({'id': '42'})
+    assert len(panel.fields()['hits']) == 4
+    panel.onSideFilter({'id': 'dealt'})
+    panel.onResultFilter({'id': 'damage'})
+    panel.onHit({'index': 1})
+    panel.onStep({'delta': 1})
+    assert (len(panel.fields()['hits']), panel.fields()['selectedHit']) == (2, 0)
+
+
+def test_the_page_turns_a_setting_over(app, client, game_folder):
+    app.start()
+    page = open_page(client)
+    page.settings_menu.onToggle({'key': 'show_friendly_fire'})
+    settings = json.loads(game_folder.join(config.SETTINGS_PATH).read())
+    assert settings['show_friendly_fire'] is True
+    assert page.settings_menu.fields()['items'][0].fields()['isOn'] is True
+
+
 def test_the_page_only_in_the_lobby(app, client):
     app.start()
     client.event_bus.handleEvent(FixedDict(eventType='appLifeCycle/initializing', ns='battle'))

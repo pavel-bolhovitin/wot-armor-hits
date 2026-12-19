@@ -88,6 +88,21 @@ export class ScrollView {
         this.update();
     }
 
+    // Scrolls the least that shows the part of the list from top, height high (px).
+    reveal(top, height) {
+        const content = this.content;
+        const view = content.clientHeight;
+        if (!view) {
+            return;
+        }
+        if (top < content.scrollTop) {
+            content.scrollTop = top;
+        } else if (top + height > content.scrollTop + view) {
+            content.scrollTop = top + height - view;
+        }
+        this.update();
+    }
+
     update() {
         const content = this.content;
         const range = this.range();

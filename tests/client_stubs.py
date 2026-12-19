@@ -32,14 +32,38 @@ FOOTERS = (
      'BattleRoyaleLobbyFooter'),
 )
 GF_MOD_INJECT, MODS_LIST_API = 'openwg_gameface', 'gui.modsListApi'
-# The vehicle types the client knows: (intCD, name, short name). The first three are the
-# descriptors of tests/fakes.py, HEAVY, MEDIUM, LIGHT; LIGHT is a maps training dummy of the last.
-VEHICLE_TYPES = ((5121, 'ussr:R04_T-34', 'T-34'), (1297, 'germany:G04_PzVI_Tiger_I', 'Tiger I'),
-                 (1569, 'usa:A01_T1_Cunningham_MapsTraining_Dummy_LT_1', 'Light Tank'),
-                 (1585, 'usa:A01_T1_Cunningham', 'T1 Cunningham'))
+# The vehicle types the client knows: (intCD, name, short name, class). The first three are the
+# descriptors of tests/fakes.py, HEAVY, MEDIUM, LIGHT; LIGHT is a maps training dummy of the
+# fourth; the last is the descriptor SPG.
+VEHICLE_TYPES = ((5121, 'ussr:R04_T-34', 'T-34', 'mediumTank'),
+                 (1297, 'germany:G04_PzVI_Tiger_I', 'Tiger I', 'heavyTank'),
+                 (1569, 'usa:A01_T1_Cunningham_MapsTraining_Dummy_LT_1', 'Light Tank',
+                  'lightTank'),
+                 (1585, 'usa:A01_T1_Cunningham', 'T1 Cunningham', 'lightTank'),
+                 (1841, 'china:Ch_Test_SPG', 'Test SPG', 'SPG'))
+# The shells the client knows: {compact descriptor: (kind, the index of SHELL_TYPES_LIST;
+# premium)}; 251 is a consumable.
+SHELLS = {1290: (2, False), 1546: (2, True), 1034: (1, False), 1802: (0, True)}
+CONSUMABLE = 251
+# The shells of the gun of each vehicle descriptor of tests/fakes.py: HEAVY has a standard and a
+# premium armor piercing shell, MEDIUM a standard armor piercing and a high explosive one.
+GUN_SHELLS = {'011401': (1290, 1546, 1034), '110501': (1290, 1034, 1802),
+              '210601': (1290,), '310701': (1034,)}
 CLIENT_TEXTS = {'#event_boards:summary/result/win': 'Victory',
                 '#event_boards:summary/result/loss': 'Defeat',
-                '#event_boards:summary/result/draw': 'Draw'}
+                '#event_boards:summary/result/draw': 'Draw',
+                '#menu:carousel_tank_filter/all': 'All',
+                '#battle_results:common/tooltip/damage/header': 'Damage',
+                '#ingame_gui:hitMarker/blocked': 'Blocked',
+                '#ingame_gui:hitMarker/ricochet': 'Ricochet',
+                '#armor_inspector:armorValues/title/no_damage': 'No damage',
+                '#ingame_gui:damageLog/shellType/ARMOR_PIERCING': 'AP',
+                '#ingame_gui:damageLog/shellType/HIGH_EXPLOSIVE': 'HE',
+                '#ingame_gui:damageLog/shellType/HOLLOW_CHARGE': 'HEAT',
+                '#item_types:shell/kinds/ARMOR_PIERCING': 'Armor-piercing',
+                '#item_types:shell/kinds/HIGH_EXPLOSIVE': 'High-explosive',
+                '#item_types:shell/kinds/HOLLOW_CHARGE': 'HEAT',
+                '#settings:title': 'Settings'}
 
 
 class Event(list):
@@ -289,12 +313,15 @@ class ViewModel(object):
         self.values.append(value)
 
     _addStringProperty = _addArrayProperty = _addViewModelProperty = _addProperty
+    _addBoolProperty = _addNumberProperty = _addProperty
 
     def _addCommand(self, name):
         return Event()
 
     def _setString(self, index, value):
         self.values[index] = value
+
+    _setBool = _setNumber = _setString
 
     def _getArray(self, index):
         return self.values[index]
@@ -642,18 +669,41 @@ class Client(object):
         # The client's caches: the maps, the vehicles, the texts; the dates in UTC.
         modules['ArenaType'].g_cache = {
             1245: FixedDict(name='Murovanka', geometryName='99_poland')}
-        types = [FixedDict(name=name, shortUserString=short, compactDescr=type_cd)
-                 for type_cd, name, short in VEHICLE_TYPES]
+        types = [FixedDict(name=name, shortUserString=short, compactDescr=type_cd,
+                           vehicle_class=vehicle_class)
+                 for type_cd, name, short, vehicle_class in VEHICLE_TYPES]
         by_type_cd = {vehicle_type.compactDescr: vehicle_type for vehicle_type in types}
         by_name = {vehicle_type.name: vehicle_type for vehicle_type in types}
         vehicles = modules['items.vehicles']
         vehicles.getVehicleType = lambda type_cd: by_type_cd[type_cd]
+        vehicles.getVehicleClass = lambda type_cd: by_type_cd[type_cd].vehicle_class
         vehicles.g_list = FixedDict(getIDsByName=lambda name: (name,))
         vehicles.g_cache = FixedDict(vehicle=lambda name: by_name[name])
-        modules['helpers.i18n'].makeString = lambda key: CLIENT_TEXTS[key]
+        Client._set_up_shells(modules)
+        # The client gives a key it has no text of back.
+        modules['helpers.i18n'].makeString = lambda key: CLIENT_TEXTS.get(key, key)
         backport = modules['gui.impl.backport']
         backport.getShortDateFormat = lambda moment: time.strftime('%d.%m.%Y', time.gmtime(moment))
         backport.getShortTimeFormat = lambda moment: time.strftime('%H:%M', time.gmtime(moment))
+
+    @staticmethod
+    def _set_up_shells(modules):
+        # items: the item types of the compact descriptors, the shells, the vehicles' guns.
+        items, vehicles = modules['items'], modules['items.vehicles']
+        items.ITEM_TYPES = FixedDict(shell=10, equipment=11)
+        items.parseIntCompactDescr = lambda cd: (cd & 15, cd >> 4 & 15, cd >> 8 & 65535)
+        items.vehicles = vehicles
+
+        def shell(compact_descr):
+            kind, is_gold = SHELLS[compact_descr]
+            return FixedDict(kindIdx=kind, isGold=is_gold, compactDescr=compact_descr)
+
+        def vehicle_descr(compactDescr):
+            shots = [FixedDict(shell=shell(cd)) for cd in GUN_SHELLS[compactDescr.encode('hex')]]
+            return FixedDict(gun=FixedDict(shots=shots))
+
+        vehicles.getItemByCompactDescr = shell
+        vehicles.VehicleDescr = vehicle_descr
 
     @property
     def language(self):

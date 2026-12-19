@@ -20,6 +20,7 @@ from .storage.memory_repository import InMemoryBattleRepository
 from .storage.trace import BattleTraceHandler
 from .ui.hits_page.hits_page import HitsPage
 from .ui.lobby_button import LobbyButton
+from .ui.vehicle_items import ClientVehicleItems
 
 _PACKAGE = __name__.rpartition('.')[0]
 _TRACE = _PACKAGE + '.trace'
@@ -71,7 +72,7 @@ class App(object):
             logging.getLogger(_TRACE + '.event'))
         self._listeners = GameListeners(GameHooks(), bus, logging.getLogger(_TRACE + '.game'),
                                         self._before_battle)
-        self._page = HitsPage(repository)
+        self._page = HitsPage(repository, self._settings, ClientVehicleItems())
         self._lobby_button = LobbyButton(GameHooks(),
                                          error_boundary('open the page', self._page.open))
 

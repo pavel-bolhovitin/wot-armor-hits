@@ -3,7 +3,8 @@
 - The window: the Scaleform view setting PAGE_ALIAS, a Gameface window (WindowImpl) in the sub view
   layer. Its content is HitsPageView, the layout R.mods.sagtary_armor_hits_v2.views.HitsPage
   (res/gui/gen_resources/sagtary_armor_hits_v2.json). The view gives each component of the page
-  its part of the view model (HitsPageModel) and its data, through the component's presenter.
+  its part of the view model (HitsPageModel) and its data, through the component's presenter, and
+  the commands of the page to the presenters.
 - The state: HitsPageState, a page of the lobby navigation (child of SubScopeSubLayerState).
   Entering it fires LOAD_VIEW for PAGE_ALIAS, and HitsPage loads the window (App.loadView), as the
   client's package business handlers do.
@@ -37,34 +38,61 @@ from ...queries.battle_list import battle_list
 from ..texts import NAME
 from .battle_selector import BattleSelectorPresenter
 from .hits_page_model import HitsPageModel
+from .hits_panel import HitsPanelPresenter, HitsPanelSession
+from .settings_menu import SettingsMenuPresenter
 
 # The alias of the page's Scaleform view setting.
 PAGE_ALIAS = 'sagtaryArmorHitsV2Page'
 
 
 class HitsPageView(ViewComponent):
-    """The page: the battle selector for now."""
+    """The page: the battle selector, the hits of the selected battle, the settings menu."""
 
-    def __init__(self, repository):
+    def __init__(self, repository, settings, items, session):
         super(HitsPageView, self).__init__(R.mods.sagtary_armor_hits_v2.views.HitsPage(),
                                            HitsPageModel)
         self._repository = repository
+        model = self.getViewModel()
+        hits_panel = self._hits_panel = HitsPanelPresenter(model.hits_panel, session, settings,
+                                                           items)
+        selector = self._battle_selector = BattleSelectorPresenter(model.battle_selector,
+                                                                   self._show_battle)
+        menu = self._settings_menu = SettingsMenuPresenter(model.settings_menu, settings,
+                                                           hits_panel.show_settings)
+        commands = (
+            (model.battle_selector.onSelect, 'select a battle', selector.select),
+            (model.hits_panel.onSideFilter, 'filter the sides', hits_panel.filter_side),
+            (model.hits_panel.onResultFilter, 'filter the results', hits_panel.filter_result),
+            (model.hits_panel.onHit, 'choose a hit', hits_panel.choose),
+            (model.hits_panel.onStep, 'step through the hits', hits_panel.step),
+            (model.settings_menu.onToggle, 'turn a setting over', menu.toggle))
+        # (command, handler): the client subscribes them while the view lives (_getEvents).
+        self._events = tuple((command, error_boundary('HitsPage: ' + name, handler))
+                             for command, name, handler in commands)
+
+    def _getEvents(self):
+        return self._events
 
     def _onLoading(self, *args, **kwargs):
         super(HitsPageView, self)._onLoading(*args, **kwargs)
         error_boundary('HitsPage: show the battles', self._show)()
 
     def _show(self):
-        battles = battle_list(self._repository.all())
-        BattleSelectorPresenter(self.getViewModel().battle_selector).show(battles)
+        self._settings_menu.show()
+        self._battle_selector.show(battle_list(self._repository.all()))
+
+    def _show_battle(self, arena_unique_id):
+        battle = None if arena_unique_id is None else self._repository.get(arena_unique_id)
+        self._hits_panel.show(battle)
 
 
 class HitsPageWindow(WindowImpl):
     """The page's window; the client makes it with the arguments of App.loadView."""
 
-    def __init__(self, layer, repository, **kwargs):
+    def __init__(self, layer, repository, settings, items, session, **kwargs):
         super(HitsPageWindow, self).__init__(
-            content=HitsPageView(repository), wndFlags=WindowFlags.WINDOW, layer=layer)
+            content=HitsPageView(repository, settings, items, session),
+            wndFlags=WindowFlags.WINDOW, layer=layer)
 
 
 @SubScopeSubLayerState.parentOf
@@ -87,10 +115,18 @@ def _add_transition(machine):
 
 
 class HitsPage(object):
-    """Puts the page into the client and opens it; the page shows the repository's battles."""
+    """Puts the page into the client and opens it; the page shows the repository's battles.
 
-    def __init__(self, repository):
+    settings: the settings the page shows and changes (storage.json_settings.JsonSettings). items:
+    services.interfaces.VehicleItems. What the page keeps while the client runs (its filter) is
+    made here, once.
+    """
+
+    def __init__(self, repository, settings, items):
         self._repository = repository
+        self._settings = settings
+        self._items = items
+        self._session = HitsPanelSession()
         # (event, listener, scope)
         self._listeners = (
             (events.AppLifeCycleEvent.INITIALIZING,
@@ -133,4 +169,5 @@ class HitsPage(object):
         if event.alias != PAGE_ALIAS:
             return
         app = dependency.instance(IAppLoader).getApp()
-        app.loadView(event.loadParams, ctx=event.ctx, repository=self._repository)
+        app.loadView(event.loadParams, ctx=event.ctx, repository=self._repository,
+                     settings=self._settings, items=self._items, session=self._session)

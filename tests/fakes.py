@@ -5,18 +5,19 @@ import json
 import logging
 from collections import OrderedDict
 
+from client_stubs import GUN_SHELLS, SHELLS
 from sagtary_armor_hits_v2 import config
 from sagtary_armor_hits_v2.app import make_handlers
 from sagtary_armor_hits_v2.models import events
 from sagtary_armor_hits_v2.models.battle import Battle
 from sagtary_armor_hits_v2.services.event_bus import EventBus
-from sagtary_armor_hits_v2.services.interfaces import BattleArchive, Saving
+from sagtary_armor_hits_v2.services.interfaces import BattleArchive, Saving, Shell, VehicleItems
 from sagtary_armor_hits_v2.storage.memory_repository import InMemoryBattleRepository
 
 ARENA = 3112245891209364
 RECORDER, ENEMY, ALLY = 7, 12, 15
-# Compact descriptors of three vehicle types.
-HEAVY, MEDIUM, LIGHT = '011401', '110501', '210601'
+# Compact descriptors of the vehicle types (client_stubs.VEHICLE_TYPES).
+HEAVY, MEDIUM, LIGHT, SPG = '011401', '110501', '210601', '310701'
 
 
 class FakeArchive(BattleArchive):
@@ -37,6 +38,16 @@ class FakeArchive(BattleArchive):
         texts = list(self.files.values())[max(0, len(self.files) - count):]
         return sorted((Battle.from_dict(json.loads(text)) for text in texts),
                       key=lambda battle: battle.started_at or 0)
+
+
+class FakeVehicleItems(VehicleItems):
+    """The shells of client_stubs: SHELLS by compact descriptor, GUN_SHELLS by vehicle."""
+
+    def gun_shells(self, vehicle_descriptor):
+        return tuple(Shell(*SHELLS[shell]) for shell in GUN_SHELLS[vehicle_descriptor])
+
+    def shell(self, compact_descr):
+        return Shell(*SHELLS[compact_descr]) if compact_descr in SHELLS else None
 
 
 class FakeSettings(object):
@@ -104,7 +115,7 @@ def _snapshot_seen():
         {'camera_rotation_x': 0.1, 'camera_rotation_y': 1.5, 'vehicles': [vehicle]})
 
 
-def shot(server_time, target=RECORDER, attacker=ENEMY, players=None):
+def shot(server_time, target=RECORDER, attacker=ENEMY, players=None, damage=240):
     """A shell hit the target."""
     if players is None:
         players = tuple(seen for seen in PLAYERS if seen.battle_player_id in (target, attacker))
@@ -115,7 +126,7 @@ def shot(server_time, target=RECORDER, attacker=ENEMY, players=None):
             'start_x': 0.1, 'start_y': 1.2, 'start_z': 2.3, 'end_x': 0.1, 'end_y': 1.1,
             'end_z': 2.1, 'hit_effect_code': 4, 'hit_type': 4, 'shell_type': 0,
             'caliber': 100.0}, None],
-        effects_index=3, prefab_eff_index=0, damage=240, damage_factor=1,
+        effects_index=3, prefab_eff_index=0, damage=damage, damage_factor=1,
         last_material_is_shield=0, shell_velocity=950.0, gun_installation_index=0,
         players=[seen.to_dict() for seen in players], snapshot=_snapshot_seen().to_dict()))
 

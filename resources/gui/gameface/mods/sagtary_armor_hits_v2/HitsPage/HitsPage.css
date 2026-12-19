@@ -38,7 +38,7 @@ body {
     pointer-events: none;
 }
 
-/* The left column: the battle selector at its top. */
+/* The left column: the battle selector at its top, the hits panel under it down to the bottom. */
 .hitsPage__left {
     position: absolute;
     top: 0;

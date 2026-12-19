@@ -1,0 +1,72 @@
+/* Hits panel under the battle selector (HitsPanel.js): the header (the filter, the chosen hit's
+   position), the list down to the bottom of the column. It is the filter menu's positioned box. */
+.hitsPanel {
+    display: none;
+    position: relative;
+    flex-direction: column;
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-height: 0;
+    margin-top: 8rem;
+    background-color: rgba(14, 16, 18, 0.88);
+    border: 1rem solid rgba(255, 255, 255, 0.1);
+    pointer-events: auto;
+}
+
+.hitsPanel__visible {
+    display: flex;
+}
+
+/* The header: the filter at the left, the position and its arrows at the right after a line. The
+   buttons are text and icons only, no frames: the hover brightens them. */
+.hitsPanel__header {
+    display: flex;
+    align-items: stretch;
+    flex-shrink: 0;
+    height: 34rem;
+    border-bottom: 1rem solid rgba(255, 255, 255, 0.1);
+}
+
+/* The rest of the header's width, the filter at its left. */
+.hitsPanel__filterBox {
+    display: flex;
+    align-items: center;
+    flex-grow: 1;
+    min-width: 0;
+}
+
+/* The chosen hit's place among the shown ones and the arrows that step through them, set apart
+   by a line. */
+.hitsPanel__nav {
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+    padding: 0 4rem 0 10rem;
+    border-left: 1rem solid rgba(255, 255, 255, 0.1);
+}
+
+.hitsPanel__position {
+    margin-right: 4rem;
+    font-size: 13rem;
+    font-weight: bold;
+    white-space: nowrap;
+    color: var(--color-general-primary);
+}
+
+.hitsPanel__step {
+    width: 24rem;
+    height: 24rem;
+    background: url(img://gui/maps/icons/lobby/armor_inspector/arrow.png) no-repeat center;
+    background-size: 9rem 6rem;
+    opacity: 0.7;
+    cursor: pointer;
+}
+
+.hitsPanel__step:hover {
+    opacity: 1;
+}
+
+/* The client's arrow points down: the previous hit is the one above. */
+.hitsPanel__prev {
+    transform: rotate(-180deg);
+}
