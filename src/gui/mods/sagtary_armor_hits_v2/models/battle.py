@@ -88,7 +88,7 @@ class ShellParamsSwitcher(Record, namedtuple('ShellParamsSwitcher', ('status', '
 
 class SnapshotVehicle(Record, namedtuple('SnapshotVehicle', (
         'battle_player_id', 'source', 'is_alive', 'position', 'rotation', 'health',
-        'turret_rotation', 'gun_rotation', 'shell_params_switcher'))):
+        'turret_rotation_y', 'gun_rotation_x', 'shell_params_switcher'))):
     """Where a vehicle was and, when source is "visible", its state."""
 
     __slots__ = ()

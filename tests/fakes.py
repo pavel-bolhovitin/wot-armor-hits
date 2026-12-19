@@ -87,8 +87,8 @@ def _snapshot_seen():
     return events.SnapshotSeen.from_dict({'camera_rotation': [0.1, 1.5, 0.0], 'vehicles': [{
         'battle_player_id': RECORDER, 'source': 'visible', 'is_alive': 1,
         'position': [102.4, 8.1, -33.0], 'rotation': [0.02, 1.571, 0.0], 'health': 1450,
-        'turret_rotation': [0.0, 0.368, 0.0],
-        'gun_rotation': [-0.047, 0.0, 0.0], 'shell_params_switcher': {
+        'turret_rotation_y': 0.368,
+        'gun_rotation_x': -0.047, 'shell_params_switcher': {
             'status': {'state': 1, 'end_time': 0.0},
             'public_status': {'is_active': 1, 'last_active_shot_timestamp': 301.4}}}]})
 

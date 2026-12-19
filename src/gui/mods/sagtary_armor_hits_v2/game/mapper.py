@@ -128,8 +128,8 @@ def _visible_state(vehicle):
         'position': to_rounded(vehicle.position, _METERS),
         'rotation': _rotation(vehicle),
         'health': vehicle.health,
-        'turret_rotation': to_rounded([0.0, turret_yaw, 0.0], _GUN_RADIANS),
-        'gun_rotation': to_rounded([gun_pitch, 0.0, 0.0], _GUN_RADIANS),
+        'turret_rotation_y': to_rounded(turret_yaw, _GUN_RADIANS),
+        'gun_rotation_x': to_rounded(gun_pitch, _GUN_RADIANS),
         'shell_params_switcher': _shell_params_switcher(vehicle),
     }
 
@@ -140,8 +140,8 @@ def _minimap_state(position):
         'position': to_rounded(position, _METERS),
         'rotation': None,
         'health': None,
-        'turret_rotation': None,
-        'gun_rotation': None,
+        'turret_rotation_y': None,
+        'gun_rotation_x': None,
         'shell_params_switcher': None,
     }
 

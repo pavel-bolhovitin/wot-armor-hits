@@ -125,8 +125,8 @@ def test_snapshot(client):
     assert recorder.position == (102.4, 8.1, -33.0)
     assert recorder.rotation == (0.02, 1.571, 0.0)
     # The example of v2-refactor-plan.md.
-    assert recorder.turret_rotation == (0.0, pytest.approx(0.368, abs=1e-3), 0.0)
-    assert recorder.gun_rotation == (pytest.approx(-0.047, abs=1e-3), 0.0, 0.0)
+    assert recorder.turret_rotation_y == pytest.approx(0.368, abs=1e-3)
+    assert recorder.gun_rotation_x == pytest.approx(-0.047, abs=1e-3)
     assert recorder.shell_params_switcher == ((1, 0.0), (True, 301.4))
     assert vehicles[client.ENEMY].shell_params_switcher == (None, None)
     assert ally[:4] == (client.ALLY, 'minimap', False, (240.0, 0, 115.5))
@@ -146,8 +146,7 @@ def test_the_numbers_of_the_client_keep_what_they_carry(client):
     recorder = seen_by_id(event.snapshot.vehicles)[client.RECORDER]
     assert recorder.position == (97.8253, 6.2813, 391.3652)
     assert recorder.rotation == (-0.00921, 1.41433, 0.0)
-    assert (recorder.turret_rotation, recorder.gun_rotation) == (
-        (0.0, 0.3682, 0.0), (-0.0465, 0.0, 0.0))
+    assert (recorder.turret_rotation_y, recorder.gun_rotation_x) == (0.3682, -0.0465)
     point, = event.hit_points
     assert (point.start, point.end, point.caliber) == ((0.1235, 1.2, 2.3), (0.1, 1.1, 2.1), 83.8)
     assert event.shell_velocity == 1033.65
