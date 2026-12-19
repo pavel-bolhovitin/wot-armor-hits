@@ -1,4 +1,5 @@
-"""to_json: a value of the client as JSON data; to_time: a time of the client."""
+"""to_json: a value of the client as JSON data; to_time: a time of the client; to_rounded: a
+number or a vector of the client to some decimal places."""
 from __future__ import absolute_import, division, print_function
 
 import operator
@@ -12,10 +13,17 @@ def _text(value):
     return {'hex': value.encode('hex')} if unichr(0xFFFD) in decoded else decoded
 
 
+def to_rounded(value, places):
+    """Return the number, or each number of a vector as a list, rounded to the decimal places."""
+    if isinstance(value, (Math.Vector2, Math.Vector3, Math.Vector4, list, tuple)):
+        return [to_rounded(item, places) for item in value]
+    # + 0.0 makes -0.0, a tiny negative number rounded, 0.0.
+    return round(value, places) + 0.0
+
+
 def to_time(seconds):
     """Return the time in milliseconds' precision, so JSON never has it with an exponent."""
-    # + 0.0 makes -0.0, a tiny negative time rounded, 0.0.
-    return round(seconds, 3) + 0.0
+    return to_rounded(seconds, 3)
 
 
 def to_json(value):

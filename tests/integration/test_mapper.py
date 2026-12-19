@@ -2,7 +2,7 @@
 from __future__ import absolute_import, division, print_function
 
 import pytest
-from client_stubs import ArenaPeriod, Array, FixedDict, Vehicle, hit_point
+from client_stubs import ArenaPeriod, Array, FixedDict, Vector3, Vehicle, hit_point
 from sagtary_armor_hits_v2.game import mapper
 
 
@@ -131,6 +131,34 @@ def test_snapshot(client):
     assert vehicles[client.ENEMY].shell_params_switcher == (None, None)
     assert ally[:4] == (client.ALLY, 'minimap', False, (240.0, 0, 115.5))
     assert set(ally[4:]) == {None}
+
+
+def test_the_numbers_of_the_client_keep_what_they_carry(client):
+    # The places of v2-refactor-plan.md: float32 of the client and the packing of the server.
+    client.recorder.position = Vector3(97.82526397705078, 6.281252384185791, 391.36517333984375)
+    client.recorder.pitch, client.recorder.yaw, client.recorder.roll = (
+        -0.009213339537382126, 1.4143317937850952, -7.166978548411862e-07)
+    point = FixedDict(networkID=0, segment=1, params=2, decoded=(
+        1, 4, Vector3(0.12345678, 1.2, 2.3), Vector3(0.1, 1.1, 2.0999999), 4, 0,
+        83.80000000000001))
+    event = mapper.shot_damage_shown(
+        1, 301.5, client.recorder, client.ENEMY, (point,), 3, 0, 240, 1, False, 1033.6513671875, 0)
+    recorder = seen_by_id(event.snapshot.vehicles)[client.RECORDER]
+    assert recorder.position == (97.8253, 6.2813, 391.3652)
+    assert recorder.rotation == (-0.00921, 1.41433, 0.0)
+    assert (recorder.turret_rotation, recorder.gun_rotation) == (
+        (0.0, 0.3682, 0.0), (-0.0465, 0.0, 0.0))
+    point, = event.hit_points
+    assert (point.start, point.end, point.caliber) == ((0.1235, 1.2, 2.3), (0.1, 1.1, 2.1), 83.8)
+    assert event.shell_velocity == 1033.65
+    center = Vector3(101.91234567, 8.0, -31.5)
+    event = mapper.explosion_damage_shown(1, 301.5, client.enemy, client.RECORDER, center, 5, 10,
+                                          1, 0)
+    assert event.center == (101.9123, 8.0, -31.5)
+    event = mapper.hit_direction_shown(1, 301.5, client.own_vehicle, FixedDict(
+        hitDirYaw=-1.8026505708694458, attackerID=client.ENEMY, damage=240, crits=0, isBlocked=0,
+        isShellHE=0, damagedID=client.RECORDER, attackReasonID=0))
+    assert event.hit_dir_yaw == -1.80265
 
 
 def test_a_vehicle_of_an_unknown_place_is_not_in_the_snapshot(client):

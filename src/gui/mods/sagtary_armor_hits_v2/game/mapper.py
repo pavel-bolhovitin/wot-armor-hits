@@ -18,7 +18,15 @@ from skeletons.gui.battle_session import IBattleSessionProvider
 from VehicleEffects import DamageFromShotDecoder
 
 from ..models import events
-from .serialize import to_json, to_time
+from .serialize import to_json, to_rounded, to_time
+
+# Decimal places of the numbers in the battle file: below them the client's float32 or the
+# server's packing carries nothing (v2-refactor-plan.md).
+_METERS = 4  # positions, the center of an explosion, the ends of a hit point
+_RADIANS = 5  # the rotation of a vehicle and of the camera, hit_dir_yaw
+_GUN_RADIANS = 4  # the turret and the gun: 10 and 6 bits of gunAnglesPacked
+_CALIBER = 1  # millimeters, packed in tenths
+_VELOCITY = 2  # meters per second
 
 _PERIODS = {
     constants.ARENA_PERIOD.IDLE: 'idle',
@@ -94,7 +102,7 @@ def _hit_players_seen(target_id, attacker_id):
 
 def _rotation(source):
     # Angles around the axes x, y, z.
-    return [source.pitch, source.yaw, source.roll]
+    return to_rounded([source.pitch, source.yaw, source.roll], _RADIANS)
 
 
 def _shell_params_switcher(vehicle):
@@ -117,11 +125,11 @@ def _visible_state(vehicle):
     turret_yaw, gun_pitch = decodeGunAngles(vehicle.gunAnglesPacked, pitch_limits)
     return {
         'source': VISIBLE,
-        'position': to_json(vehicle.position),
+        'position': to_rounded(vehicle.position, _METERS),
         'rotation': _rotation(vehicle),
         'health': vehicle.health,
-        'turret_rotation': [0.0, turret_yaw, 0.0],
-        'gun_rotation': [gun_pitch, 0.0, 0.0],
+        'turret_rotation': to_rounded([0.0, turret_yaw, 0.0], _GUN_RADIANS),
+        'gun_rotation': to_rounded([gun_pitch, 0.0, 0.0], _GUN_RADIANS),
         'shell_params_switcher': _shell_params_switcher(vehicle),
     }
 
@@ -129,7 +137,7 @@ def _visible_state(vehicle):
 def _minimap_state(position):
     return {
         'source': MINIMAP,
-        'position': to_json(position),
+        'position': to_rounded(position, _METERS),
         'rotation': None,
         'health': None,
         'turret_rotation': None,
@@ -174,12 +182,12 @@ def _hit_point(point, collisions):
     return {
         'part_index': part_index,
         'parent_part_index': parent_part_index,
-        'start': to_json(start),
-        'end': to_json(end),
+        'start': to_rounded(start, _METERS),
+        'end': to_rounded(end, _METERS),
         'hit_effect_code': hit_effect_code,
         'hit_type': hit_type,
         'shell_type': shell_type,
-        'caliber': caliber,
+        'caliber': to_rounded(caliber, _CALIBER),
     }
 
 
@@ -271,7 +279,7 @@ def shot_damage_shown(arena_unique_id, server_time, vehicle, attackerID, hitPoin
         'damage': damage,
         'damage_factor': damageFactor,
         'last_material_is_shield': lastMaterialIsShield,
-        'shell_velocity': shellVelocity,
+        'shell_velocity': to_rounded(shellVelocity, _VELOCITY),
         'gun_installation_index': gunInstallationIndex,
         'players': _hit_players_seen(vehicle.id, attackerID),
         'snapshot': _snapshot_seen(),
@@ -288,7 +296,7 @@ def explosion_damage_shown(arena_unique_id, server_time, vehicle, attackerID, ce
         'server_time': server_time,
         'target_battle_player_id': vehicle.id,
         'attacker_battle_player_id': attackerID,
-        'center': to_json(center),
+        'center': to_rounded(center, _METERS),
         'effects_index': effectsIndex,
         'damage': damage,
         'damage_factor': damageFactor,
@@ -323,6 +331,7 @@ def hit_direction_shown(arena_unique_id, server_time, component, data):
         ('is_shell_he', 'isShellHE'),
         ('target_battle_player_id', 'damagedID'),
         ('attack_reason_id', 'attackReasonID')))
+    fields['hit_dir_yaw'] = to_rounded(fields['hit_dir_yaw'], _RADIANS)
     return events.HitDirectionShown(
         arena_unique_id=arena_unique_id, server_time=server_time, **fields)
 

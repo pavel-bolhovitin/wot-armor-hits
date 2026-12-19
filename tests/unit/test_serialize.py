@@ -5,7 +5,7 @@ import json
 
 import pytest
 from client_stubs import Array, FixedDict, Rotation, Vector3
-from sagtary_armor_hits_v2.game.serialize import to_json, to_time
+from sagtary_armor_hits_v2.game.serialize import to_json, to_rounded, to_time
 
 
 class Unknown(object):
@@ -32,3 +32,13 @@ def test_to_json(value, expected):
 ])
 def test_to_time(seconds, text):
     assert json.dumps(to_time(seconds)) == text
+
+
+@pytest.mark.parametrize('value, places, text', [
+    (97.82526397705078, 4, '97.8253'), (83.80000000000001, 1, '83.8'), (950, 2, '950.0'),
+    (-7.166978548411862e-07, 5, '0.0'),
+    (Vector3(240.0, 0, -0.00921333), 5, '[240.0, 0.0, -0.00921]'),
+    ([0.0, 0.36815538909255386, 0.0], 4, '[0.0, 0.3682, 0.0]'),
+])
+def test_to_rounded(value, places, text):
+    assert json.dumps(to_rounded(value, places)) == text
