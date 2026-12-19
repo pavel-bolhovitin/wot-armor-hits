@@ -3,16 +3,25 @@ from __future__ import absolute_import, division, print_function
 
 import json
 import os
+import re
 from collections import OrderedDict
 
+from ..models.battle import Battle
 from ..services.interfaces import BattleArchive
 
 # Grows only once a release: .claude/rules/battle-file-format.md.
 FORMAT_VERSION = 1
+# The name of a battle's file; other files of the folder are not battles.
+_FILE_NAME = re.compile(r'^battle_\d+\.json$')
+
+
+def _start_time(battle):
+    # One not started comes first.
+    return battle.started_at or 0
 
 
 class JsonBattleArchive(BattleArchive):
-    """Writes battle_<arena_unique_id>.json files in a folder."""
+    """Writes and reads battle_<arena_unique_id>.json files in a folder."""
 
     def __init__(self, folder, app_version):
         self._folder = folder
@@ -29,3 +38,24 @@ class JsonBattleArchive(BattleArchive):
         path = os.path.join(self._folder, 'battle_%d.json' % battle.arena_unique_id)
         with open(path, 'wb') as battle_file:
             battle_file.write(text)
+
+    def load_newest(self, count):
+        """The files saved last by their time; no folder, no battles. A file of another format
+        or a broken one is a ValueError."""
+        if not os.path.isdir(self._folder):
+            return []
+        paths = sorted((os.path.join(self._folder, name) for name in os.listdir(self._folder)
+                        if _FILE_NAME.match(name)), key=os.path.getmtime)
+        return sorted((self._read(path) for path in paths[max(0, len(paths) - count):]),
+                      key=_start_time)
+
+    @staticmethod
+    def _read(path):
+        with open(path, 'rb') as battle_file:
+            data = json.load(battle_file)
+        format_version = data.pop('format_version')
+        if format_version != FORMAT_VERSION:
+            raise ValueError('%s: format_version is %r, not %d' % (
+                path, format_version, FORMAT_VERSION))
+        del data['app_version']
+        return Battle.from_dict(data)

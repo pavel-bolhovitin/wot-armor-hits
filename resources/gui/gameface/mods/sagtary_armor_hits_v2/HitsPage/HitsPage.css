@@ -1,0 +1,50 @@
+/* The mod's page. 1rem is one interface pixel (the client sets the root font size to the scale). */
+:root {
+    /* The client's colors (hangar global.css). */
+    --color-general-primary: #ede6d9;
+    --color-general-secondary: #b2afab;
+    --color-general-tertiary: #8e867d;
+    /* The space of the lobby's header and footer, set by HitsPage.js. */
+    --external-padding-top: 64rem;
+    --external-padding-bottom: 48rem;
+}
+
+html,
+body {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    background-color: transparent;
+}
+
+.hitsPage {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    font-family: Warhelios;
+    color: #e6e1d6;
+}
+
+/* The screen without the header and the footer; under the header the gap of the client's armor
+   page (vehicle_hub Page_content). Only the components take the mouse: the rest is the scene. */
+.hitsPage__content {
+    position: absolute;
+    top: calc(var(--external-padding-top) + 12rem);
+    right: 32rem;
+    bottom: var(--external-padding-bottom);
+    left: 32rem;
+    pointer-events: none;
+}
+
+/* The left column: the battle selector at its top. */
+.hitsPage__left {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 440rem;
+    display: flex;
+    flex-direction: column;
+}

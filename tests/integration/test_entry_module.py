@@ -19,20 +19,20 @@ MODS_DIR = os.path.dirname(os.path.dirname(os.path.abspath(sagtary_armor_hits_v2
 forgotten = []
 
 
-def forget_gui():
-    for name in [name for name in sys.modules if name.partition('.')[0] == 'gui']:
+def forget_mods():
+    for name in [name for name in sys.modules
+                 if name == 'gui.mods' or name.startswith('gui.mods.')]:
         forgotten.append(sys.modules.pop(name))
 
 
 @pytest.fixture
 def gui_mods(client, game_folder):
-    """The client's package gui.mods with the mod in it."""
-    forget_gui()
-    gui, mods = types.ModuleType('gui'), types.ModuleType('gui.mods')
-    gui.__path__, mods.__path__ = [], [MODS_DIR]
-    sys.modules.update({'gui': gui, 'gui.mods': mods})
+    """The client's package gui.mods with the mod in it, in the stub of gui."""
+    forget_mods()
+    mods = sys.modules['gui.mods'] = sys.modules['gui'].mods = types.ModuleType('gui.mods')
+    mods.__path__ = [MODS_DIR]
     yield
-    forget_gui()
+    forget_mods()
 
 
 def messages(caplog):

@@ -51,3 +51,7 @@ class BattleArchive(object):
     @abc.abstractmethod
     def save(self, battle):
         """Write the battle, over the one with the same id."""
+
+    @abc.abstractmethod
+    def load_newest(self, count):
+        """Return the battles of the count files saved last, the battle started first first."""

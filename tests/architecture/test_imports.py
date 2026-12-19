@@ -22,7 +22,9 @@ ALLOWED = {
                 PURE | {'io', 'json', 'logging', 'logging.handlers', 'os', 'time'}),
     'game': ({'models.events', 'services.event_bus', 'game'},
              PURE | set(CLIENT) | {'logging', 'operator', 'time'}),
-    'app.py': ({'config', 'game', 'models', 'services', 'storage'}, PURE | {'logging'}),
+    'queries': ({'models', 'services.interfaces', 'queries'}, PURE),
+    'ui': ({'game.error_boundary', 'queries', 'ui'}, PURE | set(CLIENT) | {'importlib'}),
+    'app.py': ({'config', 'game', 'models', 'services', 'storage', 'ui'}, PURE | {'logging'}),
     'config.py': (set(), set()),
     '__init__.py': (set(), set()),
 }

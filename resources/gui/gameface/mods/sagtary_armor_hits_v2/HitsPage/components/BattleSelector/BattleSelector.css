@@ -1,0 +1,233 @@
+/* Battle selector (BattleSelector.js): the card of the selected battle and the list under it,
+   styled like the client's dropdowns (the armor page's overlay type): the client's arrow and list
+   item background, the texts in the client's secondary colors. */
+.battleSelector {
+    position: relative;
+    flex-shrink: 0;
+    pointer-events: auto;
+    z-index: 10;
+}
+
+.battleSelector__card {
+    display: flex;
+    align-items: center;
+    height: 62rem;
+    padding-right: 14rem;
+    background-color: rgba(14, 16, 18, 0.88);
+    border: 1rem solid rgba(255, 255, 255, 0.1);
+    cursor: pointer;
+}
+
+.battleSelector__card:hover,
+.battleSelector__open .battleSelector__card {
+    border-color: rgba(255, 255, 255, 0.25);
+}
+
+/* No battles: the card shows only the empty title. */
+.battleSelector__empty .battleSelector__card {
+    cursor: default;
+    border-color: rgba(255, 255, 255, 0.1);
+}
+
+.battleSelector__emptyTitle {
+    padding-left: 14rem;
+    font-size: 15rem;
+    color: var(--color-general-secondary);
+}
+
+.battleSelector__mapImage {
+    width: 100rem;
+    height: 60rem;
+    flex-shrink: 0;
+    background-color: rgba(255, 255, 255, 0.04);
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: cover;
+}
+
+.battleSelector__info {
+    display: flex;
+    flex-direction: column;
+    flex-grow: 1;
+    min-width: 0;
+    padding-left: 12rem;
+}
+
+.battleSelector__titleRow {
+    display: flex;
+    flex-direction: row;
+    align-items: baseline;
+    min-width: 0;
+}
+
+.battleSelector__mapName {
+    flex-shrink: 1;
+    min-width: 0;
+    font-size: 20rem;
+    font-weight: bold;
+    line-height: 22rem;
+    color: var(--color-general-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* The result after the map's name, in the colors of a win or a defeat. */
+.battleSelector__result {
+    flex-shrink: 0;
+    margin-left: 8rem;
+    font-size: 14rem;
+    font-weight: bold;
+    white-space: nowrap;
+}
+
+.battleSelector__resultWin {
+    color: #8fc95a;
+}
+
+.battleSelector__resultLose {
+    color: #e0503d;
+}
+
+.battleSelector__resultDraw {
+    color: var(--color-general-secondary);
+}
+
+.battleSelector__vehicle {
+    margin-top: 2rem;
+    font-size: 14rem;
+    line-height: 17rem;
+    color: var(--color-general-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* The time of the battle on the right of the card, as in the list. */
+.battleSelector__time {
+    flex-shrink: 0;
+    padding-left: 10rem;
+    font-size: 14rem;
+    line-height: 17rem;
+    color: var(--color-general-secondary);
+}
+
+.battleSelector__arrow {
+    width: 9rem;
+    height: 6rem;
+    flex-shrink: 0;
+    margin-left: 10rem;
+    background: url(img://gui/maps/icons/lobby/armor_inspector/arrow.png) no-repeat center/contain;
+    transition: transform 150ms ease-in-out;
+}
+
+.battleSelector__open .battleSelector__arrow {
+    transform: rotate(-180deg);
+}
+
+.battleSelector__list {
+    display: none;
+    position: absolute;
+    top: 64rem;
+    left: 0;
+    right: 0;
+    overflow: hidden;
+    background-color: rgba(14, 16, 18, 0.96);
+    border: 1rem solid rgba(255, 255, 255, 0.25);
+    box-shadow: 0 8rem 24rem rgba(0, 0, 0, 0.5);
+}
+
+.battleSelector__open .battleSelector__list {
+    display: flex;
+}
+
+.battleSelector__list > .scrollView__content {
+    max-height: 430rem;
+}
+
+.battleSelector__items {
+    padding: 5rem 0;
+}
+
+/* A day of the list: the battles under it were played that day. */
+.battleSelector__day {
+    padding: 4rem 12rem 6rem;
+    font-size: 12rem;
+    color: var(--color-general-tertiary);
+}
+
+.battleSelector__item {
+    position: relative;
+    display: flex;
+    align-items: center;
+    padding: 4rem 12rem 4rem 8rem;
+    color: var(--color-general-tertiary);
+    cursor: pointer;
+}
+
+/* The client's list item background: shown on hover, a little on the selected battle. */
+.battleSelector__itemBg {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    background: url(img://gui/maps/icons/hangar/playlists/item_bg.png) no-repeat center/cover;
+    opacity: 0;
+    transition: opacity 200ms ease-in-out;
+    pointer-events: none;
+}
+
+.battleSelector__item:hover .battleSelector__itemBg {
+    opacity: 0.3;
+}
+
+.battleSelector__itemSelected {
+    color: var(--color-general-secondary);
+}
+
+.battleSelector__itemSelected .battleSelector__itemBg {
+    opacity: 0.15;
+}
+
+.battleSelector__itemImage {
+    position: relative;
+    width: 72rem;
+    height: 43rem;
+    flex-shrink: 0;
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: cover;
+}
+
+.battleSelector__itemInfo {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-grow: 1;
+    min-width: 0;
+    padding-left: 10rem;
+    font-size: 14rem;
+    line-height: 17rem;
+}
+
+.battleSelector__itemMap {
+    font-size: 15rem;
+    font-weight: bold;
+    color: var(--color-general-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.battleSelector__item .battleSelector__vehicle {
+    margin-top: 0;
+}
+
+.battleSelector__itemTime {
+    position: relative;
+    flex-shrink: 0;
+    padding-left: 10rem;
+    font-size: 14rem;
+    line-height: 17rem;
+}

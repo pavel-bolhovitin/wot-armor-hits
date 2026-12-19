@@ -1,0 +1,166 @@
+# -*- coding: utf-8 -*-
+"""The button and the page in the hangar, through the whole mod on the stubs of the client."""
+from __future__ import absolute_import, division, print_function
+
+import json
+import sys
+
+import pytest
+from client_stubs import FOOTERS, GF_MOD_INJECT, MODS_LIST_API, FixedDict, StateMachine
+from fakes import ARENA, Mod, whole_battle
+from sagtary_armor_hits_v2 import config
+from sagtary_armor_hits_v2.app import App
+from sagtary_armor_hits_v2.storage.json_archive import JsonBattleArchive
+from sagtary_armor_hits_v2.ui.hits_page.hits_page import PAGE_ALIAS, HitsPageState
+
+BUTTON = 'R.mods.sagtary_armor_hits_v2.views.FooterButton'
+FILES = 'coui://gui/gameface/mods/sagtary_armor_hits_v2/FooterButton/FooterButton'
+PAGE_STATE = 'subLayer/sagtaryArmorHitsV2'
+FOOTER_NAMES = [name for _, name in FOOTERS]
+
+
+@pytest.fixture
+def app(client, game_folder):
+    app = App('2.0.0')
+    yield app
+    app.stop()
+
+
+def in_mods_menu(game_folder, value):
+    game_folder.join(config.SETTINGS_PATH).write(
+        json.dumps({'show_button_in_mods_menu': value}), ensure=True)
+
+
+def messages(caplog):
+    return [record.getMessage() for record in caplog.records]
+
+
+def test_without_the_optional_mods_no_button(app, client):
+    app.start()
+    assert client.mods_list.entries == {}
+    assert list(client.footer('LobbyFooter').children) == ['menu']
+
+
+def test_the_entry_of_the_mods_list(app, client):
+    client.install_mod(GF_MOD_INJECT)
+    client.install_mod(MODS_LIST_API)
+    client.language = 'ru'
+    app.start()
+    entry = client.mods_list.entries['sagtary_armor_hits_v2']
+    assert (entry['name'], entry['description'], entry['icon']) == (
+        u'Armor Hits v2', u'Попадания по вам и ваши попадания в бою',
+        'gui/maps/sagtary_armor_hits/icon.png')
+    assert list(client.footer('LobbyFooter').children) == ['menu']
+    entry['callback']()
+    assert client.went_to == [PAGE_STATE]
+    app.stop()
+    assert client.mods_list.entries == {}
+
+
+@pytest.mark.parametrize('mods, setting', [
+    ([GF_MOD_INJECT], True), ([GF_MOD_INJECT, MODS_LIST_API], False)])
+def test_the_footer_button(app, client, game_folder, mods, setting):
+    for mod in mods:
+        client.install_mod(mod)
+    in_mods_menu(game_folder, setting)
+    app.start()
+    assert client.mods_list.entries == {}
+    for name in FOOTER_NAMES:
+        view = client.footer(name).children[BUTTON]
+        view.load()
+        model = view.getViewModel()
+        assert model.values == ['Armor Hits v2', 'Hits received and dealt in battle']
+        assert client.injected[-1] == (
+            'SagtaryArmorHitsV2FooterButton', [FILES + '.css'], [FILES + '.js'])
+        model.on_click({})
+    assert client.went_to == [PAGE_STATE] * len(FOOTERS)
+    app.stop()
+    assert list(client.footer('LobbyFooter').children) == ['menu']
+
+
+def test_the_page(app, client):
+    app.start()
+    client.initialize_lobby()
+    client.initialize_lobby()
+    settings = client.entities_factory.settings[PAGE_ALIAS]
+    assert (settings.layer, settings.scope) == (3, 'lobbySubScope')
+    machine = client.lobby_app.stateMachine
+    state, = machine.states
+    assert type(state) is HitsPageState
+    assert machine.transitions == machine.states
+    assert (state.STATE_ID, state.VIEW_KEY.alias) == (PAGE_STATE, PAGE_ALIAS)
+    assert state.getNavigationDescription().title == u'Armor Hits v2'
+    for alias in ('otherPage', PAGE_ALIAS):
+        client.event_bus.handleEvent(FixedDict(
+            eventType='viewEvent/loadView', alias=alias, loadParams=alias, ctx={}), 'lobby')
+    (alias, kwargs), = client.lobby_app.loaded
+    window = settings.clazz(settings.layer, **kwargs)
+    assert (alias, window.layer) == (PAGE_ALIAS, 3)
+    assert window.content.layout_id == 'R.mods.sagtary_armor_hits_v2.views.HitsPage'
+
+
+def open_page(client):
+    """The page's view, loaded: the player went to the page."""
+    client.initialize_lobby()
+    client.event_bus.handleEvent(FixedDict(
+        eventType='viewEvent/loadView', alias=PAGE_ALIAS, loadParams=PAGE_ALIAS, ctx={}), 'lobby')
+    (_, kwargs), = client.lobby_app.loaded
+    view = client.entities_factory.settings[PAGE_ALIAS].clazz(3, **kwargs).content
+    view.load()
+    return view.getViewModel()
+
+
+def test_the_page_shows_the_saved_battles(app, client, game_folder):
+    archive = JsonBattleArchive(str(game_folder.join(config.BATTLES_DIR)), '2.0.0')
+    archive.save(Mod().handle(*whole_battle()))
+    app.start()
+    battle, = open_page(client).battle_selector.fields()['battles']
+    assert (battle.fields()['id'], battle.fields()['resultText']) == (str(ARENA), 'Victory')
+
+
+def test_the_page_shows_the_battles_of_the_session(app, client):
+    app.start()
+    assert open_page(client).battle_selector.fields()['battles'] == []
+    client.play_battle()
+    battle, = open_page(client).battle_selector.fields()['battles']
+    assert battle.fields()['id'] == str(client.avatar.arenaUniqueID)
+    assert battle.fields()['resultText'] == 'Victory'
+
+
+def test_the_page_only_in_the_lobby(app, client):
+    app.start()
+    client.event_bus.handleEvent(FixedDict(eventType='appLifeCycle/initializing', ns='battle'))
+    assert client.entities_factory.settings == {}
+    app.stop()
+    client.initialize_lobby()
+    assert client.entities_factory.settings == {}
+    assert client.lobby_app.stateMachine.states == []
+
+
+def test_errors_go_to_game_log_and_the_hangar_works(app, client, caplog, monkeypatch):
+    client.install_mod(GF_MOD_INJECT)
+    client.install_mod(MODS_LIST_API)
+    app.start()
+    monkeypatch.setattr(HitsPageState, 'goTo', classmethod(lambda cls: 1 / 0))
+    client.mods_list.entries['sagtary_armor_hits_v2']['callback']()
+    monkeypatch.setattr(StateMachine, 'addState', lambda self, state: 1 / 0)
+    client.initialize_lobby()
+    assert client.lobby_app.stateMachine.transitions == []
+    assert messages(caplog) == ['open the page failed', 'HitsPage: add the state failed',
+                                'HitsPage: add the transition failed']
+
+
+def test_the_footer_button_fails_and_the_footer_works(app, client, caplog, monkeypatch):
+    client.install_mod(GF_MOD_INJECT)
+    app.start()
+    footer = sys.modules[FOOTERS[0][0]].LobbyFooter
+    monkeypatch.setattr(footer, 'setChildView', lambda self, resource_id, view: 1 / 0)
+    assert list(client.footer('LobbyFooter').children) == ['menu']
+    assert messages(caplog) == ['LobbyFooter._initChildren failed']
+
+
+def test_without_a_footer_of_this_client_the_mod_does_not_start(app, client, monkeypatch):
+    client.install_mod(GF_MOD_INJECT)
+    monkeypatch.delattr(sys.modules[FOOTERS[-1][0]], FOOTERS[-1][1])
+    with pytest.raises(AttributeError):
+        app.start()

@@ -1,15 +1,45 @@
 # -*- coding: utf-8 -*-
-"""Stubs of the client's modules: just enough for game/; the recordings have the real client."""
+"""Stubs of the client's modules: just enough for game/ and ui/.
+
+The recordings have the real client.
+"""
 from __future__ import absolute_import, division, print_function
 
 import sys
+import time
 import types
 from collections import namedtuple
+from contextlib import contextmanager
 
-MODULES = ('Avatar', 'BattleReplay', 'BigWorld', 'Math', 'OwnVehicleBase', 'PlayerEvents',
-           'Vehicle', 'VehicleEffects', 'chat_shared', 'constants', 'gun_rotation_shared',
-           'helpers', 'messenger', 'messenger.proto', 'messenger.proto.events', 'skeletons',
-           'skeletons.gui', 'skeletons.gui.battle_session')
+MODULES = ('ArenaType', 'Avatar', 'BattleReplay', 'BigWorld', 'Math', 'OwnVehicleBase',
+           'PlayerEvents', 'ResMgr', 'Vehicle', 'VehicleEffects', 'chat_shared', 'constants',
+           'frameworks', 'frameworks.wulf', 'gui', 'gui.Scaleform', 'gui.Scaleform.framework',
+           'gui.Scaleform.framework.entities', 'gui.Scaleform.framework.entities.View',
+           'gui.app_loader', 'gui.app_loader.settings', 'gui.impl', 'gui.impl.backport',
+           'gui.impl.gen', 'gui.impl.pub', 'gui.impl.pub.view_component',
+           'gui.lobby_state_machine', 'gui.lobby_state_machine.states', 'gui.shared',
+           'gui.shared.events', 'gun_rotation_shared', 'helpers', 'helpers.i18n', 'items',
+           'items.vehicles', 'messenger', 'messenger.proto', 'messenger.proto.events', 'skeletons',
+           'skeletons.gui', 'skeletons.gui.app_loader', 'skeletons.gui.battle_session',
+           'skeletons.gui.impl')
+# The modules ui/ imports by name when it starts: the footers of the hangars, the optional mods.
+FOOTERS = (
+    ('gui.impl.lobby.page.lobby_footer', 'LobbyFooter'),
+    ('comp7.gui.impl.lobby.page.lobby_footer', 'Comp7LobbyFooter'),
+    ('comp7_light.gui.impl.lobby.page.lobby_footer', 'Comp7LightLobbyFooter'),
+    ('last_stand.gui.impl.lobby.page.ls_lobby_footer', 'LSLobbyFooter'),
+    ('battle_royale.gui.Scaleform.daapi.view.lobby.footer.battle_royale_lobby_footer',
+     'BattleRoyaleLobbyFooter'),
+)
+GF_MOD_INJECT, MODS_LIST_API = 'openwg_gameface', 'gui.modsListApi'
+# The vehicle types the client knows: (intCD, name, short name). The first three are the
+# descriptors of tests/fakes.py, HEAVY, MEDIUM, LIGHT; LIGHT is a maps training dummy of the last.
+VEHICLE_TYPES = ((5121, 'ussr:R04_T-34', 'T-34'), (1297, 'germany:G04_PzVI_Tiger_I', 'Tiger I'),
+                 (1569, 'usa:A01_T1_Cunningham_MapsTraining_Dummy_LT_1', 'Light Tank'),
+                 (1585, 'usa:A01_T1_Cunningham', 'T1 Cunningham'))
+CLIENT_TEXTS = {'#event_boards:summary/result/win': 'Victory',
+                '#event_boards:summary/result/loss': 'Defeat',
+                '#event_boards:summary/result/draw': 'Draw'}
 
 
 class Event(list):
@@ -217,20 +247,242 @@ Message = namedtuple('Message', 'type data')
 BATTLE_RESULTS = 7
 
 
+class Resource(object):
+    """gui.impl.gen.R: an attribute is a resource under this one, a call its id (here its name)."""
+
+    def __init__(self, name='R'):
+        self._name = name
+
+    def __getattr__(self, name):
+        return Resource(self._name + '.' + name)
+
+    def __call__(self):
+        return self._name
+
+
+class ModelArray(list):
+    """frameworks.wulf.Array: the view models of an array property."""
+
+    def addViewModel(self, model):
+        self.append(model)
+
+    def clear(self):
+        del self[:]
+
+    def invalidate(self):
+        pass
+
+
+class ViewModel(object):
+    """frameworks.wulf.ViewModel: the values of the properties by their index."""
+
+    def __init__(self, properties=0, commands=0):
+        self.values = []
+        self.names = []
+        self._initialize()
+
+    def _initialize(self):
+        pass
+
+    def _addProperty(self, name, value):
+        self.names.append(name)
+        self.values.append(value)
+
+    _addStringProperty = _addArrayProperty = _addViewModelProperty = _addProperty
+
+    def _addCommand(self, name):
+        return Event()
+
+    def _setString(self, index, value):
+        self.values[index] = value
+
+    def _getArray(self, index):
+        return self.values[index]
+
+    _getViewModel = _getArray
+
+    def fields(self):
+        """{property: value} as the page reads them."""
+        return dict(zip(self.names, self.values))
+
+    @contextmanager
+    def transaction(self):
+        yield self
+
+
+class ViewComponent(object):
+    """gui.impl.pub.view_component.ViewComponent."""
+
+    def __init__(self, layoutID=None, model=ViewModel):
+        self.layout_id = layoutID
+        self._model = model()
+
+    def getViewModel(self):
+        return self._model
+
+    def _getEvents(self):
+        return ()
+
+    def _onLoading(self, *args, **kwargs):
+        pass
+
+    def load(self):
+        """What the client does when the view loads."""
+        for command, handler in self._getEvents():
+            command += handler
+        self._onLoading()
+
+
+class WindowImpl(object):
+    """gui.impl.pub.WindowImpl."""
+
+    def __init__(self, content=None, wndFlags=None, layer=None):
+        self.content = content
+        self.layer = layer
+
+
+class LobbyState(object):
+    """A state of gui.lobby_state_machine.states."""
+
+    STATE_ID = 'subLayer'
+
+    @classmethod
+    def parentOf(cls, child):
+        child.STATE_ID = cls.STATE_ID + '/' + child.STATE_ID
+        return child
+
+    @classmethod
+    def goTo(cls, **params):
+        sys.modules['gui.lobby_state_machine.states'].went_to.append(cls.STATE_ID)
+
+
+class LobbyStateDescription(object):
+    def __init__(self, title='', infos=()):
+        self.title = title
+
+
+ViewSettings = namedtuple('ViewSettings', 'alias clazz url layer event scope')
+
+
+class EventBus(object):
+    """gui.shared.g_eventBus: the listeners by the type of event and the scope."""
+
+    def __init__(self):
+        self.listeners = {}
+
+    def addListener(self, eventType, listener, scope='default'):
+        self.listeners.setdefault((eventType, scope), []).append(listener)
+
+    def removeListener(self, eventType, listener, scope='default'):
+        queue = self.listeners.get((eventType, scope), [])
+        if listener in queue:
+            queue.remove(listener)
+
+    def handleEvent(self, event, scope='default'):
+        for listener in list(self.listeners.get((event.eventType, scope), [])):
+            listener(event)
+
+
+class EntitiesFactory(object):
+    """IGuiLoader.entitiesFactory: the Scaleform view settings by alias."""
+
+    def __init__(self):
+        self.settings = {}
+
+    def getSettings(self, alias):
+        return self.settings.get(alias)
+
+    def addSettings(self, settings):
+        self.settings[settings.alias] = settings
+
+
+class StateMachine(object):
+    """The lobby app's state machine: configure() calls its configurators."""
+
+    def __init__(self):
+        self.configurators = []
+        self.states = []
+        self.transitions = []
+
+    def addStateConfigurator(self, configurator):
+        self.configurators.append(configurator)
+
+    def addTransitionConfigurator(self, configurator):
+        self.configurators.append(configurator)
+
+    def configure(self):
+        for configurator in self.configurators:
+            configurator(self)
+
+    def addState(self, state):
+        self.states.append(state)
+
+    def getStateByCls(self, cls):
+        return [state for state in self.states if type(state) is cls][0]
+
+    def addNavigationTransitionFromParent(self, state):
+        self.transitions.append(state)
+
+
+class LobbyApp(object):
+    def __init__(self):
+        self.stateMachine = StateMachine()
+        self.loaded = []
+
+    def loadView(self, loadParams, **kwargs):
+        """The client makes the window of the view's setting with the keyword arguments."""
+        self.loaded.append((loadParams, kwargs))
+
+
+class Footer(object):
+    """A footer of the hangar: the views of its children by layout."""
+
+    def __init__(self):
+        self.children = {}
+
+    def _initChildren(self):
+        self.children['menu'] = None
+
+    def setChildView(self, resourceID, view):
+        self.children[resourceID] = view
+
+
+class ModsListApi(object):
+    """g_modsListApi of ModsList API: its entries by id."""
+
+    def __init__(self):
+        self.entries = {}
+
+    def addModification(self, id, **entry):
+        self.entries[id] = entry
+
+    def removeModification(self, id):
+        del self.entries[id]
+
+
 def _decode_gun_angles(code, pitch_limits):
     # common/gun_rotation_shared.py.
     pi, (low, high) = 3.141592653589793, pitch_limits
     return pi * 2.0 * (code >> 6 & 1023) / 1024 - pi, low + (code & 63) / 63 * (high - low)
 
 
+def _add_module(name):
+    # The module, with the modules it is in.
+    parent, _, child = name.rpartition('.')
+    if parent and parent not in sys.modules:
+        _add_module(parent)
+    module = sys.modules[name] = types.ModuleType(name)
+    if parent:
+        setattr(sys.modules[parent], child, module)
+    return module
+
+
 def install():
     """Put the stubs into sys.modules."""
     for name in MODULES:
-        module = sys.modules[name] = types.ModuleType(name)
-        parent, _, child = name.rpartition('.')
-        if parent:
-            setattr(sys.modules[parent], child, module)
+        _add_module(name)
     modules = sys.modules
+    _install_ui(modules)
     modules['Avatar'].PlayerAvatar = PlayerAvatar
     modules['Vehicle'].Vehicle = Vehicle
     modules['OwnVehicleBase'].OwnVehicleBase = OwnVehicleBase
@@ -247,12 +499,47 @@ def install():
     modules['chat_shared'].SYS_MESSAGE_TYPE.battleResults = MessageType(BATTLE_RESULTS)
     modules['helpers'].getClientVersion = lambda: 'v.2.4.2.1 #1011'
     modules['helpers'].dependency = types.ModuleType('dependency')
-    modules['skeletons.gui.battle_session'].IBattleSessionProvider = object
+    modules['skeletons.gui.battle_session'].IBattleSessionProvider = type(
+        'IBattleSessionProvider', (object,), {})
     modules['PlayerEvents'].g_playerEvents = types.ModuleType('g_playerEvents')
     messenger_events = types.ModuleType('g_messengerEvents')
     messenger_events.serviceChannel = types.ModuleType('serviceChannel')
     modules['messenger.proto.events'].g_messengerEvents = messenger_events
     Client()
+
+
+def _install_ui(modules):
+    modules['frameworks.wulf'].ViewModel = ViewModel
+    modules['frameworks.wulf'].Array = ModelArray
+    modules['frameworks.wulf'].WindowFlags = FixedDict(WINDOW=1)
+    modules['frameworks.wulf'].WindowLayer = FixedDict(SUB_VIEW=3)
+    modules['gui.impl.gen'].R = Resource()
+    modules['gui.impl.pub'].WindowImpl = WindowImpl
+    modules['gui.impl.pub.view_component'].ViewComponent = ViewComponent
+    modules['gui.app_loader.settings'].APP_NAME_SPACE = FixedDict(
+        SF_LOBBY='lobby', SF_BATTLE='battle')
+    states = modules['gui.lobby_state_machine.states']
+    states.LobbyStateDescription = LobbyStateDescription
+    states.SubScopeSubLayerState = LobbyState
+    states.SFViewLobbyState = type('ViewLobbyState', (LobbyState,), {'STATE_ID': ''})
+    modules['gui.Scaleform.framework'].ViewSettings = ViewSettings
+    modules['gui.Scaleform.framework'].ScopeTemplates = FixedDict(LOBBY_SUB_SCOPE='lobbySubScope')
+    modules['gui.Scaleform.framework.entities.View'].ViewKey = namedtuple('ViewKey', 'alias')
+    shared, events = modules['gui.shared'], modules['gui.shared.events']
+    shared.EVENT_BUS_SCOPE = FixedDict(DEFAULT='default', LOBBY='lobby')
+    events.AppLifeCycleEvent = FixedDict(INITIALIZING='appLifeCycle/initializing')
+    events.ViewEventType = FixedDict(LOAD_VIEW='viewEvent/loadView')
+    for interface in ('skeletons.gui.app_loader.IAppLoader', 'skeletons.gui.impl.IGuiLoader'):
+        module, _, name = interface.rpartition('.')
+        setattr(modules[module], name, type(name, (object,), {}))
+    for module, name in FOOTERS:
+        footer = type(name, (Footer,), {'_initChildren': lambda self: Footer._initChildren(self)})
+        setattr(_add_module(module), name, footer)
+    _add_module(GF_MOD_INJECT)
+    _add_module(MODS_LIST_API)
+    # Taken by name when a module of the mod is imported: one for all clients.
+    shared.g_eventBus = EventBus()
+    modules['helpers'].getClientLanguage = lambda: modules['helpers'].client_language
 
 
 class Client(object):
@@ -290,7 +577,7 @@ class Client(object):
         big_world.camera = lambda: FixedDict(invViewMatrix=(0.12, 1.45, 0.0))
         sys.modules['BattleReplay'].isPlaying = lambda: self.is_replay
         session = FixedDict(getArenaDP=lambda: ArenaDataProvider(self.platoons))
-        sys.modules['helpers'].dependency.instance = lambda interface: session
+        self._set_up_lobby(session)
         self.player_events = sys.modules['PlayerEvents'].g_playerEvents
         for name in ('onAvatarReady', 'onRoundFinished', 'onAvatarBecomeNonPlayer',
                      'onAccountShowGUI'):
@@ -323,6 +610,82 @@ class Client(object):
         data = {'arenaUniqueID': arena_unique_id or self.avatar.arenaUniqueID,
                 'isWinner': is_winner, 'credits': 100500}
         self.service_channel.onChatMessageReceived(1, Message(BATTLE_RESULTS, data))
+
+    def _set_up_lobby(self, session):
+        modules = sys.modules
+        # The game's resources: the files of the optional mods installed.
+        self.resources = set()
+        modules['ResMgr'].isFile = lambda path: path in self.resources
+        self.language = 'en'
+        self.event_bus = modules['gui.shared'].g_eventBus
+        self.event_bus.listeners.clear()
+        modules['gui.shared'].events = modules['gui.shared.events']
+        modules['gui.lobby_state_machine.states'].went_to = []
+        self.lobby_app = LobbyApp()
+        self.entities_factory = EntitiesFactory()
+        services = {
+            modules['skeletons.gui.battle_session'].IBattleSessionProvider: session,
+            modules['skeletons.gui.app_loader'].IAppLoader: FixedDict(
+                getApp=lambda: self.lobby_app),
+            modules['skeletons.gui.impl'].IGuiLoader: FixedDict(
+                entitiesFactory=self.entities_factory),
+        }
+        modules['helpers'].dependency.instance = lambda interface: services[interface]
+        self.injected = []
+        modules[GF_MOD_INJECT].gf_mod_inject = (
+            lambda model, name, styles, modules: self.injected.append((name, styles, modules)))
+        self.mods_list = modules[MODS_LIST_API].g_modsListApi = ModsListApi()
+        self._set_up_names(modules)
+
+    @staticmethod
+    def _set_up_names(modules):
+        # The client's caches: the maps, the vehicles, the texts; the dates in UTC.
+        modules['ArenaType'].g_cache = {
+            1245: FixedDict(name='Murovanka', geometryName='99_poland')}
+        types = [FixedDict(name=name, shortUserString=short, compactDescr=type_cd)
+                 for type_cd, name, short in VEHICLE_TYPES]
+        by_type_cd = {vehicle_type.compactDescr: vehicle_type for vehicle_type in types}
+        by_name = {vehicle_type.name: vehicle_type for vehicle_type in types}
+        vehicles = modules['items.vehicles']
+        vehicles.getVehicleType = lambda type_cd: by_type_cd[type_cd]
+        vehicles.g_list = FixedDict(getIDsByName=lambda name: (name,))
+        vehicles.g_cache = FixedDict(vehicle=lambda name: by_name[name])
+        modules['helpers.i18n'].makeString = lambda key: CLIENT_TEXTS[key]
+        backport = modules['gui.impl.backport']
+        backport.getShortDateFormat = lambda moment: time.strftime('%d.%m.%Y', time.gmtime(moment))
+        backport.getShortTimeFormat = lambda moment: time.strftime('%H:%M', time.gmtime(moment))
+
+    @property
+    def language(self):
+        """The client's language."""
+        return sys.modules['helpers'].client_language
+
+    @language.setter
+    def language(self, value):
+        sys.modules['helpers'].client_language = value
+
+    def install_mod(self, module):
+        """Put the optional mod into the game's resources, compiled."""
+        self.resources.add('scripts/client/%s.pyc' % module.replace('.', '/'))
+
+    @property
+    def went_to(self):
+        """The ids of the lobby states the mod went to."""
+        return sys.modules['gui.lobby_state_machine.states'].went_to
+
+    @staticmethod
+    def footer(name):
+        """A new footer of the class with the name, after it made its children."""
+        module = [module for module, footer in FOOTERS if footer == name][0]
+        footer = getattr(sys.modules[module], name)()
+        footer._initChildren()
+        return footer
+
+    def initialize_lobby(self):
+        """A new lobby app initializes (after each login): its state machine is configured."""
+        self.lobby_app = LobbyApp()
+        self.event_bus.handleEvent(FixedDict(eventType='appLifeCycle/initializing', ns='lobby'))
+        self.lobby_app.stateMachine.configure()
 
     def play_battle(self):
         """A whole battle, with a call of every method the mod listens to."""

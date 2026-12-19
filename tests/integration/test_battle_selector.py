@@ -1,0 +1,56 @@
+# -*- coding: utf-8 -*-
+"""The battle selector's presenter on the stubs of the client's caches."""
+from __future__ import absolute_import, division, print_function
+
+import pytest
+from sagtary_armor_hits_v2.queries.battle_list import BattleListItem
+from sagtary_armor_hits_v2.ui.hits_page.battle_selector import (
+    BattleSelectorModel, BattleSelectorPresenter)
+
+BATTLE = BattleListItem(3112245891209364, 1245, (5121,), 1765012320.0, 'win')
+
+
+@pytest.fixture
+def show(client):
+    def show(*battles):
+        model = BattleSelectorModel()
+        BattleSelectorPresenter(model).show(list(battles))
+        fields = model.fields()
+        fields['battles'] = [battle.fields() for battle in fields['battles']]
+        return fields
+    return show
+
+
+def test_no_battles(show):
+    assert show() == {'battles': [], 'selectedId': '', 'emptyTitle': 'No battles yet'}
+
+
+def test_the_newest_battle_is_selected(show):
+    selector = show(BATTLE, BATTLE._replace(arena_unique_id=42))
+    assert selector['selectedId'] == '3112245891209364'
+    assert selector['battles'][0] == {
+        'id': '3112245891209364', 'mapName': 'Murovanka',
+        'mapImage': 'img://gui/maps/icons/map/small/99_poland.png', 'vehicleName': 'T-34',
+        'day': '06.12.2025', 'time': '09:12', 'result': 'win', 'resultText': 'Victory'}
+
+
+def test_a_battle_not_started_without_a_result(show):
+    battle, = show(BATTLE._replace(started_at=None, team_result=None))['battles']
+    assert (battle['day'], battle['time'], battle['result'], battle['resultText']) == ('',) * 4
+
+
+@pytest.mark.parametrize('team_result, text', [('lose', 'Defeat'), ('draw', 'Draw')])
+def test_the_result(show, team_result, text):
+    battle, = show(BATTLE._replace(team_result=team_result))['battles']
+    assert (battle['result'], battle['resultText']) == (team_result, text)
+
+
+def test_the_first_vehicle_and_how_many_more(show):
+    # The second type is a maps training dummy: the name of the vehicle it copies.
+    battle, = show(BATTLE._replace(vehicle_type_cds=(1569, 5121, 1297)))['battles']
+    assert battle['vehicleName'] == 'T1 Cunningham (+2)'
+
+
+def test_the_text_without_battles_in_the_clients_language(show, client):
+    client.language = 'ru'
+    assert show()['emptyTitle'] == u'Боёв пока нет'

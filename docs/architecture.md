@@ -253,7 +253,7 @@ A handler of a client event that passes an error on (`Event.Event`: the hangar s
 
 ## Version 2
 
-`mod_sagtary_armor_hits_v2.py` and the package `sagtary_armor_hits_v2` are a mod of their own in the same `.wotmod`: own hooks, settings, logs and folders. Version 1 and version 2 never import each other. Version 2 collects the data of a battle; nothing shows it yet. The design and its reasons: [v2-refactor-plan.md](../v2-refactor-plan.md).
+`mod_sagtary_armor_hits_v2.py` and the package `sagtary_armor_hits_v2` are a mod of their own in the same `.wotmod`: own hooks, settings, logs and folders. Version 1 and version 2 never import each other and share only images. Version 2 collects the data of a battle; its page in the hangar shows the battle selector so far. The design and its reasons: [v2-refactor-plan.md](../v2-refactor-plan.md).
 
 | Part | Does |
 | --- | --- |
@@ -263,16 +263,30 @@ A handler of a client event that passes an error on (`Event.Event`: the hangar s
 | `services/` | a handler for each event, `EventBus`, the interfaces of the storages |
 | `models/` | `Battle` with its rules and the events, plain Python |
 | `storage/` | battles in memory, battle files, the settings file, the trace files |
+| `queries/` | the data the page shows, made from the battles, plain Python: the list of battles |
+| `ui/` | the page in the hangar (`hits_page/`: the page and a module for each component, its view models and presenter) and the button that opens it (`lobby_button.py`, `footer_button.py`), with the client's Gameface API; the client's names of maps and vehicles (`client_names.py`); the optional mods it needs |
 
 A call of the client goes one way: `GameListeners`, `mapper`, an event, `EventBus`, its handler, `Battle`. Three things are only in the trace, not in the battle: a hit between other players (neither the target nor the attacker is the player), a hit on a vehicle already destroyed (the player's shot result on one too), and the data (battle events, hit directions, ammo, damage infos) of the ally the player watches after the own death. `tests/architecture` checks which part imports which.
 
 Files, relative to the game folder:
 
-- `mods/sagtary_armor_hits_v2/settings.json`: `debug` (the trace) and `battle_modes` (`off`, `session` or `file` for each of `random`, `competitive`, `training`, `fun`, `other`). Read at the start and at the start of each battle; the mod does not write it. No file: `debug` off, all groups `session`.
-- `mods/sagtary_armor_hits_v2/battles/`: a file for each battle of a group with `file`.
+- `mods/sagtary_armor_hits_v2/settings.json`: `debug` (the trace), `show_button_in_mods_menu` and `battle_modes` (`off`, `session` or `file` for each of `random`, `competitive`, `training`, `fun`, `other`). Read at the start and at the start of each battle; the mod does not write it. No file: `debug` off, the button in the mods menu, all groups `session`.
+- `mods/sagtary_armor_hits_v2/battles/`: a file for each battle of a group with `file`. At the start the mod reads the 50 files saved last (`BATTLES_IN_MEMORY`) into memory; a broken file or one of another format stops the start.
 - `logs/sagtary_armor_hits_v2/`: the trace with `debug`, JSON Lines, a file for the start of the game and for each battle, the last 20.
 
 `game.log` gets only version 2's errors, each time one happens. Everything else is in the trace.
+
+The page is built like the client's vehicle armor page, as version 1's hits screen, with version 2's own code and resources: a Gameface window in the sub view layer (`HitsPageWindow`, alias `sagtaryArmorHitsV2Page`), a lobby state (`HitsPageState`) whose page header has the hangar button, and a transparent full screen page `R.mods.sagtary_armor_hits_v2.views.HitsPage` (`gui/gameface/mods/sagtary_armor_hits_v2/HitsPage/`). The button that opens it:
+
+| Installed | Button |
+| --- | --- |
+| ModsList API, `show_button_in_mods_menu` on | entry in the ModsList API mods list |
+| OpenWG Gameface; ModsList API with `show_button_in_mods_menu` off | button in the hangar footer, `R.mods.sagtary_armor_hits_v2.views.FooterButton` |
+| neither | no button; the trace's `app_started` tells it |
+
+Whether an optional mod is installed is told by its file in the game's resources (`ResMgr.isFile`), not by an `ImportError`.
+
+The page is made of components, like React ones. A component is a module in `ui/hits_page/` (its view models and its presenter, which fills its part of `HitsPageModel` from `queries/`) and a folder in `HitsPage/components/` of the Gameface page (its script and style: `mountX(parent)` makes its nodes once and gives the model paths it reads and its drawing). `HitsPage.js` mounts the components; `common/model.js` draws a component again when one of its paths changes. Shared pieces (`ScrollView`) are components too; `common/` has only helpers without markup.
 
 Tools, run with `.venv\Scripts\python.exe`:
 

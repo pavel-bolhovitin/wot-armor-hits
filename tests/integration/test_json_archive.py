@@ -2,9 +2,11 @@
 from __future__ import absolute_import, division, print_function
 
 import json
+import os
 
 import pytest
 from fakes import ARENA, FakeArchive, Mod, avatar_ready, whole_battle
+from sagtary_armor_hits_v2.models import events
 from sagtary_armor_hits_v2.models.battle import Battle
 from sagtary_armor_hits_v2.storage.json_archive import JsonBattleArchive
 
@@ -14,11 +16,18 @@ def read_file(folder, arena_unique_id=ARENA):
 
 
 class FileArchive(JsonBattleArchive):
-    """The real archive with the fake's load."""
+    """The real archive with the fake's load; each file saved a second after the one before."""
 
     def __init__(self, folder):
         super(FileArchive, self).__init__(str(folder), '2.0.0')
         self._path = folder
+        self._saved_at = 1765012300
+
+    def save(self, battle):
+        super(FileArchive, self).save(battle)
+        self._saved_at += 1
+        path = str(self._path.join('battle_%d.json' % battle.arena_unique_id))
+        os.utime(path, (self._saved_at, self._saved_at))
 
     def load(self, arena_unique_id):
         data = read_file(self._path, arena_unique_id)
@@ -41,6 +50,48 @@ def test_a_battle_saved_again_takes_the_place_of_the_old_one(archive):
     archive.save(mod.handle(avatar_ready()))
     archive.save(mod.handle(*whole_battle()))
     assert archive.load(ARENA).team_result == 'win'
+
+
+def started(arena_unique_id, wall_time):
+    """A battle that started at the wall time."""
+    return Mod().handle(avatar_ready(arena_unique_id=arena_unique_id), events.ArenaPeriodChanged(
+        arena_unique_id, 120.5, 'battle', 1020.0, 900.0, wall_time))
+
+
+def test_the_newest_files_the_battle_started_first_first(archive):
+    for arena_unique_id, wall_time in ((1, 1000.0), (2, 3000.0), (3, 2000.0)):
+        archive.save(started(arena_unique_id, wall_time))
+    assert [battle.arena_unique_id for battle in archive.load_newest(5)] == [1, 3, 2]
+    assert [battle.arena_unique_id for battle in archive.load_newest(2)] == [3, 2]
+    archive.save(started(1, 1000.0))
+    assert [battle.arena_unique_id for battle in archive.load_newest(2)] == [1, 3]
+
+
+def test_a_loaded_battle_is_the_same(archive):
+    battle = Mod().handle(*whole_battle())
+    archive.save(battle)
+    assert archive.load_newest(1) == [battle]
+
+
+def test_no_folder_no_battles(tmpdir):
+    assert JsonBattleArchive(str(tmpdir.join('none')), '2.0.0').load_newest(50) == []
+
+
+def test_only_the_battle_files(tmpdir):
+    archive = JsonBattleArchive(str(tmpdir), '2.0.0')
+    archive.save(Mod().handle(*whole_battle()))
+    for name in ('battle_1.json.tmp', 'battles.json', 'notes.txt'):
+        tmpdir.join(name).write('{')
+    assert [battle.arena_unique_id for battle in archive.load_newest(50)] == [ARENA]
+
+
+@pytest.mark.parametrize('content', ['{"format_version": 2}', '{"format_version": 1', ''])
+def test_a_file_of_another_format_or_broken_is_an_error(tmpdir, content):
+    archive = JsonBattleArchive(str(tmpdir), '2.0.0')
+    archive.save(Mod().handle(*whole_battle()))
+    tmpdir.join('battle_1.json').write(content)
+    with pytest.raises(ValueError):
+        archive.load_newest(50)
 
 
 def test_the_file(tmpdir):

@@ -1,0 +1,14 @@
+[
+    {
+        "type": "Layout",
+        "id": "R.mods.sagtary_armor_hits_v2.views.FooterButton",
+        "path": "coui://gui/gameface/mods/sagtary_armor_hits_v2/FooterButton/FooterButton.html",
+        "parameters": {"entrance": "FooterButton", "impl": "gameface"}
+    },
+    {
+        "type": "Layout",
+        "id": "R.mods.sagtary_armor_hits_v2.views.HitsPage",
+        "path": "coui://gui/gameface/mods/sagtary_armor_hits_v2/HitsPage/HitsPage.html",
+        "parameters": {"entrance": "HitsPage", "impl": "gameface"}
+    }
+]

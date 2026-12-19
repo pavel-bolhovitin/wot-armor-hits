@@ -14,7 +14,7 @@ from sagtary_armor_hits_v2.models.events import EVENTS
 
 BATTLES = config.BATTLES_DIR
 TRACES = config.TRACE_DIR
-SAVED = {'debug': False, 'battle_modes': dict.fromkeys(
+SAVED = {'debug': False, 'show_button_in_mods_menu': True, 'battle_modes': dict.fromkeys(
     config.DEFAULT_SETTINGS['battle_modes'], 'file')}
 DEBUG = dict(SAVED, debug=True)
 HOOKED = (Vehicle, OwnVehicleBase, PlayerAvatar)
@@ -94,12 +94,18 @@ def test_the_trace_has_all_the_battle_needs(app, client, game_folder, write_sett
     assert json.loads(json.dumps(Mod().handle(*happened).to_dict())) == data
 
 
+def test_a_broken_battle_file_stops_the_start(app, game_folder):
+    game_folder.join(BATTLES, 'battle_1.json').write('{', ensure=True)
+    with pytest.raises(ValueError):
+        app.start()
+
+
 def test_the_trace_of_the_start(app, client, game_folder, write_settings):
     write_settings(DEBUG)
     app.start()
     client.player_events.onAccountShowGUI({})
     assert [line['name'] for line in trace_lines(game_folder, 'start')] == [
-        'trace_started', 'app_started', 'onAccountShowGUI']
+        'trace_started', 'battles_loaded', 'app_started', 'onAccountShowGUI']
 
 
 def test_the_raw_calls_in_the_trace(app, client, game_folder, write_settings):

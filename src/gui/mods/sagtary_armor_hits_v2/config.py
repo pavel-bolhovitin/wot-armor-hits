@@ -13,6 +13,9 @@ TRACE_BATTLES_KEPT = 20
 DEFAULT_SETTINGS = {
     # Write the trace: every call of the client, event and decision of the mod.
     'debug': False,
+    # The button that opens the page: an entry of the mods list of ModsList API when it is
+    # installed; else, or when this is off, a button in the hangar footer (ui/lobby_button.py).
+    'show_button_in_mods_menu': True,
     # How the battles of each group of modes (game/battle_modes.py) are kept
     # (services/interfaces.Saving).
     'battle_modes': {

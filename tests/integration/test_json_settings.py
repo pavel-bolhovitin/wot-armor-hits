@@ -21,9 +21,11 @@ def test_without_a_file_the_defaults(settings):
 
 
 def test_the_file_over_the_defaults(settings, path):
-    path.write('{"debug": true, "battle_modes": {"random": "file"}}')
+    path.write('{"debug": true, "show_button_in_mods_menu": false, '
+               '"battle_modes": {"random": "file"}}')
     settings.load()
     assert settings.debug is True
+    assert settings.show_button_in_mods_menu is False
     assert settings.battle_modes['random'] == 'file'
     assert settings.battle_modes['fun'] == 'session'
     path.remove()
@@ -32,7 +34,8 @@ def test_the_file_over_the_defaults(settings, path):
 
 
 @pytest.mark.parametrize('text', [
-    '{"debug": true', '{"debug": 1}', '{"battle_modes": {"random": "flie"}}'])
+    '{"debug": true', '{"debug": 1}', '{"show_button_in_mods_menu": "no"}',
+    '{"battle_modes": {"random": "flie"}}'])
 def test_a_wrong_file_is_an_error_and_the_old_settings_stay(settings, path, text):
     path.write('{"battle_modes": {"random": "file"}}')
     settings.load()

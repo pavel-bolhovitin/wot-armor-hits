@@ -1,0 +1,26 @@
+/* The button in the hangar footer: the mod's icon, the size of the footer's buttons. */
+.sagtaryArmorHitsV2Button {
+    margin-right: 6rem;
+    width: 24rem;
+    height: 24rem;
+    cursor: pointer;
+    background-image: url(img://gui/maps/sagtary_armor_hits/icon.png);
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position: center;
+    opacity: 0.85;
+    transition: opacity 0.2s ease;
+}
+
+.mediaMediumWidth .sagtaryArmorHitsV2Button {
+    width: 32rem;
+    height: 32rem;
+}
+
+.sagtaryArmorHitsV2Button:hover {
+    opacity: 1;
+}
+
+.sagtaryArmorHitsV2Button:active {
+    opacity: 0.6;
+}

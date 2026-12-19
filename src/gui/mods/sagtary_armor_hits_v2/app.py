@@ -7,15 +7,19 @@ from functools import partial
 from . import config
 from .game import mapper
 from .game.battle_modes import group_of
+from .game.error_boundary import error_boundary
 from .game.hooks import GameHooks
 from .game.listeners import GameListeners
 from .models import events
 from .services import handlers
 from .services.event_bus import EventBus
+from .services.saved_battles import load_saved_battles
 from .storage.json_archive import JsonBattleArchive
 from .storage.json_settings import JsonSettings
 from .storage.memory_repository import InMemoryBattleRepository
 from .storage.trace import BattleTraceHandler
+from .ui.hits_page.hits_page import HitsPage
+from .ui.lobby_button import LobbyButton
 
 _PACKAGE = __name__.rpartition('.')[0]
 _TRACE = _PACKAGE + '.trace'
@@ -60,24 +64,34 @@ class App(object):
         self._trace.setLevel(_TRACE_OFF)
         self._trace_handler = BattleTraceHandler(config.TRACE_DIR, config.TRACE_BATTLES_KEPT)
         self._decisions = logging.getLogger(_TRACE + '.decision')
-        repository = InMemoryBattleRepository(config.BATTLES_IN_MEMORY)
-        archive = JsonBattleArchive(config.BATTLES_DIR, app_version)
+        repository = self._repository = InMemoryBattleRepository(config.BATTLES_IN_MEMORY)
+        archive = self._archive = JsonBattleArchive(config.BATTLES_DIR, app_version)
         bus = EventBus(
             make_handlers(repository, archive, self._settings, group_of, self._decisions),
             logging.getLogger(_TRACE + '.event'))
         self._listeners = GameListeners(GameHooks(), bus, logging.getLogger(_TRACE + '.game'),
                                         self._before_battle)
+        self._page = HitsPage(repository)
+        self._lobby_button = LobbyButton(GameHooks(),
+                                         error_boundary('open the page', self._page.open))
 
     def start(self):
-        """Read the settings, set up the logs and listen to the client."""
+        """Read the settings, set up the logs, read the saved battles, listen to the client, add
+        the page and its button."""
         self._settings.load()
         self._set_up_logs()
         self._start_trace('start')
+        load_saved_battles(self._repository, self._archive, config.BATTLES_IN_MEMORY,
+                           self._decisions)
         self._listeners.start()
-        self._log_decision('app_started')
+        self._page.start()
+        lobby_button = self._lobby_button.start(self._settings.show_button_in_mods_menu)
+        self._log_decision('app_started', lobby_button=lobby_button)
 
     def stop(self):
         """Stop what was started, also after a start that failed."""
+        self._lobby_button.stop()
+        self._page.stop()
         self._listeners.stop()
         self._log_decision('app_stopped')
         self._trace.setLevel(_TRACE_OFF)

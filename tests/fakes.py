@@ -3,6 +3,7 @@ from __future__ import absolute_import, division, print_function
 
 import json
 import logging
+from collections import OrderedDict
 
 from sagtary_armor_hits_v2 import config
 from sagtary_armor_hits_v2.app import make_handlers
@@ -19,16 +20,23 @@ HEAVY, MEDIUM, LIGHT = '011401', '110501', '210601'
 
 
 class FakeArchive(BattleArchive):
-    """Keeps the files in memory: {arena_unique_id: the file's JSON text without the versions}."""
+    """Keeps the files in memory: {arena_unique_id: the file's JSON text without the versions},
+    the one saved last at the end."""
 
     def __init__(self):
-        self.files = {}
+        self.files = OrderedDict()
 
     def save(self, battle):
+        self.files.pop(battle.arena_unique_id, None)
         self.files[battle.arena_unique_id] = json.dumps(battle.to_dict())
 
     def load(self, arena_unique_id):
         return Battle.from_dict(json.loads(self.files[arena_unique_id]))
+
+    def load_newest(self, count):
+        texts = list(self.files.values())[max(0, len(self.files) - count):]
+        return sorted((Battle.from_dict(json.loads(text)) for text in texts),
+                      key=lambda battle: battle.started_at or 0)
 
 
 class FakeSettings(object):

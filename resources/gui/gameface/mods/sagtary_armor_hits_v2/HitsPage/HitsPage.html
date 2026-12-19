@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <!--
+            The mod's page. It is transparent and covers the whole screen, so the 3D hangar shows
+            through it; the lobby draws the page header and the footer over it. The components
+            (components/) make their own nodes; their styles are linked here.
+        -->
+        <title>Armor Hits v2</title>
+        <link rel="stylesheet" href="HitsPage.css" />
+        <link rel="stylesheet" href="components/ScrollView/ScrollView.css" />
+        <link rel="stylesheet" href="components/BattleSelector/BattleSelector.css" />
+    </head>
+    <body>
+        <div class="hitsPage">
+            <div class="hitsPage__content">
+                <div class="hitsPage__left"></div>
+            </div>
+        </div>
+        <script type="module" src="HitsPage.js"></script>
+    </body>
+</html>
