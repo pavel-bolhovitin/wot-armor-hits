@@ -126,19 +126,18 @@ def test_snapshot(client):
         status=None, publicStatus=None)
     client.arena.vehicles[client.ALLY]['isAlive'] = 0
     snapshot = shot(client.recorder, client.ENEMY).snapshot
-    assert snapshot.camera_rotation == (0.12, 1.45, 0.0)
+    assert (snapshot.camera_rotation_x, snapshot.camera_rotation_y) == (0.12, 1.45)
     vehicles = seen_by_id(snapshot.vehicles)
     recorder, ally = vehicles[client.RECORDER], vehicles[client.ALLY]
-    assert (recorder.source, recorder.is_alive, recorder.health) == ('visible', 1, 1450)
-    assert recorder.position == (102.4, 8.1, -33.0)
-    assert recorder.rotation == (0.02, 1.571, 0.0)
+    assert (recorder.is_visible, recorder.is_alive, recorder.health) == (1, 1, 1450)
+    assert recorder[3:9] == (102.4, 8.1, -33.0, 0.02, 1.571, 0.0)
     # The example of v2-refactor-plan.md.
     assert recorder.turret_rotation_y == pytest.approx(0.368, abs=1e-3)
     assert recorder.gun_rotation_x == pytest.approx(-0.047, abs=1e-3)
     assert recorder.shell_params_switcher == ((1, 0.0), (True, 301.4))
     assert vehicles[client.ENEMY].shell_params_switcher == (None, None)
-    assert ally[:4] == (client.ALLY, 'minimap', False, (240.0, 0, 115.5))
-    assert set(ally[4:]) == {None}
+    assert ally[:6] == (client.ALLY, 0, False, 240.0, 0, 115.5)
+    assert set(ally[6:]) == {None}
 
 
 def test_the_numbers_of_the_client_keep_what_they_carry(client):
@@ -152,8 +151,7 @@ def test_the_numbers_of_the_client_keep_what_they_carry(client):
     event = mapper.shot_damage_shown(
         1, 301.5, client.recorder, client.ENEMY, (point,), 3, 0, 240, 1, False, 1033.6513671875, 0)
     recorder = seen_by_id(event.snapshot.vehicles)[client.RECORDER]
-    assert recorder.position == (97.8253, 6.2813, 391.3652)
-    assert recorder.rotation == (-0.00921, 1.41433, 0.0)
+    assert recorder[3:9] == (97.8253, 6.2813, 391.3652, -0.00921, 1.41433, 0.0)
     assert (recorder.turret_rotation_y, recorder.gun_rotation_x) == (0.3682, -0.0465)
     point, = event.hit_points
     assert (point.start, point.end, point.caliber) == ((0.1235, 1.2, 2.3), (0.1, 1.1, 2.1), 83.8)

@@ -56,7 +56,7 @@ def test_a_battle_in_its_file(app, client, game_folder, write_settings, caplog):
     assert [hit['kind'] for hit in data['hits']] == ['shot', 'shot', 'explosion']
     assert data['battle']['team_result'] == 'win'
     assert data['battle']['start_server_time'] == 120.0
-    assert len(data['snapshots']) == 3
+    assert len(data['snapshots']['server_time']) == 3
     for records in ('battle_events', 'hit_directions', 'vehicle_ammo', 'damage_infos',
                     'shot_results', 'other_vehicle_damaged_devices'):
         assert len(data[records]) == 1, records
@@ -136,7 +136,7 @@ def test_a_hit_on_a_destroyed_vehicle_is_only_in_the_trace(app, client, game_fol
     client.player_events.onAvatarBecomeNonPlayer()
     data = battle_file(game_folder, client)
     assert [hit['server_time'] for hit in data['hits']] == [100.0]
-    assert [snapshot['server_time'] for snapshot in data['snapshots']] == [100.0]
+    assert data['snapshots']['server_time'] == [100.0]
     calls = [line['name'] for line in trace_lines(game_folder, 'battle') if line['kind'] == 'game']
     assert calls.count('Vehicle.showDamageFromShot') == 2
     assert calls.count('Vehicle.showDamageFromExplosion') == 1
@@ -154,7 +154,7 @@ def test_a_hit_without_the_recorder_is_only_in_the_trace(app, client, game_folde
     client.player_events.onAvatarBecomeNonPlayer()
     data = battle_file(game_folder, client)
     assert [hit['attacker_battle_player_id'] for hit in data['hits']] == [client.RECORDER]
-    assert [snapshot['server_time'] for snapshot in data['snapshots']] == [101.0]
+    assert data['snapshots']['server_time'] == [101.0]
     calls = [line['name'] for line in trace_lines(game_folder, 'battle') if line['kind'] == 'game']
     assert calls.count('Vehicle.showDamageFromShot') == 2
     assert calls.count('Vehicle.showDamageFromExplosion') == 1

@@ -36,11 +36,6 @@ _PERIODS = {
     constants.ARENA_PERIOD.AFTERBATTLE: 'after_battle',
 }
 
-# Where the place of a vehicle in a snapshot is from: its entity, or the arena's positions of the
-# minimap.
-VISIBLE = 'visible'
-MINIMAP = 'minimap'
-
 
 def client_version():
     """Return the client's version as its version.xml has it: "v.2.4.2.1 #1011"."""
@@ -100,9 +95,10 @@ def _hit_players_seen(target_id, attacker_id):
 
 # The snapshot.
 
-def _rotation(source):
-    # Angles around the axes x, y, z.
-    return to_rounded([source.pitch, source.yaw, source.roll], _RADIANS)
+def _axes(name, vector):
+    # A vector as a field for each axis: position_x, position_y, position_z; None for each.
+    vector = vector or [None] * 3
+    return {'%s_%s' % (name, axis): value for axis, value in zip('xyz', vector)}
 
 
 def _shell_params_switcher(vehicle):
@@ -123,27 +119,31 @@ def _shell_params_switcher(vehicle):
 def _visible_state(vehicle):
     pitch_limits = vehicle.typeDescriptor.gun.pitchLimits['absolute']
     turret_yaw, gun_pitch = decodeGunAngles(vehicle.gunAnglesPacked, pitch_limits)
-    return {
-        'source': VISIBLE,
-        'position': to_rounded(vehicle.position, _METERS),
-        'rotation': _rotation(vehicle),
+    state = {
+        'is_visible': 1,
         'health': vehicle.health,
         'turret_rotation_y': to_rounded(turret_yaw, _GUN_RADIANS),
         'gun_rotation_x': to_rounded(gun_pitch, _GUN_RADIANS),
         'shell_params_switcher': _shell_params_switcher(vehicle),
     }
+    state.update(_axes('position', to_rounded(vehicle.position, _METERS)))
+    # Angles around the axes x, y, z.
+    state.update(_axes('rotation', to_rounded(
+        [vehicle.pitch, vehicle.yaw, vehicle.roll], _RADIANS)))
+    return state
 
 
 def _minimap_state(position):
-    return {
-        'source': MINIMAP,
-        'position': to_rounded(position, _METERS),
-        'rotation': None,
+    state = {
+        'is_visible': 0,
         'health': None,
         'turret_rotation_y': None,
         'gun_rotation_x': None,
         'shell_params_switcher': None,
     }
+    state.update(_axes('position', to_rounded(position, _METERS)))
+    state.update(_axes('rotation', None))
+    return state
 
 
 def _snapshot_vehicles(arena):
@@ -163,8 +163,11 @@ def _snapshot_vehicles(arena):
 
 
 def _snapshot_seen():
+    # The camera's roll is not kept: the direction of the view is pitch and yaw.
+    camera = Math.Matrix(BigWorld.camera().invViewMatrix)
     return {
-        'camera_rotation': _rotation(Math.Matrix(BigWorld.camera().invViewMatrix)),
+        'camera_rotation_x': to_rounded(camera.pitch, _RADIANS),
+        'camera_rotation_y': to_rounded(camera.yaw, _RADIANS),
         'vehicles': _snapshot_vehicles(BigWorld.player().arena),
     }
 

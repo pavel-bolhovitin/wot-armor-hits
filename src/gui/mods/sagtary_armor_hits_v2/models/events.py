@@ -7,8 +7,9 @@ from __future__ import absolute_import, division, print_function
 
 from collections import namedtuple
 
-from .battle import HitPoint, SnapshotVehicle
+from .battle import HitPoint
 from .record import Record
+from .snapshots import SnapshotVehicle
 
 # Why the players changed (PlayersChanged.reason).
 LIST_RECEIVED = 'list_received'
@@ -34,7 +35,8 @@ class PlayerSeen(Record, namedtuple('PlayerSeen', (
     NESTED = {'vehicle': VehicleSeen}
 
 
-class SnapshotSeen(Record, namedtuple('SnapshotSeen', ('camera_rotation', 'vehicles'))):
+class SnapshotSeen(Record, namedtuple('SnapshotSeen', (
+        'camera_rotation_x', 'camera_rotation_y', 'vehicles'))):
     """All vehicles the client knows of now."""
 
     __slots__ = ()

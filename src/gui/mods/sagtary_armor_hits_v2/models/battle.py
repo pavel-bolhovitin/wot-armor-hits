@@ -9,6 +9,7 @@ from __future__ import absolute_import, division, print_function
 from collections import OrderedDict, namedtuple
 
 from .record import Record
+from .snapshots import Snapshots
 
 WIN = 'win'
 DRAW = 'draw'
@@ -62,44 +63,6 @@ class ExplosionHit(Record, namedtuple('ExplosionHit', (
     """A high explosive shell burst near a vehicle or on it."""
 
     __slots__ = ()
-
-
-class ShellParamsSwitcherStatus(Record, namedtuple('ShellParamsSwitcherStatus', (
-        'state', 'end_time'))):
-    """The state of the shell params switcher and when it ends."""
-
-    __slots__ = ()
-
-
-class ShellParamsSwitcherPublicStatus(Record, namedtuple('ShellParamsSwitcherPublicStatus', (
-        'is_active', 'last_active_shot_timestamp'))):
-    """Whether the calibrated mode is on and when the last shot in it was."""
-
-    __slots__ = ()
-
-
-class ShellParamsSwitcher(Record, namedtuple('ShellParamsSwitcher', ('status', 'public_status'))):
-    """The vehicle's shell params switcher (standard or calibrated shots)."""
-
-    __slots__ = ()
-    NESTED = {'status': ShellParamsSwitcherStatus,
-              'public_status': ShellParamsSwitcherPublicStatus}
-
-
-class SnapshotVehicle(Record, namedtuple('SnapshotVehicle', (
-        'battle_player_id', 'source', 'is_alive', 'position', 'rotation', 'health',
-        'turret_rotation_y', 'gun_rotation_x', 'shell_params_switcher'))):
-    """Where a vehicle was and, when source is "visible", its state."""
-
-    __slots__ = ()
-    NESTED = {'shell_params_switcher': ShellParamsSwitcher}
-
-
-class Snapshot(Record, namedtuple('Snapshot', ('server_time', 'camera_rotation', 'vehicles'))):
-    """All vehicles the client knew of at one moment."""
-
-    __slots__ = ()
-    NESTED = {'vehicles': SnapshotVehicle}
 
 
 class BattleEvent(Record, namedtuple('BattleEvent', (
@@ -158,19 +121,34 @@ def _hit_from_dict(data):
 # The fields of the file's "battle" object.
 _BATTLE_FIELDS = ('arena_unique_id', 'arena_type_id', 'arena_gui_type', 'is_replay', 'started_at',
                   'start_server_time', 'end_server_time', 'team_result')
-# The arrays of the file, in its order, and how an item is made from its JSON data.
-_ARRAYS = (
-    ('players', Player.from_dict),
-    ('vehicles', Vehicle.from_dict),
-    ('hits', _hit_from_dict),
-    ('snapshots', Snapshot.from_dict),
-    ('battle_events', BattleEvent.from_dict),
-    ('hit_directions', HitDirection.from_dict),
-    ('vehicle_ammo', VehicleAmmo.from_dict),
-    ('damage_infos', DamageInfo.from_dict),
-    ('shot_results', ShotResult.from_dict),
-    ('other_vehicle_damaged_devices', OtherVehicleDamagedDevices.from_dict),
+
+
+def _records_from_dict(item_from_dict):
+    def from_dict(items):
+        return [item_from_dict(item) for item in items]
+    return from_dict
+
+
+# The collections of the file, in its order, and how each is made from its JSON data: a list of
+# records, or the snapshots' columns (Snapshots).
+_COLLECTIONS = (
+    ('players', _records_from_dict(Player.from_dict)),
+    ('vehicles', _records_from_dict(Vehicle.from_dict)),
+    ('hits', _records_from_dict(_hit_from_dict)),
+    ('snapshots', Snapshots.from_dict),
+    ('battle_events', _records_from_dict(BattleEvent.from_dict)),
+    ('hit_directions', _records_from_dict(HitDirection.from_dict)),
+    ('vehicle_ammo', _records_from_dict(VehicleAmmo.from_dict)),
+    ('damage_infos', _records_from_dict(DamageInfo.from_dict)),
+    ('shot_results', _records_from_dict(ShotResult.from_dict)),
+    ('other_vehicle_damaged_devices', _records_from_dict(OtherVehicleDamagedDevices.from_dict)),
 )
+
+
+def _collection_to_dict(collection):
+    if isinstance(collection, Snapshots):
+        return collection.to_dict()
+    return [record.to_dict() for record in collection]
 
 
 def vehicle_type_cd(vehicle_descriptor):
@@ -190,7 +168,7 @@ def _merged(old, new):
 
 
 class Battle(object):
-    """One battle. It changes only through its methods; the arrays only grow, but for players."""
+    """One battle. It changes only through its methods; the collections only grow, but players."""
 
     def __init__(self, client_version, client_realm, arena_unique_id, arena_type_id,
                  arena_gui_type, is_replay, started_at=None, start_server_time=None,
@@ -205,8 +183,9 @@ class Battle(object):
         self.start_server_time = start_server_time
         self.end_server_time = end_server_time
         self.team_result = team_result
-        for name, _ in _ARRAYS:
+        for name, _ in _COLLECTIONS:
             setattr(self, name, [])
+        self.snapshots = Snapshots()
 
     @classmethod
     def start(cls, client_version, client_realm, arena_unique_id, arena_type_id, arena_gui_type,
@@ -299,8 +278,7 @@ class Battle(object):
 
     def add_snapshot(self, server_time, seen):
         """Add the vehicles the client knew of (events.SnapshotSeen), once for a moment."""
-        if not self.snapshots or self.snapshots[-1].server_time != server_time:
-            self.snapshots.append(Snapshot(server_time, **seen._asdict()))
+        self.snapshots.add(server_time, seen)
 
     def add_battle_events(self, server_time, battle_player_id, events):
         """Add the battle events (events.BattleEventSeen) when they are the recorder's."""
@@ -342,16 +320,16 @@ class Battle(object):
         data['client_version'] = self.client_version
         data['client_realm'] = self.client_realm
         data['battle'] = OrderedDict((name, getattr(self, name)) for name in _BATTLE_FIELDS)
-        for name, _ in _ARRAYS:
-            data[name] = [record.to_dict() for record in getattr(self, name)]
+        for name, _ in _COLLECTIONS:
+            data[name] = _collection_to_dict(getattr(self, name))
         return data
 
     @classmethod
     def from_dict(cls, data):
         """Make the battle from its JSON data."""
         battle = cls(data['client_version'], data['client_realm'], **data['battle'])
-        for name, item_from_dict in _ARRAYS:
-            setattr(battle, name, [item_from_dict(item) for item in data[name]])
+        for name, from_dict in _COLLECTIONS:
+            setattr(battle, name, from_dict(data[name]))
         return battle
 
     def __eq__(self, other):

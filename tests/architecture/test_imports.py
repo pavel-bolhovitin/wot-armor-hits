@@ -13,7 +13,7 @@ PACKAGE = os.path.dirname(os.path.abspath(sagtary_armor_hits_v2.__file__))
 MODS = os.path.dirname(PACKAGE)
 ENTRY = '../mod_sagtary_armor_hits_v2.py'
 
-PURE = {'abc', 'collections', 'functools', 'itertools', 'math', 're'}
+PURE = {'abc', 'array', 'bisect', 'collections', 'functools', 'itertools', 'math', 're'}
 # {folder or file: (modules of the package, other modules)}.
 ALLOWED = {
     'models': ({'models'}, PURE),
