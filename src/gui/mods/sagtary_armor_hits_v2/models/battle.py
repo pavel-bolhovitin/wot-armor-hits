@@ -9,6 +9,7 @@ from __future__ import absolute_import, division, print_function
 from collections import OrderedDict, namedtuple
 
 from .columns import FLOAT, Table
+from .hits import Hits
 from .record import Record
 from .snapshots import Snapshots
 
@@ -18,9 +19,6 @@ LOSE = 'lose'
 
 PERIOD_BATTLE = 'battle'
 PERIOD_AFTER_BATTLE = 'after_battle'
-
-SHOT = 'shot'
-EXPLOSION = 'explosion'
 
 # The client's isWinner of the battle results.
 _IS_WINNER_RESULTS = {1: WIN, 0: DRAW, -1: LOSE}
@@ -40,32 +38,6 @@ class Vehicle(Record, namedtuple('Vehicle', (
 
     __slots__ = ()
     TYPES = {'battle_player_id': 'i', 'server_time': FLOAT, 'max_health': 'i'}
-
-
-class HitPoint(Record, namedtuple('HitPoint', (
-        'part_index', 'parent_part_index', 'start', 'end', 'hit_effect_code', 'hit_type',
-        'shell_type', 'caliber'))):
-    """A point of a hit, decoded by the client at the hit."""
-
-    __slots__ = ()
-
-
-class ShotHit(Record, namedtuple('ShotHit', (
-        'kind', 'server_time', 'target_battle_player_id', 'attacker_battle_player_id',
-        'hit_points', 'effects_index', 'prefab_eff_index', 'damage', 'damage_factor',
-        'last_material_is_shield', 'shell_velocity', 'gun_installation_index'))):
-    """A shell hit a vehicle; a point the client could not decode is None."""
-
-    __slots__ = ()
-    NESTED = {'hit_points': HitPoint}
-
-
-class ExplosionHit(Record, namedtuple('ExplosionHit', (
-        'kind', 'server_time', 'target_battle_player_id', 'attacker_battle_player_id', 'center',
-        'effects_index', 'damage', 'damage_factor', 'gun_installation_index'))):
-    """A high explosive shell burst near a vehicle or on it."""
-
-    __slots__ = ()
 
 
 class BattleEvent(Record, namedtuple('BattleEvent', (
@@ -130,13 +102,6 @@ class OtherVehicleDamagedDevices(Record, namedtuple('OtherVehicleDamagedDevices'
     __slots__ = ()
 
 
-_HIT_CLASSES = {SHOT: ShotHit, EXPLOSION: ExplosionHit}
-
-
-def _hit_from_dict(data):
-    return _HIT_CLASSES[data['kind']].from_dict(data)
-
-
 # The fields of the file's "battle" object.
 _BATTLE_FIELDS = ('arena_unique_id', 'arena_type_id', 'arena_gui_type', 'is_replay', 'started_at',
                   'start_server_time', 'end_server_time', 'team_result')
@@ -149,7 +114,7 @@ def _table(record_class):
 
 
 def _list(item_from_dict):
-    # A list of records, for the records with lists in their fields.
+    # A list of records, for the records with lists of any length in their fields.
     return (list, lambda items: [item_from_dict(item) for item in items])
 
 
@@ -157,7 +122,7 @@ def _list(item_from_dict):
 _COLLECTIONS = (
     ('players', _table(Player)),
     ('vehicles', _table(Vehicle)),
-    ('hits', _list(_hit_from_dict)),
+    ('hits', (Hits, Hits.from_dict)),
     ('snapshots', (Snapshots, Snapshots.from_dict)),
     ('battle_events', _table(BattleEvent)),
     ('hit_directions', _table(HitDirection)),

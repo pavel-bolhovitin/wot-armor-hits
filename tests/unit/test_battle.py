@@ -128,8 +128,11 @@ def test_json_form():
     assert Battle.from_dict(data) == battle
     assert Battle.from_dict(data) != Mod().handle(avatar_ready())
     assert list(battle.to_dict())[:4] == ['client_version', 'client_realm', 'battle', 'players']
-    assert list(battle.to_dict()['hits'][0])[:2] == ['kind', 'server_time']
-    assert data['hits'][0]['hit_points'][1] is None
+    assert list(battle.to_dict()['hits'])[:2] == ['kind', 'server_time']
+    # A point the client could not decode: a row of null.
+    points = data['hits']['hit_points']
+    assert [points[name][1] for name in ('hit_index', 'part_index', 'caliber')] == [0, None, None]
+    assert battle.hits[0].hit_points[1] is None
     # Records of numbers are columns: {field: list}.
     assert data['players']['is_recorder'] == [1, 0, 0]
     assert list(battle.to_dict()['shot_results']) == [

@@ -53,7 +53,7 @@ def test_a_battle_in_its_file(app, client, game_folder, write_settings, caplog):
     app.start()
     client.play_battle()
     data = battle_file(game_folder, client)
-    assert [hit['kind'] for hit in data['hits']] == ['shot', 'shot', 'explosion']
+    assert data['hits']['kind'] == [0, 0, 1]
     assert data['battle']['team_result'] == 'win'
     assert data['battle']['start_server_time'] == 120.0
     assert len(data['snapshots']['server_time']) == 3
@@ -136,7 +136,7 @@ def test_a_hit_on_a_destroyed_vehicle_is_only_in_the_trace(app, client, game_fol
     client.explode(client.enemy, client.RECORDER)
     client.player_events.onAvatarBecomeNonPlayer()
     data = battle_file(game_folder, client)
-    assert [hit['server_time'] for hit in data['hits']] == [100.0]
+    assert data['hits']['server_time'] == [100.0]
     assert data['snapshots']['server_time'] == [100.0]
     calls = [line['name'] for line in trace_lines(game_folder, 'battle') if line['kind'] == 'game']
     assert calls.count('Vehicle.showDamageFromShot') == 2
@@ -154,7 +154,7 @@ def test_a_hit_without_the_recorder_is_only_in_the_trace(app, client, game_folde
     client.shoot(client.enemy, client.RECORDER, hit_point())
     client.player_events.onAvatarBecomeNonPlayer()
     data = battle_file(game_folder, client)
-    assert [hit['attacker_battle_player_id'] for hit in data['hits']] == [client.RECORDER]
+    assert data['hits']['attacker_battle_player_id'] == [client.RECORDER]
     assert data['snapshots']['server_time'] == [101.0]
     calls = [line['name'] for line in trace_lines(game_folder, 'battle') if line['kind'] == 'game']
     assert calls.count('Vehicle.showDamageFromShot') == 2
@@ -199,7 +199,7 @@ def test_an_error_does_not_reach_the_client(app, client, game_folder, write_sett
     client.enemy.typeDescriptor = client.arena.vehicles[client.ENEMY]['vehicleType'] = descriptor
     client.shoot(client.recorder, client.ENEMY, hit_point())
     client.player_events.onAvatarBecomeNonPlayer()
-    assert len(battle_file(game_folder, client)['hits']) == 1
+    assert len(battle_file(game_folder, client)['hits']['kind']) == 1
 
 
 def test_without_avatar_ready_each_event_is_an_error(app, client, write_settings, caplog):

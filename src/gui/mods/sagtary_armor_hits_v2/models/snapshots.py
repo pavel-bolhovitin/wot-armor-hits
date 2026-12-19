@@ -1,10 +1,9 @@
 """Snapshots: where the vehicles were at each moment of a hit, kept as columns."""
 from __future__ import absolute_import, division, print_function
 
-from bisect import bisect_left
 from collections import OrderedDict, namedtuple
 
-from .columns import FLOAT, Columns, rows
+from .columns import FLOAT, Columns, checked, index_in, rows
 from .record import Record
 
 
@@ -76,13 +75,9 @@ class Snapshots(object):
 
     def __getitem__(self, index):
         """Return the snapshot; a negative index counts from the end."""
-        if index < 0:
-            index += len(self)
-        if not 0 <= index < len(self):
-            raise IndexError(index)
-        indexes = self._vehicles.column('snapshot_index')
+        index = index_in(index, len(self))
         vehicles = []
-        for row in range(bisect_left(indexes, index), bisect_left(indexes, index + 1)):
+        for row in self._vehicles.rows_of('snapshot_index', index):
             fields = self._vehicles.row(row)
             del fields['snapshot_index']
             vehicles.append(SnapshotVehicle(**fields))
@@ -112,9 +107,9 @@ class Snapshots(object):
     @classmethod
     def from_dict(cls, data):
         """Make the snapshots from their JSON data."""
-        moments = dict(data)
+        moments = dict(checked(data, list(_MOMENT_TYPES) + ['vehicles']))
         vehicles = {}
-        for row in rows(moments.pop('vehicles')):
+        for row in rows(checked(moments.pop('vehicles'), _VEHICLE_TYPES)):
             vehicles.setdefault(row.pop('snapshot_index'), []).append(row)
         snapshots = cls()
         for index, moment in enumerate(rows(moments)):

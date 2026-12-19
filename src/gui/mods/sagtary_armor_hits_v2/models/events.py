@@ -7,7 +7,7 @@ from __future__ import absolute_import, division, print_function
 
 from collections import namedtuple
 
-from .battle import HitPoint
+from .hits import HitPoint
 from .record import Record
 from .snapshots import SnapshotVehicle
 
@@ -107,9 +107,9 @@ class ShotDamageShown(Record, _event(
 
 
 class ExplosionDamageShown(Record, _event(
-        'ExplosionDamageShown', 'target_battle_player_id', 'attacker_battle_player_id', 'center',
-        'effects_index', 'damage', 'damage_factor', 'gun_installation_index', 'players',
-        'snapshot')):
+        'ExplosionDamageShown', 'target_battle_player_id', 'attacker_battle_player_id',
+        'center_x', 'center_y', 'center_z', 'effects_index', 'damage', 'damage_factor',
+        'gun_installation_index', 'players', 'snapshot')):
     """A high explosive shell burst near a vehicle (Vehicle.showDamageFromExplosion)."""
 
     __slots__ = ()

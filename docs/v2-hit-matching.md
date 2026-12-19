@@ -60,7 +60,7 @@ hits[].attacker_battle_player_id == damage_infos[].attacker_battle_player_id
 
 3. Нет и такого — у записи хита нет.
 
-Правило 1 нашло хит у 1332 из 1333 записей от снаряда в записях v1 (118 из них — сплэш, `hits[].kind == 'explosion'`) и у 19 из 19 в v2. Одна без хита — правило 3: `DEATH_FROM_SHOT`, повторённый сервером через 15.9 с после хита (`ignoreMessages`). Правило 2 не сработало ни разу; под очередью оно может взять соседний хит того же стрелка.
+Правило 1 нашло хит у 1332 из 1333 записей от снаряда в записях v1 (118 из них — сплэш, `hits[].kind == EXPLOSION`) и у 19 из 19 в v2. Одна без хита — правило 3: `DEATH_FROM_SHOT`, повторённый сервером через 15.9 с после хита (`ignoreMessages`). Правило 2 не сработало ни разу; под очередью оно может взять соседний хит того же стрелка.
 
 У 120 хитов v1 по 2–4 записи. Хитов одного момента от одного стрелка бывает несколько — залп или два сплэша (у 32 записей v1): какому из них запись, по ней не узнать, правило 1 берёт первый.
 
@@ -71,7 +71,7 @@ hits[].attacker_battle_player_id == damage_infos[].attacker_battle_player_id
 ```text
 hits[].attacker_battle_player_id == recorder
 hits[].target_battle_player_id == shot_results[].target_battle_player_id
-(hits[].kind == 'explosion') == (shot_results[].hit_flags & ATTACK_IS_EXTERNAL_EXPLOSION != 0)
+(hits[].kind == EXPLOSION) == (shot_results[].hit_flags & ATTACK_IS_EXTERNAL_EXPLOSION != 0)
 ```
 
 1. Основное правило — пачке из N записей N самых ранних хитов:

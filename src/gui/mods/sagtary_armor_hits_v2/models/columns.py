@@ -3,6 +3,7 @@ from __future__ import absolute_import, division, print_function
 
 import math
 from array import array
+from bisect import bisect_left
 from collections import OrderedDict
 
 from .record import Record
@@ -37,6 +38,23 @@ def _to_json(value):
     return value.to_dict() if isinstance(value, Record) else value
 
 
+def index_in(index, length):
+    """Return the index of a row of the length, a negative one counted from the end; one out of
+    range is an IndexError."""
+    if index < 0:
+        index += length
+    if not 0 <= index < length:
+        raise IndexError(index)
+    return index
+
+
+def checked(data, names):
+    """Return the JSON columns when they are the names; others are a TypeError."""
+    if set(data) != set(names):
+        raise TypeError('columns %r, not %r' % (sorted(data), sorted(names)))
+    return data
+
+
 def rows(data):
     """Return the rows of JSON columns ({field: list}), each a dict; columns of different lengths
     are a ValueError."""
@@ -65,6 +83,11 @@ class Columns(object):
     def column(self, name):
         """The column of the field, to read only."""
         return self._columns[name]
+
+    def rows_of(self, name, value):
+        """The rows whose value of the field is the value: a range, the column sorted."""
+        column = self._columns[name]
+        return range(bisect_left(column, value), bisect_left(column, value + 1))
 
     def append(self, row):
         """Add the row: {field: value} with every field."""
@@ -105,21 +128,14 @@ class Table(object):
 
     def __getitem__(self, index):
         """Return the record; a negative index counts from the end."""
-        return self._record_class(**self._columns.row(self._index(index)))
+        return self._record_class(**self._columns.row(index_in(index, len(self))))
 
     def __setitem__(self, index, record):
         """Put the record in the place of the one at the index."""
-        self._columns.set(self._index(index), record._asdict())
+        self._columns.set(index_in(index, len(self)), record._asdict())
 
     def __iter__(self):
         return (self[index] for index in range(len(self)))
-
-    def _index(self, index):
-        if index < 0:
-            index += len(self)
-        if not 0 <= index < len(self):
-            raise IndexError(index)
-        return index
 
     def append(self, record):
         """Add the record at the end."""
@@ -137,8 +153,7 @@ class Table(object):
     @classmethod
     def from_dict(cls, record_class, data):
         """Make the table from its JSON data; columns other than the fields are a TypeError."""
-        if set(data) != set(record_class._fields):
-            raise TypeError('%s columns: %r' % (record_class.__name__, sorted(data)))
         table = cls(record_class)
-        table.extend(record_class.from_dict(row) for row in rows(data))
+        table.extend(record_class.from_dict(row)
+                     for row in rows(checked(data, record_class._fields)))
         return table

@@ -111,8 +111,9 @@ def shot(server_time, target=RECORDER, attacker=ENEMY, players=None):
     return events.ShotDamageShown.from_dict(dict(
         arena_unique_id=ARENA, server_time=server_time, target_battle_player_id=target,
         attacker_battle_player_id=attacker, hit_points=[{
-            'part_index': 1, 'parent_part_index': None, 'start': [0.1, 1.2, 2.3],
-            'end': [0.1, 1.1, 2.1], 'hit_effect_code': 4, 'hit_type': 4, 'shell_type': 0,
+            'part_index': 1, 'parent_part_index': None,
+            'start_x': 0.1, 'start_y': 1.2, 'start_z': 2.3, 'end_x': 0.1, 'end_y': 1.1,
+            'end_z': 2.1, 'hit_effect_code': 4, 'hit_type': 4, 'shell_type': 0,
             'caliber': 100.0}, None],
         effects_index=3, prefab_eff_index=0, damage=240, damage_factor=1,
         last_material_is_shield=0, shell_velocity=950.0, gun_installation_index=0,
@@ -122,7 +123,8 @@ def shot(server_time, target=RECORDER, attacker=ENEMY, players=None):
 def explosion(server_time, target=RECORDER, attacker=ENEMY):
     """A shell burst near the target."""
     return events.ExplosionDamageShown(
-        ARENA, server_time, target, attacker, center=(101.9, 8.0, -31.5), effects_index=5,
+        ARENA, server_time, target, attacker, center_x=101.9, center_y=8.0, center_z=-31.5,
+        effects_index=5,
         damage=60, damage_factor=1, gun_installation_index=0, players=PLAYERS[:2],
         snapshot=_snapshot_seen())
 

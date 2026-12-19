@@ -182,16 +182,17 @@ def _hit_point(point, collisions):
     parent_part_index = None
     if part_index > collisions.maxStaticPartIndex:
         parent_part_index = collisions.getParentPartIndex(part_index)
-    return {
+    point = {
         'part_index': part_index,
         'parent_part_index': parent_part_index,
-        'start': to_rounded(start, _METERS),
-        'end': to_rounded(end, _METERS),
         'hit_effect_code': hit_effect_code,
         'hit_type': hit_type,
         'shell_type': shell_type,
         'caliber': to_rounded(caliber, _CALIBER),
     }
+    point.update(_axes('start', to_rounded(start, _METERS)))
+    point.update(_axes('end', to_rounded(end, _METERS)))
+    return point
 
 
 def _hit_points(vehicle, points):
@@ -301,19 +302,20 @@ def explosion_damage_shown(arena_unique_id, server_time, vehicle, attackerID, ce
     """Vehicle.showDamageFromExplosion; None for a hit the battle does not keep (_is_kept)."""
     if not _is_kept(vehicle, attackerID, damage):
         return None
-    return events.ExplosionDamageShown.from_dict({
+    fields = {
         'arena_unique_id': arena_unique_id,
         'server_time': server_time,
         'target_battle_player_id': vehicle.id,
         'attacker_battle_player_id': attackerID,
-        'center': to_rounded(center, _METERS),
         'effects_index': effectsIndex,
         'damage': damage,
         'damage_factor': damageFactor,
         'gun_installation_index': gunInstallationIndex,
         'players': _hit_players_seen(vehicle.id, attackerID),
         'snapshot': _snapshot_seen(),
-    })
+    }
+    fields.update(_axes('center', to_rounded(center, _METERS)))
+    return events.ExplosionDamageShown.from_dict(fields)
 
 
 def battle_events_received(arena_unique_id, server_time, component, battleEvents):

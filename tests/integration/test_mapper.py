@@ -58,7 +58,7 @@ def test_shot(client):
     assert (static.part_index, static.parent_part_index) == (1, None)
     assert (dynamic.part_index, dynamic.parent_part_index) == (-2, None)
     assert (dynamic_by_id.part_index, dynamic_by_id.parent_part_index) == (5, 0)
-    assert static.start == (0.1, 1.2, 2.3)
+    assert (static.start_x, static.start_y, static.start_z) == (0.1, 1.2, 2.3)
     assert unknown is None
 
 
@@ -154,12 +154,13 @@ def test_the_numbers_of_the_client_keep_what_they_carry(client):
     assert recorder[3:9] == (97.8253, 6.2813, 391.3652, -0.00921, 1.41433, 0.0)
     assert (recorder.turret_rotation_y, recorder.gun_rotation_x) == (0.3682, -0.0465)
     point, = event.hit_points
-    assert (point.start, point.end, point.caliber) == ((0.1235, 1.2, 2.3), (0.1, 1.1, 2.1), 83.8)
+    assert point[2:8] == (0.1235, 1.2, 2.3, 0.1, 1.1, 2.1)
+    assert point.caliber == 83.8
     assert event.shell_velocity == 1033.65
     center = Vector3(101.91234567, 8.0, -31.5)
     event = mapper.explosion_damage_shown(1, 301.5, client.enemy, client.RECORDER, center, 5, 10,
                                           1, 0)
-    assert event.center == (101.9123, 8.0, -31.5)
+    assert (event.center_x, event.center_y, event.center_z) == (101.9123, 8.0, -31.5)
     event = mapper.hit_direction_shown(1, 301.5, client.own_vehicle, FixedDict(
         hitDirYaw=-1.8026505708694458, attackerID=client.ENEMY, damage=240, crits=0, isBlocked=0,
         isShellHE=0, damagedID=client.RECORDER, attackReasonID=0))

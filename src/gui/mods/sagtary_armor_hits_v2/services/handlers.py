@@ -4,7 +4,8 @@ decisions is the logger of what the mod decided; its lines are only in the trace
 """
 from __future__ import absolute_import, division, print_function
 
-from ..models.battle import EXPLOSION, SHOT, Battle, ExplosionHit, HitDirection, ShotHit
+from ..models.battle import Battle, HitDirection
+from ..models.hits import EXPLOSION, SHOT, ExplosionHit, ShotHit
 from .interfaces import Saving
 
 
@@ -81,7 +82,9 @@ def handle_explosion_damage_shown(event, repository):
         server_time=event.server_time,
         target_battle_player_id=event.target_battle_player_id,
         attacker_battle_player_id=event.attacker_battle_player_id,
-        center=event.center,
+        center_x=event.center_x,
+        center_y=event.center_y,
+        center_z=event.center_z,
         effects_index=event.effects_index,
         damage=event.damage,
         damage_factor=event.damage_factor,
