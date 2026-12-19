@@ -134,7 +134,7 @@ def whole_battle():
         events.ShotResultsShown(ARENA, 302.4, (events.ShotResultSeen(ENEMY, 1048848, 0),)),
         events.OtherVehicleDamagedDevicesShown(ARENA, 302.9, ENEMY, (64, 66), ()),
         explosion(315.0),
-        explosion(315.0, target=ALLY),
+        explosion(315.0, target=ENEMY, attacker=RECORDER),
         players_changed(320.0, PLAYERS[0]._replace(platoon=2), *PLAYERS[1:]),
         events.ArenaPeriodChanged(ARENA, 545.4, 'after_battle', 575.3, 30.0, 1765012745.4),
         events.RoundFinished(ARENA, 545.5, 1, 1),

@@ -262,11 +262,18 @@ def _was_destroyed(vehicle, damage):
     return not vehicle.isAlive() and not damage
 
 
+def _is_kept(vehicle, attacker_id, damage):
+    # A hit the battle keeps: the recorder shot or was hit, and the vehicle was not destroyed
+    # before it. The client gets the hits between other players too, for every vehicle it knows.
+    recorder_id = BigWorld.player().playerVehicleID
+    return recorder_id in (vehicle.id, attacker_id) and not _was_destroyed(vehicle, damage)
+
+
 def shot_damage_shown(arena_unique_id, server_time, vehicle, attackerID, hitPoints, effectsIndex,
                       prefabEffIndex, damage, damageFactor, lastMaterialIsShield, shellVelocity,
                       gunInstallationIndex):
-    """Vehicle.showDamageFromShot; None for a hit on a vehicle already destroyed."""
-    if _was_destroyed(vehicle, damage):
+    """Vehicle.showDamageFromShot; None for a hit the battle does not keep (_is_kept)."""
+    if not _is_kept(vehicle, attackerID, damage):
         return None
     return events.ShotDamageShown.from_dict({
         'arena_unique_id': arena_unique_id,
@@ -288,8 +295,8 @@ def shot_damage_shown(arena_unique_id, server_time, vehicle, attackerID, hitPoin
 
 def explosion_damage_shown(arena_unique_id, server_time, vehicle, attackerID, center, effectsIndex,
                            damage, damageFactor, gunInstallationIndex):
-    """Vehicle.showDamageFromExplosion; None for a hit on a vehicle already destroyed."""
-    if _was_destroyed(vehicle, damage):
+    """Vehicle.showDamageFromExplosion; None for a hit the battle does not keep (_is_kept)."""
+    if not _is_kept(vehicle, attackerID, damage):
         return None
     return events.ExplosionDamageShown.from_dict({
         'arena_unique_id': arena_unique_id,

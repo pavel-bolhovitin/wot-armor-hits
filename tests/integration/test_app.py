@@ -136,6 +136,24 @@ def test_a_hit_on_a_destroyed_vehicle_is_only_in_the_trace(app, client, game_fol
     assert calls.count('Vehicle.showDamageFromExplosion') == 1
 
 
+def test_a_hit_without_the_recorder_is_only_in_the_trace(app, client, game_folder,
+                                                         write_settings):
+    write_settings(DEBUG)
+    app.start()
+    client.player_events.onAvatarReady()
+    client.shoot(client.enemy, client.ALLY, hit_point())
+    client.explode(client.enemy, client.ALLY)
+    client.server_time = 101.0
+    client.shoot(client.enemy, client.RECORDER, hit_point())
+    client.player_events.onAvatarBecomeNonPlayer()
+    data = battle_file(game_folder, client)
+    assert [hit['attacker_battle_player_id'] for hit in data['hits']] == [client.RECORDER]
+    assert [snapshot['server_time'] for snapshot in data['snapshots']] == [101.0]
+    calls = [line['name'] for line in trace_lines(game_folder, 'battle') if line['kind'] == 'game']
+    assert calls.count('Vehicle.showDamageFromShot') == 2
+    assert calls.count('Vehicle.showDamageFromExplosion') == 1
+
+
 def test_settings_change_between_battles(app, client, game_folder, write_settings):
     app.start()
     client.play_battle()

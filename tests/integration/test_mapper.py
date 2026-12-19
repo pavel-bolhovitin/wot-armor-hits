@@ -71,7 +71,15 @@ def test_the_points_of_a_vehicle_not_started_cannot_be_decoded(client):
 
 
 def test_a_hit_without_an_attacker(client):
-    assert list(seen_by_id(shot(client.enemy, 0).players)) == [client.ENEMY]
+    assert list(seen_by_id(shot(client.recorder, 0).players)) == [client.RECORDER]
+
+
+@pytest.mark.parametrize('hit', [shot_with_damage, explosion])
+def test_a_hit_without_the_recorder_is_no_event(client, hit):
+    assert hit(240, client.enemy, client.ALLY) is None
+    assert hit(240, client.enemy, 0) is None
+    assert hit(240, client.enemy, client.RECORDER) is not None
+    assert hit(240, client.recorder, client.ENEMY) is not None
 
 
 def test_a_hit_on_a_vehicle_that_is_no_player(client):

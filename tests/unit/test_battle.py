@@ -93,7 +93,8 @@ def test_the_first_result_stays():
 
 
 def test_hits_of_one_moment_have_one_snapshot():
-    battle = Mod().handle(avatar_ready(), shot(301.5), shot(301.5, target=ALLY), shot(302.0))
+    battle = Mod().handle(avatar_ready(), shot(301.5),
+                          shot(301.5, target=ENEMY, attacker=RECORDER), shot(302.0))
     assert len(battle.hits) == 3
     assert [snapshot.server_time for snapshot in battle.snapshots] == [301.5, 302.0]
 

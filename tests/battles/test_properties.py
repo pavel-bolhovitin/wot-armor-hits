@@ -35,6 +35,7 @@ def check_battle(battle):
     for hit in battle.hits:
         assert hit.target_battle_player_id in player_ids
         assert hit.attacker_battle_player_id in player_ids + [0]
+        assert player_ids[0] in (hit.target_battle_player_id, hit.attacker_battle_player_id)
         assert hit.server_time in times
     for name in BY_TIME:
         times = [record.server_time for record in getattr(battle, name)]
