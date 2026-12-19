@@ -8,6 +8,7 @@ from __future__ import absolute_import, division, print_function
 
 from collections import OrderedDict, namedtuple
 
+from .columns import FLOAT, Table
 from .record import Record
 from .snapshots import Snapshots
 
@@ -27,9 +28,10 @@ _IS_WINNER_RESULTS = {1: WIN, 0: DRAW, -1: LOSE}
 
 class Player(Record, namedtuple('Player', (
         'battle_player_id', 'is_recorder', 'name', 'clan_abbrev', 'team', 'platoon'))):
-    """A player of the battle."""
+    """A player of the battle; is_recorder 1 for the player whose client records it, else 0."""
 
     __slots__ = ()
+    TYPES = {'battle_player_id': 'i', 'is_recorder': 'b', 'team': 'b', 'platoon': 'b'}
 
 
 class Vehicle(Record, namedtuple('Vehicle', (
@@ -37,6 +39,7 @@ class Vehicle(Record, namedtuple('Vehicle', (
     """A vehicle of a player from server_time on, its compact descriptor in hex."""
 
     __slots__ = ()
+    TYPES = {'battle_player_id': 'i', 'server_time': FLOAT, 'max_health': 'i'}
 
 
 class HitPoint(Record, namedtuple('HitPoint', (
@@ -71,6 +74,9 @@ class BattleEvent(Record, namedtuple('BattleEvent', (
     """A battle event of the player's vehicle (BATTLE_EVENT)."""
 
     __slots__ = ()
+    # details can be over 2 ** 53, array.array has no 64 bit integer: a list.
+    TYPES = {'server_time': FLOAT, 'battle_player_id': 'i', 'event_type': 'i',
+             'target_battle_player_id': 'i', 'count': 'i'}
 
 
 class HitDirection(Record, namedtuple('HitDirection', (
@@ -79,6 +85,10 @@ class HitDirection(Record, namedtuple('HitDirection', (
     """A hit on the player's vehicle as the hit indicator shows it (VEHICLE_HIT_DIRECTION)."""
 
     __slots__ = ()
+    # crits is a mask of 32 bits: unsigned.
+    TYPES = {'server_time': FLOAT, 'hit_dir_yaw': FLOAT, 'attacker_battle_player_id': 'i',
+             'damage': 'i', 'crits': 'I', 'is_blocked': 'b', 'is_shell_he': 'b',
+             'target_battle_player_id': 'i', 'attack_reason_id': 'i'}
 
 
 class VehicleAmmo(Record, namedtuple('VehicleAmmo', (
@@ -87,6 +97,9 @@ class VehicleAmmo(Record, namedtuple('VehicleAmmo', (
     """A shell or a consumable of the player's vehicle (VEHICLE_AMMO)."""
 
     __slots__ = ()
+    TYPES = {'server_time': FLOAT, 'battle_player_id': 'i', 'compact_descr': 'i', 'quantity': 'i',
+             'quantity_in_clip': 'i', 'previous_stage': 'i', 'end_time': FLOAT,
+             'total_time': 'i', 'index': 'i'}
 
 
 class DamageInfo(Record, namedtuple('DamageInfo', (
@@ -95,6 +108,9 @@ class DamageInfo(Record, namedtuple('DamageInfo', (
     """A module or a crew member of the player's vehicle that changed (VEHICLE_DAMAGE_INFO)."""
 
     __slots__ = ()
+    TYPES = {'server_time': FLOAT, 'battle_player_id': 'i', 'extra_index': 'i',
+             'damage_index': 'i', 'attacker_battle_player_id': 'i', 'equipment_id': 'i',
+             'damage_ext_index': 'i'}
 
 
 class ShotResult(Record, namedtuple('ShotResult', (
@@ -102,6 +118,9 @@ class ShotResult(Record, namedtuple('ShotResult', (
     """What the player's shot did to one vehicle (CLIENT_SHOT_RESULT_DATA)."""
 
     __slots__ = ()
+    # hit_flags is a mask of 32 bits: unsigned.
+    TYPES = {'server_time': FLOAT, 'target_battle_player_id': 'i', 'hit_flags': 'I',
+             'gun_installation_index': 'i'}
 
 
 class OtherVehicleDamagedDevices(Record, namedtuple('OtherVehicleDamagedDevices', (
@@ -123,32 +142,36 @@ _BATTLE_FIELDS = ('arena_unique_id', 'arena_type_id', 'arena_gui_type', 'is_repl
                   'start_server_time', 'end_server_time', 'team_result')
 
 
-def _records_from_dict(item_from_dict):
-    def from_dict(items):
-        return [item_from_dict(item) for item in items]
-    return from_dict
+def _table(record_class):
+    # Records kept as columns (Table): how the collection is made empty and from its JSON data.
+    return (lambda: Table(record_class),
+            lambda data: Table.from_dict(record_class, data))
 
 
-# The collections of the file, in its order, and how each is made from its JSON data: a list of
-# records, or the snapshots' columns (Snapshots).
+def _list(item_from_dict):
+    # A list of records, for the records with lists in their fields.
+    return (list, lambda items: [item_from_dict(item) for item in items])
+
+
+# The collections of the file, in its order: how each is made empty and from its JSON data.
 _COLLECTIONS = (
-    ('players', _records_from_dict(Player.from_dict)),
-    ('vehicles', _records_from_dict(Vehicle.from_dict)),
-    ('hits', _records_from_dict(_hit_from_dict)),
-    ('snapshots', Snapshots.from_dict),
-    ('battle_events', _records_from_dict(BattleEvent.from_dict)),
-    ('hit_directions', _records_from_dict(HitDirection.from_dict)),
-    ('vehicle_ammo', _records_from_dict(VehicleAmmo.from_dict)),
-    ('damage_infos', _records_from_dict(DamageInfo.from_dict)),
-    ('shot_results', _records_from_dict(ShotResult.from_dict)),
-    ('other_vehicle_damaged_devices', _records_from_dict(OtherVehicleDamagedDevices.from_dict)),
+    ('players', _table(Player)),
+    ('vehicles', _table(Vehicle)),
+    ('hits', _list(_hit_from_dict)),
+    ('snapshots', (Snapshots, Snapshots.from_dict)),
+    ('battle_events', _table(BattleEvent)),
+    ('hit_directions', _table(HitDirection)),
+    ('vehicle_ammo', _table(VehicleAmmo)),
+    ('damage_infos', _table(DamageInfo)),
+    ('shot_results', _table(ShotResult)),
+    ('other_vehicle_damaged_devices', _list(OtherVehicleDamagedDevices.from_dict)),
 )
 
 
 def _collection_to_dict(collection):
-    if isinstance(collection, Snapshots):
-        return collection.to_dict()
-    return [record.to_dict() for record in collection]
+    if isinstance(collection, list):
+        return [record.to_dict() for record in collection]
+    return collection.to_dict()
 
 
 def vehicle_type_cd(vehicle_descriptor):
@@ -183,9 +206,8 @@ class Battle(object):
         self.start_server_time = start_server_time
         self.end_server_time = end_server_time
         self.team_result = team_result
-        for name, _ in _COLLECTIONS:
-            setattr(self, name, [])
-        self.snapshots = Snapshots()
+        for name, (empty, _) in _COLLECTIONS:
+            setattr(self, name, empty())
 
     @classmethod
     def start(cls, client_version, client_realm, arena_unique_id, arena_type_id, arena_gui_type,
@@ -194,7 +216,8 @@ class Battle(object):
         battle = cls(client_version, client_realm, arena_unique_id, arena_type_id, arena_gui_type,
                      is_replay)
         for seen in sorted(players, key=lambda seen: seen.battle_player_id != recorder_id):
-            battle.see_player(seen, server_time, is_recorder=seen.battle_player_id == recorder_id)
+            battle.see_player(seen, server_time,
+                              is_recorder=int(seen.battle_player_id == recorder_id))
         return battle
 
     @property
@@ -207,7 +230,7 @@ class Battle(object):
         # are not kept.
         return battle_player_id == self.recorder.battle_player_id
 
-    def see_player(self, seen, server_time, is_recorder=False):
+    def see_player(self, seen, server_time, is_recorder=0):
         """Add or update the player (PlayerSeen); add its vehicle when it is another one."""
         self._set_player(seen, is_recorder)
         if seen.vehicle is None:
@@ -328,7 +351,7 @@ class Battle(object):
     def from_dict(cls, data):
         """Make the battle from its JSON data."""
         battle = cls(data['client_version'], data['client_realm'], **data['battle'])
-        for name, from_dict in _COLLECTIONS:
+        for name, (_, from_dict) in _COLLECTIONS:
             setattr(battle, name, from_dict(data[name]))
         return battle
 

@@ -126,7 +126,7 @@ src/gui/mods/
       battle.py                     Battle, Player, Vehicle, ShotHit, ExplosionHit, BattleEvent, HitDirection,
                                     VehicleAmmo, DamageInfo, ShotResult, OtherVehicleDamagedDevices, HitPoint
       snapshots.py                  Snapshots: снапшоты колонками; Snapshot, SnapshotVehicle, ShellParamsSwitcher
-      columns.py                    Columns: строки колонками, числа в array.array
+      columns.py                    Columns, Table: записи колонками, числа в array.array
     services/                       сценарий на каждое событие
       interfaces.py                 BattleRepository, BattleArchive: контракты хранилищ
       handlers.py                   обработчик на событие
@@ -598,23 +598,20 @@ Property-тесты (Hypothesis) на каждой записи — искаже
     "end_server_time": 545.3,
     "team_result": "win"
   },
-  "players": [
-    {
-      "battle_player_id": 7, "is_recorder": true,
-      "name": "Sagtary", "clan_abbrev": "", "team": 1, "platoon": 0
-    },
-    {
-      "battle_player_id": 12, "is_recorder": false,
-      "name": "Enemy", "clan_abbrev": "ABC", "team": 2, "platoon": 1
-    }
-  ],
-  "vehicles": [
-    {
-      "battle_player_id": 7, "server_time": 3.2,
-      "vehicle_descriptor": "01141401140101010114010002002d0038004e00", "max_health": 1650
-    },
-    {"battle_player_id": 12, "server_time": 3.2, "vehicle_descriptor": "...", "max_health": 1300}
-  ],
+  "players": {
+    "battle_player_id": [7, 12],
+    "is_recorder": [1, 0],
+    "name": ["Sagtary", "Enemy"],
+    "clan_abbrev": ["", "ABC"],
+    "team": [1, 2],
+    "platoon": [0, 1]
+  },
+  "vehicles": {
+    "battle_player_id": [7, 12],
+    "server_time": [3.2, 3.2],
+    "vehicle_descriptor": ["01141401140101010114010002002d0038004e00", "..."],
+    "max_health": [1650, 1300]
+  },
   "hits": [
     {
       "kind": "shot",
@@ -673,35 +670,51 @@ Property-тесты (Hypothesis) на каждой записи — искаже
       ]
     }
   },
-  "battle_events": [
-    {
-      "server_time": 301.52, "battle_player_id": 7,
-      "event_type": 10, "target_battle_player_id": 12, "details": 2243011773726992, "count": 1
-    }
-  ],
-  "hit_directions": [
-    {
-      "server_time": 301.52, "hit_dir_yaw": -1.80265, "attacker_battle_player_id": 12, "damage": 240,
-      "crits": 0, "is_blocked": 0, "is_shell_he": 0, "target_battle_player_id": 7, "attack_reason_id": 0
-    }
-  ],
-  "vehicle_ammo": [
-    {
-      "server_time": 299.1, "battle_player_id": 7,
-      "compact_descr": 1290, "quantity": 29, "quantity_in_clip": 1, "previous_stage": 0,
-      "end_time": 0.0, "total_time": -1, "index": 0
-    }
-  ],
-  "damage_infos": [
-    {
-      "server_time": 301.52, "battle_player_id": 7,
-      "extra_index": 167, "damage_index": 4, "attacker_battle_player_id": 12, "equipment_id": 0,
-      "damage_ext_index": 0
-    }
-  ],
-  "shot_results": [
-    {"server_time": 302.4, "target_battle_player_id": 12, "hit_flags": 1048848, "gun_installation_index": 0}
-  ],
+  "battle_events": {
+    "server_time": [301.52],
+    "battle_player_id": [7],
+    "event_type": [10],
+    "target_battle_player_id": [12],
+    "details": [2243011773726992],
+    "count": [1]
+  },
+  "hit_directions": {
+    "server_time": [301.52],
+    "hit_dir_yaw": [-1.80265],
+    "attacker_battle_player_id": [12],
+    "damage": [240],
+    "crits": [0],
+    "is_blocked": [0],
+    "is_shell_he": [0],
+    "target_battle_player_id": [7],
+    "attack_reason_id": [0]
+  },
+  "vehicle_ammo": {
+    "server_time": [299.1],
+    "battle_player_id": [7],
+    "compact_descr": [1290],
+    "quantity": [29],
+    "quantity_in_clip": [1],
+    "previous_stage": [0],
+    "end_time": [0.0],
+    "total_time": [-1],
+    "index": [0]
+  },
+  "damage_infos": {
+    "server_time": [301.52],
+    "battle_player_id": [7],
+    "extra_index": [167],
+    "damage_index": [4],
+    "attacker_battle_player_id": [12],
+    "equipment_id": [0],
+    "damage_ext_index": [0]
+  },
+  "shot_results": {
+    "server_time": [302.4],
+    "target_battle_player_id": [12],
+    "hit_flags": [1048848],
+    "gun_installation_index": [0]
+  },
   "other_vehicle_damaged_devices": [
     {"server_time": 302.9, "target_battle_player_id": 12, "damaged_extras": [64, 66], "destroyed_extras": []},
     {"server_time": 305.1, "target_battle_player_id": 0, "damaged_extras": [], "destroyed_extras": []}
@@ -710,12 +723,14 @@ Property-тесты (Hypothesis) на каждой записи — искаже
 ```
 
 - Ключи — имена полей `namedtuple`, в их порядке. `null` — клиент значение не знает.
-- Массивы растут в порядке прихода. На месте меняется только `players` (слияние полей, «Правила `Battle`»).
+- Записи из чисел — колонками, в файле и в памяти: `players`, `vehicles`, `snapshots`, `battle_events`, `hit_directions`, `vehicle_ammo`, `damage_infos`, `shot_results`. Колонка — список значений одного поля, строка `i` всех колонок — одна запись. Записи со списками в полях — списком объектов: `hits` (`hit_points`, `center`), `other_vehicle_damaged_devices` (`damaged_extras`, `destroyed_extras`).
+- В памяти колонки — `Table` (`models/columns.py`), читается и меняется как список записей: запись собирается при чтении. Колонка числа — `array.array` с типом из `TYPES` записи: дробные — `'d'` (8 байт), целые — `'i'` (4 байта), флаги 0/1 — `'b'` (1 байт), маски из 32 бит (`crits`, `hit_flags`) — `'I'` (беззнаковое, 4 байта). Остальное — обычный список: строки (`name`, `clan_abbrev`, `vehicle_descriptor`), `details` (бывает больше `2^53`, 64-битного целого у `array.array` в Python 2.7 нет), `shell_params_switcher`. `None` — `NaN` в `'d'`, наименьшее число в целых со знаком, наибольшее в беззнаковых. Большой бой: эти 7 списков в памяти 485 КБ → 114 КБ, в файле 337 КБ → 98 КБ.
+- Записи растут в порядке прихода. На месте меняется только строка `players` (слияние полей, «Правила `Battle`»): чего клиент не знает — `null`, потом дописывается.
 - `client_version` — версия клиента, записавшего бой, строкой как есть (`helpers.getClientVersion()`: поле `version` файла `version.xml` клиента); `client_realm` — регион игры (`constants.CURRENT_REALM`: `EU`, `NA`, `ASIA`, `CT` — общий тест, `SB` — песочница и др.). В маппинге не участвуют: показ переводит номера в имена по таблицам запущенного клиента, старых таблиц у мода нет. Нужны, чтобы знать, те ли это таблицы: `extra_index`, `damaged_extras`, `destroyed_extras`, `damage_index`, `event_type`, биты `hit_flags`, `arena_gui_type`, id модулей в `vehicle_descriptor` — индексы в таблицах клиента, патч может их сдвинуть, а на общем тесте и в песочнице таблицы другие.
 - Поддерживается только актуальная версия игры: код мода пишется и работает под неё. Бой, записанный другой версией игры (`client_version`, `client_realm`), мода (`app_version`) или файла (`format_version`), показ переводит по таблицам запущенного клиента и показывает с предупреждением, что часть данных может отображаться неверно.
 - Время: каждый `server_time` — по часам сервера (`BigWorld.serverTime()`); `started_at` — Unix-время ПК. Любое время — секунды с точностью до миллисекунд, в JSON без степени (`to_time` в `game/serialize.py`): `server_time`, `started_at`, `end_time`, `last_active_shot_timestamp`, `period_end_time`, `wall_time`. Исключение — сырые аргументы вызовов клиента в трассе (`kind == "game"`): они как пришли.
 - Дробные числа округляются при сборе (`to_rounded` в `game/serialize.py`) до знаков, ниже которых `float32` клиента или упаковка сервера ничего не несут; хвост из 17 цифр — след перевода `float32` в `double`. Метры (`position_x`, `position_y`, `position_z`, `center`, `start`, `end`) — 4 знака: `float32` на координатах 256–512 м хранит позицию с шагом 0.03 мм, точки хита приходят долями 0–255 от размера части, шаг 0.4–5.7 см. Углы корпуса и камеры (`rotation_x`, `rotation_y`, `rotation_z`, `camera_rotation_x`, `camera_rotation_y`) и `hit_dir_yaw` — 5: непрерывные `float32`. `turret_rotation_y`, `gun_rotation_x` — 4: 10 и 6 бит `gunAnglesPacked`, шаг 0.006–0.008 рад. `caliber` — 1: упакован с шагом 0.1 мм. `shell_velocity` — 2. В 11 боях v2 это 13.3 МБ → 10.5 МБ, с gzip — 1.70 → 0.83 МБ. Сырые аргументы в трассе — как пришли.
-- Флаги клиента (`is_alive`, `is_active`, `last_material_is_shield`, `is_blocked`, `is_shell_he`) — `0` или `1`: тип `BOOL` в клиенте — `UINT8`. `is_visible` снапшота — тоже `0` или `1`, как `is_alive` рядом. Флаги мода (`is_replay`, `is_recorder`) — `true` или `false`.
+- Флаги клиента (`is_alive`, `is_active`, `last_material_is_shield`, `is_blocked`, `is_shell_he`) — `0` или `1`: тип `BOOL` в клиенте — `UINT8`. `is_visible` снапшота и `is_recorder` игрока — тоже `0` или `1`: так они ложатся в колонку `'b'`. Флаг мода `is_replay` объекта `battle` — `true` или `false`.
 - Оси BigWorld: X — вправо, Y — вверх, Z — вперёд. Векторы хитов (`center`, `start`, `end`) — списки `[x, y, z]`. В снапшоте — по полю на ось, суффикс `_x`, `_y`, `_z`: `position_x`, `position_y`, `position_z`; так они ложатся в колонки. Поворот — угол вокруг каждой оси в радианах: у корпуса `rotation_x` (`pitch`), `rotation_y` (`yaw`), `rotation_z` (`roll`); у башни, орудия и камеры — только нужные оси (`turret_rotation_y`, `gun_rotation_x`, `camera_rotation_x`, `camera_rotation_y`). Применяются, как в BigWorld, сначала `yaw`, потом `pitch`, потом `roll` (`Matrix.setRotateYPR((rotation_y, rotation_x, rotation_z))`). Имена как у объекта сцены three.js (`Object3D.position`, `Object3D.rotation`).
 - Связи:
   - `vehicles[].battle_player_id`, `snapshots.vehicles.battle_player_id[]`, `hits[].target_battle_player_id`, `hits[].attacker_battle_player_id` указывают на `players[].battle_player_id`; `attacker_battle_player_id == 0` — стрелка нет;

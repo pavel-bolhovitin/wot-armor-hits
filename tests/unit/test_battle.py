@@ -118,8 +118,8 @@ def test_the_data_of_the_ally_the_dead_recorder_watches_are_not_kept():
         events.HitDirectionShown(arena, 401.0, -1.8, RECORDER, 240, 0, 0, 0, ALLY, 0),
         events.DamageInfoChanged(
             arena, 401.0, ALLY, (events.DamageInfoSeen(167, 4, RECORDER, 0, 0),)))
-    assert battle.vehicle_ammo == battle.battle_events == []
-    assert battle.hit_directions == battle.damage_infos == []
+    assert len(battle.vehicle_ammo) == len(battle.battle_events) == 0
+    assert len(battle.hit_directions) == len(battle.damage_infos) == 0
 
 
 def test_json_form():
@@ -130,3 +130,7 @@ def test_json_form():
     assert list(battle.to_dict())[:4] == ['client_version', 'client_realm', 'battle', 'players']
     assert list(battle.to_dict()['hits'][0])[:2] == ['kind', 'server_time']
     assert data['hits'][0]['hit_points'][1] is None
+    # Records of numbers are columns: {field: list}.
+    assert data['players']['is_recorder'] == [1, 0, 0]
+    assert list(battle.to_dict()['shot_results']) == [
+        'server_time', 'target_battle_player_id', 'hit_flags', 'gun_installation_index']

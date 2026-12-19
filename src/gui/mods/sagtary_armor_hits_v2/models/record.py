@@ -31,6 +31,8 @@ class Record(object):
 
     # {field: record class} of the fields that hold a record or a sequence of records.
     NESTED = {}
+    # {field: array.array type code} of the fields kept in an array.array in a Table.
+    TYPES = {}
 
     def to_dict(self):
         """Return the fields as JSON data, in their order."""

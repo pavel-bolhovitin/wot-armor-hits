@@ -19,7 +19,7 @@ BY_TIME = ('battle_events', 'hit_directions', 'vehicle_ammo', 'damage_infos', 's
 def check_battle(battle):
     player_ids = [known.battle_player_id for known in battle.players]
     assert len(set(player_ids)) == len(player_ids)
-    assert [known for known in battle.players if known.is_recorder] == battle.players[:1]
+    assert [known for known in battle.players if known.is_recorder] == [battle.players[0]]
     for player_id in player_ids:
         vehicles = [known for known in battle.vehicles if known.battle_player_id == player_id]
         for last, new in zip(vehicles, vehicles[1:]):
@@ -40,7 +40,7 @@ def check_battle(battle):
     for name in BY_TIME:
         times = [record.server_time for record in getattr(battle, name)]
         assert times == sorted(times), name
-    own = battle.battle_events + battle.vehicle_ammo + battle.damage_infos
+    own = list(battle.battle_events) + list(battle.vehicle_ammo) + list(battle.damage_infos)
     assert {record.battle_player_id for record in own} <= {player_ids[0]}
     hit_players = {record.target_battle_player_id for record in battle.hit_directions}
     assert hit_players <= {player_ids[0]}
