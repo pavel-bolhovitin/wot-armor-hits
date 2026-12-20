@@ -56,7 +56,7 @@ class HitsPageView(ViewComponent):
     """The page: the battle selector, the hits of the selected battle, the settings menu, the
     overlay select; the chosen hit and overlay in the 3D scene."""
 
-    def __init__(self, repository, settings, items, session, scene):
+    def __init__(self, repository, settings, items, session, scene, files):
         super(HitsPageView, self).__init__(R.mods.sagtary_armor_hits_v2.views.HitsPage(),
                                            HitsPageModel)
         self._repository = repository
@@ -66,10 +66,10 @@ class HitsPageView(ViewComponent):
                                                            items, scene_presenter.show_hit)
         selector = self._battle_selector = BattleSelectorPresenter(model.battle_selector,
                                                                    self._show_battle)
-        menu = self._settings_menu = SettingsMenuPresenter(model.settings_menu, settings,
-                                                           hits_panel.show_settings)
-        overlay = self._overlay_select = OverlaySelectPresenter(model.overlay_select,
-                                                                scene_presenter.show_overlay)
+        menu = self._settings_menu = SettingsMenuPresenter(
+            model.settings_menu, settings, files, hits_panel.show_settings, self._show_battles)
+        overlay = self._overlay_select = OverlaySelectPresenter(
+            model.overlay_select, settings, scene_presenter.show_overlay)
         commands = (
             (model.battle_selector.onSelect, 'select a battle', selector.select),
             (model.hits_panel.onSideFilter, 'filter the sides', hits_panel.filter_side),
@@ -77,6 +77,10 @@ class HitsPageView(ViewComponent):
             (model.hits_panel.onHit, 'choose a hit', hits_panel.choose),
             (model.hits_panel.onStep, 'step through the hits', hits_panel.step),
             (model.settings_menu.onToggle, 'turn a setting over', menu.toggle),
+            (model.settings_menu.onSaving, 'keep the battles of a group', menu.set_saving),
+            (model.settings_menu.onSave, 'save the battle', menu.save_battle),
+            (model.settings_menu.onDelete, 'delete the battles', menu.delete_battles),
+            (model.settings_menu.onOpenModPage, 'open the mod page', menu.open_mod_page),
             (model.overlay_select.onSelect, 'choose an overlay', overlay.select),
             (model.onClose, 'close the page', _close),
             (model.scene.onMoveSpace, 'move the camera', scene_presenter.move),
@@ -95,12 +99,16 @@ class HitsPageView(ViewComponent):
     def _show(self):
         # The overlay after the hit: the hangar puts it on the hit's vehicle with the hit's shot.
         self._settings_menu.show()
-        self._battle_selector.show(battle_list(self._repository.all()))
+        self._show_battles()
         self._overlay_select.show()
+
+    def _show_battles(self):
+        self._battle_selector.show(battle_list(self._repository.all()))
 
     def _show_battle(self, arena_unique_id):
         battle = None if arena_unique_id is None else self._repository.get(arena_unique_id)
         self._hits_panel.show(battle)
+        self._settings_menu.set_battle(arena_unique_id)
 
 
 class HitsPageWindow(WindowImpl):
@@ -108,9 +116,9 @@ class HitsPageWindow(WindowImpl):
     factory has an argument settings of its own (the view's setting): the mod's settings come as
     mod_settings."""
 
-    def __init__(self, layer, repository, mod_settings, items, session, scene, **kwargs):
+    def __init__(self, layer, repository, mod_settings, items, session, scene, files, **kwargs):
         super(HitsPageWindow, self).__init__(
-            content=HitsPageView(repository, mod_settings, items, session, scene),
+            content=HitsPageView(repository, mod_settings, items, session, scene, files),
             wndFlags=WindowFlags.WINDOW, layer=layer)
 
 
@@ -152,14 +160,16 @@ class HitsPage(object):
     """Puts the page into the client and opens it; the page shows the repository's battles.
 
     settings: the settings the page shows and changes (storage.json_settings.JsonSettings). items:
-    services.interfaces.VehicleItems. What the page keeps while the client runs (its filter, the
+    services.interfaces.VehicleItems. files: services.saved_battles.BattleFiles, the settings
+    menu's actions on the battle files. What the page keeps while the client runs (its filter, the
     3D hangar's state) is made here, once.
     """
 
-    def __init__(self, repository, settings, items):
+    def __init__(self, repository, settings, items, files):
         self._repository = repository
         self._settings = settings
         self._items = items
+        self._files = files
         self._session = HitsPanelSession()
         self._scene = HangarScene()
         # (event, listener, scope)
@@ -205,7 +215,7 @@ class HitsPage(object):
         app = dependency.instance(IAppLoader).getApp()
         app.loadView(event.loadParams, ctx=event.ctx, repository=self._repository,
                      mod_settings=self._settings, items=self._items, session=self._session,
-                     scene=self._scene)
+                     scene=self._scene, files=self._files)
 
     def _add_state(self, machine):
         machine.addState(HitsPageState(self._scene))

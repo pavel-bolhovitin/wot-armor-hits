@@ -4,8 +4,8 @@ The overlay is the client's armor page's (Vehicle Hub): its armor inspector comp
 (ArmorInspectorComponent) on the vehicle's game object, whose system colors the armor. Like the
 armor page:
 
-- the overlay types are the page's modes (OVERLAYS): no overlay, the nominal armor, the
-  penetration chance;
+- the overlay types are the page's modes (services.interfaces.Overlay): no overlay, the nominal
+  armor, the penetration chance;
 - the component is put on when the hangar has loaded a vehicle (onVehicleChanged, the vehicle
   entity's isVehicleLoaded) and taken off when the hangar starts to change it
   (onVehicleChangeStarted); after a change of the type the new one is put on _SHOW_DELAY seconds
@@ -29,13 +29,8 @@ from items import vehicles
 from skeletons.gui.shared.utils import IHangarSpace
 
 from ...game.error_boundary import error_boundary
+from ...services.interfaces import Overlay
 
-# The overlay types, the ids of the client's armor page modes (armor_model.Modes), in the order of
-# its menu.
-NO_ARMOR = 'no_armor'
-NOMINAL = 'nominal'
-PENETRATION = 'penetration'
-OVERLAYS = (NO_ARMOR, NOMINAL, PENETRATION)
 # Seconds from taking an overlay off to putting another one on.
 _SHOW_DELAY = 0.1
 
@@ -58,7 +53,7 @@ class HangarArmor(object):
     first."""
 
     def __init__(self):
-        self._overlay = NO_ARMOR
+        self._overlay = Overlay.NO_ARMOR
         # The shot of the penetration chance and what it was found by.
         self._shot = None
         self._shot_key = (None, None, None)
@@ -85,13 +80,13 @@ class HangarArmor(object):
         hangar_space.onVehicleChanged -= self._on_changed
         hangar_space.onVehicleChangeStarted -= self._on_change_started
         self._take_off()
-        self._overlay = NO_ARMOR
+        self._overlay = Overlay.NO_ARMOR
         self._shot = None
         self._shot_key = (None, None, None)
 
     def show(self, overlay):
-        """Show the overlay type (one of OVERLAYS)."""
-        if overlay not in OVERLAYS:
+        """Show the overlay type (one of Overlay.ALL)."""
+        if overlay not in Overlay.ALL:
             raise ValueError('not an overlay type: %r' % overlay)
         if overlay != self._overlay:
             self._overlay = overlay
@@ -108,7 +103,7 @@ class HangarArmor(object):
         self._shot_key = key
         self._shot = _shot(vehicle_descriptor, shell_kind, is_gold)
         self._set_shell()
-        if self._overlay == PENETRATION and (self._shot is not None) != had_shot:
+        if self._overlay == Overlay.PENETRATION and (self._shot is not None) != had_shot:
             self._show_again()
 
     def _set_shell(self):
@@ -130,7 +125,7 @@ class HangarArmor(object):
         self._put_on()
 
     def _put_on(self, *args):
-        if self._overlay == NO_ARMOR or self._game_object is not None:
+        if self._overlay == Overlay.NO_ARMOR or self._game_object is not None:
             return
         hangar_space = dependency.instance(IHangarSpace)
         entity = hangar_space.getVehicleEntity() if hangar_space.isModelLoaded else None
@@ -139,7 +134,8 @@ class HangarArmor(object):
         game_object = entity.appearance.gameObject
         if not game_object.hasComponent(ArmorInspectorComponent):
             component = ArmorInspectorComponent()
-            component.showProbability = self._overlay == PENETRATION and self._shot is not None
+            component.showProbability = (self._overlay == Overlay.PENETRATION
+                                         and self._shot is not None)
             game_object.assignComponent(component)
         self._game_object = game_object
 

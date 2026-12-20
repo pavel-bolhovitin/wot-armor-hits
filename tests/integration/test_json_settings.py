@@ -22,8 +22,9 @@ def test_without_a_file_the_defaults(settings):
 
 def test_the_file_over_the_defaults(settings, path):
     path.write('{"debug": true, "show_button_in_mods_menu": false, '
-               '"battle_modes": {"random": "file"}}')
+               '"battle_modes": {"random": "file"}, "armor_overlay": "no_armor"}')
     settings.load()
+    assert settings.armor_overlay == 'no_armor'
     assert settings.debug is True
     assert settings.show_button_in_mods_menu is False
     assert settings.battle_modes['random'] == 'file'
@@ -36,7 +37,7 @@ def test_the_file_over_the_defaults(settings, path):
 @pytest.mark.parametrize('text', [
     '{"debug": true', '{"debug": 1}', '{"show_button_in_mods_menu": "no"}',
     '{"show_friendly_fire": 0}',
-    '{"battle_modes": {"random": "flie"}}'])
+    '{"battle_modes": {"random": "flie"}}', '{"armor_overlay": "thickness"}'])
 def test_a_wrong_file_is_an_error_and_the_old_settings_stay(settings, path, text):
     path.write('{"battle_modes": {"random": "file"}}')
     settings.load()

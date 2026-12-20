@@ -24,10 +24,11 @@ class FileArchive(JsonBattleArchive):
         self._saved_at = 1765012300
 
     def save(self, battle):
-        super(FileArchive, self).save(battle)
+        saved = super(FileArchive, self).save(battle)
         self._saved_at += 1
         path = str(self._path.join('battle_%d.json' % battle.arena_unique_id))
         os.utime(path, (self._saved_at, self._saved_at))
+        return saved
 
     def load(self, arena_unique_id):
         data = read_file(self._path, arena_unique_id)
@@ -73,6 +74,13 @@ def test_a_loaded_battle_is_the_same(archive):
     assert archive.load_newest(1) == [battle]
 
 
+def test_the_deleted_battles_are_gone(archive):
+    for arena_unique_id in (1, 2):
+        archive.save(started(arena_unique_id, 1765000000))
+    archive.delete_all()
+    assert archive.load_newest(50) == []
+
+
 def test_no_folder_no_battles(tmpdir):
     assert JsonBattleArchive(str(tmpdir.join('none')), '2.0.0').load_newest(50) == []
 
@@ -83,6 +91,21 @@ def test_only_the_battle_files(tmpdir):
     for name in ('battle_1.json.tmp', 'battles.json', 'notes.txt'):
         tmpdir.join(name).write('{')
     assert [battle.arena_unique_id for battle in archive.load_newest(50)] == [ARENA]
+
+
+def test_the_save_tells_the_files_full_path(tmpdir, monkeypatch):
+    monkeypatch.chdir(tmpdir)
+    path = JsonBattleArchive('battles', '2.0.0').save(Mod().handle(*whole_battle()))
+    assert path == unicode(tmpdir.join('battles', 'battle_%d.json' % ARENA))
+
+
+def test_the_delete_keeps_the_other_files(tmpdir):
+    archive = JsonBattleArchive(str(tmpdir), '2.0.0')
+    archive.save(Mod().handle(*whole_battle()))
+    tmpdir.join('notes.txt').write('{')
+    archive.delete_all()
+    assert tmpdir.listdir() == [tmpdir.join('notes.txt')]
+    JsonBattleArchive(str(tmpdir.join('none')), '2.0.0').delete_all()
 
 
 @pytest.mark.parametrize('content', ['{"format_version": 2}', '{"format_version": 1', ''])

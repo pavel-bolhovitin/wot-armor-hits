@@ -16,6 +16,16 @@ class Saving(object):
     ALL = (OFF, SESSION, FILE)
 
 
+class Overlay(object):
+    """The armor overlay on the page's vehicle: the client's armor page modes, in the order of its
+    menu."""
+
+    NO_ARMOR = 'no_armor'
+    NOMINAL = 'nominal'
+    PENETRATION = 'penetration'  # the penetration chance
+    ALL = (NO_ARMOR, NOMINAL, PENETRATION)
+
+
 class BattleNotFound(Exception):
     """The repository does not have the battle."""
 
@@ -53,7 +63,11 @@ class BattleArchive(object):
 
     @abc.abstractmethod
     def save(self, battle):
-        """Write the battle, over the one with the same id."""
+        """Write the battle, over the one with the same id; return the full path of its file."""
+
+    @abc.abstractmethod
+    def delete_all(self):
+        """Delete the files of all the battles."""
 
     @abc.abstractmethod
     def load_newest(self, count):

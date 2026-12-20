@@ -17,7 +17,7 @@
     height: 24rem;
     margin: 3rem;
     background: url(img://gui/maps/sagtary_armor_hits/settings.png) no-repeat center/contain;
-    opacity: 0.6;
+    opacity: 0.8;
 }
 
 .settingsButton:hover .settingsButton__icon,
@@ -25,44 +25,374 @@
     opacity: 1;
 }
 
-/* The menu below the icon, a drop-down menu (components/DropMenu/); shown while open. */
+/* The menu below the icon, a drop-down menu (components/DropMenu/); shown while open. Its parts
+   one under another, a line between them. */
 .settingsButton__menu {
     display: none;
     position: absolute;
     left: 0;
     top: 36rem;
-    width: 340rem;
-    padding: 10rem 0 6rem;
+    width: 280rem;
 }
 
 .settingsButton__open .settingsButton__menu {
     display: block;
 }
 
+.settingsButton__header {
+    padding: 12rem 14rem 10rem;
+    border-bottom: 1rem solid rgba(255, 255, 255, 0.08);
+}
+
 .settingsButton__title {
-    padding: 0 14rem 8rem;
-    font-size: 13rem;
+    font-size: 15rem;
     font-weight: bold;
     color: var(--color-general-primary);
 }
 
-/* A setting: a check box (components/CheckBox/) and its label. */
+/* The settings on or off: a check box (components/CheckBox/), the label, a note under some. */
+.settingsButton__items {
+    padding: 6rem 0;
+}
+
 .settingsButton__item {
     align-items: flex-start;
+    padding-top: 5rem;
+    padding-bottom: 5rem;
 }
 
 .settingsButton__box {
     margin: 1rem 10rem 0 0;
 }
 
-.settingsButton__label {
+.settingsButton__text {
     min-width: 0;
-    font-size: 14rem;
-    line-height: 17rem;
+}
+
+.settingsButton__label {
+    font-size: 13rem;
+    line-height: 16rem;
     color: var(--color-general-secondary);
 }
 
 .settingsButton__item:hover .settingsButton__label,
 .settingsButton__itemOn .settingsButton__label {
     color: var(--color-general-primary);
+}
+
+.settingsButton__note {
+    font-size: 11rem;
+    line-height: 14rem;
+    color: var(--color-general-tertiary);
+}
+
+/* How the battles are kept: the title, a row a group with its way at the right; the list of the
+   ways under the way, over the rows below. */
+.settingsButton__keep {
+    padding: 8rem 14rem;
+    border-top: 1rem solid rgba(255, 255, 255, 0.08);
+}
+
+.settingsButton__keepTitle {
+    padding-bottom: 4rem;
+    font-size: 12rem;
+    font-weight: bold;
+    color: var(--color-general-primary);
+}
+
+.settingsButton__group {
+    position: relative;
+    display: flex;
+    align-items: center;
+    height: 24rem;
+}
+
+.settingsButton__groupLabel {
+    flex-grow: 1;
+    min-width: 0;
+    font-size: 13rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--color-general-secondary);
+}
+
+.settingsButton__value {
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+    height: 24rem;
+    margin-left: 10rem;
+    font-size: 12rem;
+    color: var(--color-general-primary);
+    cursor: pointer;
+}
+
+.settingsButton__value:hover,
+.settingsButton__groupOpen .settingsButton__value {
+    color: #f2c47e;
+}
+
+/* The client's arrow of the armor page, up while the list is open. */
+.settingsButton__caret {
+    width: 10rem;
+    height: 10rem;
+    margin-left: 4rem;
+    background: url(img://gui/maps/icons/lobby/armor_inspector/arrow.png) no-repeat center;
+    background-size: 9rem 6rem;
+    opacity: 0.7;
+}
+
+.settingsButton__groupOpen .settingsButton__caret {
+    transform: rotate(-180deg);
+}
+
+.settingsButton__ways {
+    position: absolute;
+    top: 24rem;
+    right: -6rem;
+    z-index: 2;
+    width: 120rem;
+    padding: 4rem 0;
+    background-color: #16191c;
+    border: 1rem solid rgba(255, 255, 255, 0.14);
+    box-shadow: 0 8rem 24rem rgba(0, 0, 0, 0.5);
+}
+
+.settingsButton__way {
+    padding: 4rem 10rem;
+    font-size: 12rem;
+    white-space: nowrap;
+    color: var(--color-general-secondary);
+    cursor: pointer;
+}
+
+.settingsButton__way:hover {
+    color: var(--color-general-primary);
+    background-color: rgba(255, 255, 255, 0.04);
+}
+
+.settingsButton__wayChosen {
+    color: #f2c47e;
+    background-color: rgba(233, 162, 59, 0.12);
+}
+
+/* The actions on the battle files: an icon drawn of parts and a label each; off, dim and without
+   the mouse. The question before the delete in the delete's place while it is asked: the text,
+   then delete (red) and cancel. */
+.settingsButton__actions {
+    padding: 4rem 0;
+    border-top: 1rem solid rgba(255, 255, 255, 0.08);
+}
+
+.settingsButton__action {
+    display: flex;
+    align-items: center;
+    min-height: 28rem;
+    padding: 2rem 14rem 2rem 10rem;
+    cursor: pointer;
+}
+
+.settingsButton__action:hover {
+    background-color: rgba(255, 255, 255, 0.04);
+}
+
+.settingsButton__actionIcon {
+    position: relative;
+    width: 24rem;
+    height: 24rem;
+    flex-shrink: 0;
+    margin-right: 6rem;
+}
+
+.settingsButton__actionLabel {
+    min-width: 0;
+    font-size: 13rem;
+    line-height: 16rem;
+    color: var(--color-general-secondary);
+}
+
+.settingsButton__action:hover .settingsButton__actionLabel {
+    color: var(--color-general-primary);
+}
+
+.settingsButton__disabled,
+.settingsButton__disabled:hover {
+    opacity: 0.35;
+    background-color: transparent;
+    cursor: default;
+    pointer-events: none;
+}
+
+/* A floppy disk: its frame, the shutter, the label. */
+.settingsButton__disk {
+    position: absolute;
+    top: 5rem;
+    left: 5rem;
+    width: 14rem;
+    height: 14rem;
+    box-sizing: border-box;
+    border: 2rem solid #c8c8c8;
+}
+
+.settingsButton__diskShutter {
+    position: absolute;
+    top: 5rem;
+    left: 9rem;
+    width: 6rem;
+    height: 5rem;
+    background-color: #c8c8c8;
+}
+
+.settingsButton__diskLabel {
+    position: absolute;
+    top: 13rem;
+    left: 8rem;
+    width: 8rem;
+    height: 4rem;
+    box-sizing: border-box;
+    border: 2rem solid #c8c8c8;
+    border-bottom: none;
+}
+
+/* A bin: a lid with its handle over a body open at the top. */
+.settingsButton__binLid {
+    position: absolute;
+    top: 6rem;
+    left: 5rem;
+    width: 14rem;
+    height: 2rem;
+    background-color: #c8c8c8;
+}
+
+.settingsButton__binHandle {
+    position: absolute;
+    top: 3rem;
+    left: 9rem;
+    width: 6rem;
+    height: 4rem;
+    box-sizing: border-box;
+    border: 2rem solid #c8c8c8;
+    border-bottom: none;
+}
+
+.settingsButton__binBody {
+    position: absolute;
+    top: 9rem;
+    left: 7rem;
+    width: 10rem;
+    height: 11rem;
+    box-sizing: border-box;
+    border: 2rem solid #c8c8c8;
+    border-top: none;
+}
+
+.settingsButton__confirm {
+    display: none;
+    flex-direction: column;
+    padding: 4rem 14rem 6rem;
+}
+
+.settingsButton__asking .settingsButton__delete {
+    display: none;
+}
+
+.settingsButton__asking .settingsButton__confirm {
+    display: flex;
+}
+
+.settingsButton__confirmText {
+    font-size: 13rem;
+    line-height: 17rem;
+    color: var(--color-general-primary);
+}
+
+.settingsButton__choices {
+    display: flex;
+    margin-top: 6rem;
+}
+
+.settingsButton__choice {
+    display: flex;
+    align-items: center;
+    height: 24rem;
+    margin-right: 8rem;
+    padding: 0 12rem;
+    font-size: 13rem;
+    white-space: nowrap;
+    color: var(--color-general-secondary);
+    border: 1rem solid rgba(255, 255, 255, 0.2);
+    cursor: pointer;
+}
+
+.settingsButton__choice:hover {
+    color: var(--color-general-primary);
+    background-color: rgba(255, 255, 255, 0.06);
+}
+
+.settingsButton__choiceDelete,
+.settingsButton__choiceDelete:hover {
+    color: #f0603f;
+    border-color: rgba(240, 96, 63, 0.6);
+}
+
+.settingsButton__choiceDelete:hover {
+    background-color: rgba(240, 96, 63, 0.12);
+}
+
+/* The mod page, one link: the bug, its two lines and the link's line with the site and the
+   external mark, lighter on hover. */
+.settingsButton__link {
+    display: flex;
+    align-items: flex-start;
+    padding: 10rem 14rem 12rem;
+    border-top: 1rem solid rgba(255, 255, 255, 0.08);
+    cursor: pointer;
+}
+
+.settingsButton__link:hover {
+    background-color: rgba(255, 255, 255, 0.04);
+}
+
+.settingsButton__bug {
+    width: 16rem;
+    height: 16rem;
+    flex-shrink: 0;
+    margin: 1rem 10rem 0 0;
+    background: url(img://gui/maps/sagtary_armor_hits/modPage/bug.png) no-repeat center/contain;
+}
+
+.settingsButton__linkTexts {
+    min-width: 0;
+}
+
+.settingsButton__linkText {
+    font-size: 12rem;
+    line-height: 16rem;
+    color: var(--color-general-secondary);
+}
+
+.settingsButton__openLine {
+    display: flex;
+    align-items: center;
+    margin-top: 2rem;
+}
+
+.settingsButton__open {
+    font-size: 12rem;
+    line-height: 16rem;
+    color: #f2c47e;
+}
+
+.settingsButton__link:hover .settingsButton__open {
+    color: #ffe2b0;
+}
+
+.settingsButton__external {
+    width: 12rem;
+    height: 12rem;
+    flex-shrink: 0;
+    margin-left: 6rem;
+    background: url(img://gui/maps/sagtary_armor_hits/modPage/external.png) no-repeat center/contain;
+    opacity: 0.8;
 }

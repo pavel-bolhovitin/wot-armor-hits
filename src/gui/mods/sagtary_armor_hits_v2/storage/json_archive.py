@@ -38,6 +38,16 @@ class JsonBattleArchive(BattleArchive):
         path = os.path.join(self._folder, 'battle_%d.json' % battle.arena_unique_id)
         with open(path, 'wb') as battle_file:
             battle_file.write(text)
+        # A text path gives the full path as text, the folders in any language.
+        return os.path.abspath(path.decode('ascii'))
+
+    def delete_all(self):
+        """The battle files of the folder; no folder, nothing to delete."""
+        if not os.path.isdir(self._folder):
+            return
+        for name in os.listdir(self._folder):
+            if _FILE_NAME.match(name):
+                os.remove(os.path.join(self._folder, name))
 
     def load_newest(self, count):
         """The files saved last by their time; no folder, no battles. A file of another format

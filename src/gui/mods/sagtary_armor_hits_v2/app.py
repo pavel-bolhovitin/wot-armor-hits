@@ -13,7 +13,7 @@ from .game.listeners import GameListeners
 from .models import events
 from .services import handlers
 from .services.event_bus import EventBus
-from .services.saved_battles import load_saved_battles
+from .services.saved_battles import BattleFiles, load_saved_battles
 from .storage.json_archive import JsonBattleArchive
 from .storage.json_settings import JsonSettings
 from .storage.memory_repository import InMemoryBattleRepository
@@ -72,7 +72,8 @@ class App(object):
             logging.getLogger(_TRACE + '.event'))
         self._listeners = GameListeners(GameHooks(), bus, logging.getLogger(_TRACE + '.game'),
                                         self._before_battle)
-        self._page = HitsPage(repository, self._settings, ClientVehicleItems())
+        self._page = HitsPage(repository, self._settings, ClientVehicleItems(),
+                              BattleFiles(repository, archive))
         self._lobby_button = LobbyButton(GameHooks(),
                                          error_boundary('open the page', self._page.open))
 

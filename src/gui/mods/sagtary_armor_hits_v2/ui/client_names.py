@@ -34,6 +34,9 @@ _SETTINGS = '#settings:title'
 # The client's texts of the armor page's overlay types: the title of its menu, a type by its id.
 _OVERLAY_TITLE = '#armor_inspector:menu/header'
 _OVERLAY_NAME = '#armor_inspector:menu/%s'
+# The client's choices of a question before a delete: delete, cancel.
+_DELETE = '#messenger:messenger/contacts/view/manageGroup/deleteGroup/btnOk/Label'
+_CANCEL = '#messenger:messenger/contacts/view/manageGroup/deleteGroup/btnCancel/Label'
 # A maps training dummy ('ussr:R72_T150_MapsTraining_Dummy_HT_2') is named by its class only;
 # the vehicle it copies ('ussr:R72_T150') has the name.
 _MAPS_TRAINING_MARK = '_MapsTraining_'
@@ -134,3 +137,8 @@ def overlay_name(overlay):
     """Return the client's name of the armor page's overlay type (its id: 'no_armor',
     'nominal', 'penetration')."""
     return i18n.makeString(_OVERLAY_NAME % overlay)
+
+
+def delete_choices():
+    """Return the client's choices of a question before a delete: (delete, cancel)."""
+    return i18n.makeString(_DELETE), i18n.makeString(_CANCEL)

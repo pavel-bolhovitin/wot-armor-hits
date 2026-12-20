@@ -1,14 +1,15 @@
 """The overlay select at the bottom of the page: the armor overlay on the hangar's vehicle, as the
 client's armor page chooses it. Its title and its types are the client's texts of the armor page,
-one type chosen, the penetration chance when the page opens; a click on a type shows it in the
-hangar (scene.py). Its script and style: components/OverlaySelect/ of the page.
+one type chosen; a click on a type shows it in the hangar (scene.py). The chosen type is a setting
+(armor_overlay), written to the settings file at each choice, not in the settings menu. Its script
+and style: components/OverlaySelect/ of the page.
 """
 from __future__ import absolute_import, division, print_function
 
 from frameworks.wulf import Array, ViewModel
 
+from ...services.interfaces import Overlay
 from ..client_names import overlay_name, overlay_title
-from ..hangar.armor import OVERLAYS, PENETRATION
 from .fields_model import FieldsModel
 
 
@@ -51,32 +52,35 @@ class OverlaySelectModel(ViewModel):
 class OverlaySelectPresenter(object):
     """Shows the overlay types in the select's model and the chosen one in the hangar.
 
-    on_selected(overlay): called with the chosen type (one of ui.hangar.armor.OVERLAYS) when the
-    select is shown and when another one is chosen.
+    settings: storage.json_settings.JsonSettings, the chosen type's. on_selected(overlay): called
+    with the chosen type (services.interfaces.Overlay) when the select is shown and when another
+    one is chosen.
     """
 
-    def __init__(self, model, on_selected):
+    def __init__(self, model, settings, on_selected):
         self._model = model
+        self._settings = settings
         self._on_selected = on_selected
-        self._selected = PENETRATION
 
     def show(self):
         """Show the types, the chosen one in the hangar too."""
         items = []
-        for overlay in OVERLAYS:
+        for overlay in Overlay.ALL:
             item = OverlayModel()
             item.set_fields({'id': overlay, 'label': overlay_name(overlay)})
             items.append(item)
-        self._model.set_select(overlay_title(), items, self._selected)
-        self._on_selected(self._selected)
+        selected = self._settings.armor_overlay
+        self._model.set_select(overlay_title(), items, selected)
+        self._on_selected(selected)
 
     def select(self, args):
-        """The command onSelect({id}): choose the type."""
+        """The command onSelect({id}): choose the type, write the settings file."""
         overlay = args['id']
-        if overlay not in OVERLAYS:
+        if overlay not in Overlay.ALL:
             raise ValueError('not an overlay type: %r' % overlay)
-        if overlay == self._selected:
+        if overlay == self._settings.armor_overlay:
             return
-        self._selected = overlay
+        self._settings.armor_overlay = overlay
+        self._settings.save()
         self._model.set_selected(overlay)
         self._on_selected(overlay)

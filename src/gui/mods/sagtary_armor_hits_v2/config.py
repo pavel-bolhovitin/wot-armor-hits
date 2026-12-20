@@ -28,4 +28,6 @@ DEFAULT_SETTINGS = {
         'fun': 'session',
         'other': 'session',
     },
+    # The armor overlay chosen on the page (services/interfaces.Overlay), not in the settings menu.
+    'armor_overlay': 'penetration',
 }

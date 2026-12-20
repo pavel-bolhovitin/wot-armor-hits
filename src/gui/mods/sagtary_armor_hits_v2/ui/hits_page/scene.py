@@ -41,7 +41,7 @@ class ScenePresenter(object):
         self._scene.set_shot(row.attacker_vehicle_descriptor, row.shell_kind, row.is_gold_shell)
 
     def show_overlay(self, overlay):
-        """Show the armor overlay type (one of ui.hangar.armor.OVERLAYS) on the vehicle."""
+        """Show the armor overlay type (services.interfaces.Overlay) on the vehicle."""
         self._scene.show_overlay(overlay)
 
     def move(self, args):

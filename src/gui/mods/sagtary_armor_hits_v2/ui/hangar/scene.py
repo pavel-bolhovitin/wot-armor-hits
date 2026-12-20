@@ -46,7 +46,7 @@ class HangarScene(object):
             self._vehicle.show(vehicle_descriptor)
 
     def show_overlay(self, overlay):
-        """Show the armor overlay type (one of armor.OVERLAYS) on the vehicle."""
+        """Show the armor overlay type (services.interfaces.Overlay) on the vehicle."""
         if self._is_open:
             self._armor.show(overlay)
 

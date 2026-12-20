@@ -172,7 +172,7 @@ def test_the_page_shows_the_chosen_hit_in_the_hangar(app, client):
         {'dx': 3.0, 'dy': -2.0, 'dz': 0.0}]
 
 
-def test_the_page_shows_the_chosen_overlay_on_the_vehicle_of_the_hit(app, client):
+def test_the_page_shows_the_chosen_overlay_on_the_vehicle_of_the_hit(app, client, game_folder):
     app.start()
     client.play_battle()
     page = open_page(client)
@@ -185,10 +185,22 @@ def test_the_page_shows_the_chosen_overlay_on_the_vehicle_of_the_hit(app, client
     page.overlay_select.onSelect({'id': 'nominal'})
     client.run_callbacks()
     assert page.overlay_select.fields()['selectedId'] == 'nominal'
+    assert json.loads(game_folder.join(config.SETTINGS_PATH).read())['armor_overlay'] == 'nominal'
     page_state(client)._onExited()
     preview_overlays = [game_object.overlays for game_object in client.hangar_space.game_objects]
     assert preview_overlays == [[], [True, 'off', False, 'off'], []]
     assert client.shell_params == [(1802, 3), (1034, 3)]
+
+
+def test_the_page_opens_with_the_overlay_chosen_before(app, client, game_folder):
+    game_folder.join(config.SETTINGS_PATH).write('{"armor_overlay": "no_armor"}', ensure=True)
+    app.start()
+    client.play_battle()
+    page = open_page(client)
+    assert page.overlay_select.fields()['selectedId'] == 'no_armor'
+    page_state(client)._onExited()
+    assert [game_object.overlays for game_object in client.hangar_space.game_objects] == [
+        [], [], []]
 
 
 def test_without_battles_the_hangar_is_empty(app, client):
@@ -212,6 +224,33 @@ def test_the_page_turns_a_setting_over(app, client, game_folder):
     settings = json.loads(game_folder.join(config.SETTINGS_PATH).read())
     assert settings['show_friendly_fire'] is True
     assert page.settings_menu.fields()['items'][0].fields()['isOn'] is True
+    page.settings_menu.onSaving({'group': 'random', 'saving': 'off'})
+    settings = json.loads(game_folder.join(config.SETTINGS_PATH).read())
+    assert settings['battle_modes']['random'] == 'off'
+
+
+def test_the_page_saves_the_selected_battle_and_deletes_all(app, client, game_folder):
+    battles = game_folder.join(config.BATTLES_DIR)
+    saved = Mod().handle(*whole_battle())
+    saved.arena_unique_id = 42
+    JsonBattleArchive(str(battles), '2.0.0').save(saved)
+    app.start()
+    client.play_battle()
+    page = open_page(client)
+    menu = page.settings_menu
+    assert (menu.fields()['canSave'], menu.fields()['canDelete']) == (True, True)
+    menu.onSave()
+    played = 'battle_%d.json' % client.avatar.arenaUniqueID
+    assert sorted(path.basename for path in battles.listdir()) == sorted([
+        'battle_42.json', played])
+    assert client.messages[-1][0] == u'Armor Hits v2: battle saved to %s' % battles.join(played)
+    menu.onDelete()
+    assert battles.listdir() == []
+    assert (page.battle_selector.fields()['battles'], page.hits_panel.fields()['hits']) == ([], [])
+    assert (menu.fields()['canSave'], menu.fields()['canDelete']) == (False, False)
+    assert client.messages[-1][0] == u'Armor Hits v2: battles deleted'
+    menu.onOpenModPage()
+    assert client.opened_links == ['https://wgmods.net/8076/']
 
 
 def test_the_page_only_in_the_lobby(app, client):

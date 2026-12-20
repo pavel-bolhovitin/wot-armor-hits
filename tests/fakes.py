@@ -30,6 +30,10 @@ class FakeArchive(BattleArchive):
     def save(self, battle):
         self.files.pop(battle.arena_unique_id, None)
         self.files[battle.arena_unique_id] = json.dumps(battle.to_dict())
+        return u'C:\\battles\\battle_%d.json' % battle.arena_unique_id
+
+    def delete_all(self):
+        self.files.clear()
 
     def load(self, arena_unique_id):
         return Battle.from_dict(json.loads(self.files[arena_unique_id]))

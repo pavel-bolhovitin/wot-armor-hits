@@ -17,7 +17,8 @@ MODULES = ('ArenaType', 'Avatar', 'BattleReplay', 'BigWorld', 'CGF', 'CurrentVeh
            'OwnVehicleBase', 'PlayerEvents', 'ResMgr', 'Vehicle', 'VehicleEffects',
            'cgf_components', 'cgf_components.armor_inspector_component',
            'cgf_components.hangar_camera_manager', 'chat_shared', 'constants',
-           'frameworks', 'frameworks.wulf', 'gui', 'gui.Scaleform', 'gui.Scaleform.framework',
+           'frameworks', 'frameworks.wulf', 'gui', 'gui.SystemMessages', 'gui.Scaleform',
+           'gui.Scaleform.framework',
            'gui.Scaleform.framework.entities', 'gui.Scaleform.framework.entities.View',
            'gui.app_loader', 'gui.app_loader.settings', 'gui.hangar_cameras',
            'gui.hangar_cameras.hangar_camera_common', 'gui.hangar_vehicle_appearance',
@@ -25,10 +26,12 @@ MODULES = ('ArenaType', 'Avatar', 'BattleReplay', 'BigWorld', 'CGF', 'CurrentVeh
            PENETRATION_UTILS, 'gui.impl.pub',
            'gui.impl.pub.view_component',
            'gui.lobby_state_machine', 'gui.lobby_state_machine.states', 'gui.shared',
-           'gui.shared.events', 'gun_rotation_shared', 'helpers', 'helpers.i18n', 'items',
+           'gui.shared.events', 'gui.shared.notifications', 'gun_rotation_shared', 'helpers',
+           'helpers.i18n', 'items',
            'items.vehicles', 'messenger', 'messenger.proto', 'messenger.proto.events', 'skeletons',
            'skeletons.gui', 'skeletons.gui.app_loader', 'skeletons.gui.battle_session',
-           'skeletons.gui.customization', 'skeletons.gui.impl', 'skeletons.gui.shared',
+           'skeletons.gui.customization', 'skeletons.gui.game_control', 'skeletons.gui.impl',
+           'skeletons.gui.shared',
            'skeletons.gui.shared.utils')
 # The modules ui/ imports by name when it starts: the footers of the hangars, the optional mods.
 FOOTERS = (
@@ -78,7 +81,11 @@ CLIENT_TEXTS = {'#event_boards:summary/result/win': 'Victory',
                 '#armor_inspector:menu/header': 'Overlay type',
                 '#armor_inspector:menu/no_armor': 'No overlay',
                 '#armor_inspector:menu/nominal': 'Nominal armor',
-                '#armor_inspector:menu/penetration': 'Penetration chance'}
+                '#armor_inspector:menu/penetration': 'Penetration chance',
+                '#messenger:messenger/contacts/view/manageGroup/deleteGroup/btnOk/Label':
+                    'Delete',
+                '#messenger:messenger/contacts/view/manageGroup/deleteGroup/btnCancel/Label':
+                    'Cancel'}
 
 
 class Event(list):
@@ -546,6 +553,11 @@ class HangarCameraSystem(object):
         self.moves.append(kwargs)
 
 
+def _push_message(text, type=None, priority=None):
+    # SystemMessages.pushMessage: the message in the client's list, (text, type, priority).
+    sys.modules['gui.SystemMessages'].messages.append((text, type, priority))
+
+
 def _set_shell_params(shot, spaceID):
     # penetration_utils.setShellParamsFromVehicle: the shot set in the client's list, (its
     # shell's compact descriptor, the space id).
@@ -787,6 +799,10 @@ def _install_ui(modules):
     modules['cgf_components.armor_inspector_component'].ArmorInspectorComponent = (
         ArmorInspectorComponent)
     modules[PENETRATION_UTILS].setShellParamsFromVehicle = _set_shell_params
+    messages = modules['gui.SystemMessages']
+    messages.SM_TYPE = FixedDict(Information='information')
+    messages.pushMessage = _push_message
+    modules['gui.shared.notifications'].NotificationPriorityLevel = FixedDict(MEDIUM='medium')
     modules['gui.hangar_vehicle_appearance'].HangarVehicleAppearance = HangarVehicleAppearance
     modules['CurrentVehicle'].g_currentPreviewVehicle = PreviewVehicle()
     modules['CurrentVehicle'].g_currentVehicle = CurrentVehicle()
@@ -794,6 +810,7 @@ def _install_ui(modules):
     for interface in ('skeletons.gui.app_loader.IAppLoader', 'skeletons.gui.impl.IGuiLoader',
                       'skeletons.gui.shared.utils.IHangarSpace',
                       'skeletons.gui.shared.IItemsCache',
+                      'skeletons.gui.game_control.IExternalLinksController',
                       'skeletons.gui.customization.ICustomizationService'):
         module, _, name = interface.rpartition('.')
         setattr(modules[module], name, type(name, (object,), {}))
@@ -907,6 +924,8 @@ class Client(object):
         self.lobby_app = LobbyApp()
         self.entities_factory = EntitiesFactory()
         self._set_up_hangar(modules)
+        # The links opened in the system browser.
+        self.opened_links = []
         services = {
             modules['skeletons.gui.battle_session'].IBattleSessionProvider: session,
             modules['skeletons.gui.app_loader'].IAppLoader: FixedDict(
@@ -919,6 +938,8 @@ class Client(object):
                     makeCompactDescr=lambda: 'default %d' % type_cd)))),
             modules['skeletons.gui.customization'].ICustomizationService: FixedDict(
                 getEmptyOutfitWithNationalEmblems=lambda vehicleCD: ('emblems', vehicleCD)),
+            modules['skeletons.gui.game_control'].IExternalLinksController: FixedDict(
+                open=self.opened_links.append),
         }
         modules['helpers'].dependency.instance = lambda interface: services[interface]
         self.injected = []
@@ -938,6 +959,8 @@ class Client(object):
         self.preview_vehicle.item = None
         # The shots the armor overlay's penetration chance was set for.
         self.shell_params = modules[PENETRATION_UTILS].shell_params = []
+        # The client's messages, (text, type, priority).
+        self.messages = modules['gui.SystemMessages'].messages = []
         for vehicle in (self.preview_vehicle, modules['CurrentVehicle'].g_currentVehicle):
             vehicle.hangar_space = self.hangar_space
 
