@@ -5,7 +5,8 @@ The filter (queries/hit_filter.py) chooses the sides and the results; it is kept
 runs (HitsPanelSession): the page opened again and another battle show the same. The friendly
 fire (a hit on an ally without damage) is left out unless the setting show_friendly_fire shows
 it. A click on a hit chooses it, the arrows step through the hits shown; the chosen hit stays
-chosen while the filter shows it. Choosing a hit shows nothing else yet.
+chosen while the filter shows it, else the first one shown is. The page shows the chosen hit in
+the 3D scene too (on_chosen).
 
 The texts are the client's (ui/client_names.py) but the sides' names and the label of all hits
 (ui/texts.py). Its script and style: components/HitsPanel/ of the page, with its parts.
@@ -154,14 +155,16 @@ class HitsPanelPresenter(object):
     """Shows the hits of the selected battle in the panel's model and answers its commands.
 
     session: HitsPanelSession. settings: show_friendly_fire. items:
-    services.interfaces.VehicleItems.
+    services.interfaces.VehicleItems. on_chosen(row): called with the chosen hit
+    (queries.hit_rows.HitRow, None without one) each time the panel is shown.
     """
 
-    def __init__(self, model, session, settings, items):
+    def __init__(self, model, session, settings, items, on_chosen):
         self._model = model
         self._session = session
         self._settings = settings
         self._items = items
+        self._on_chosen = on_chosen
         # The rows of the battle's hits (queries.hit_rows.HitRow), None without a battle.
         self._rows = None
         # The hit_index of the chosen hit, None for the first one shown.
@@ -213,6 +216,7 @@ class HitsPanelPresenter(object):
         keys = [row.hit_index for row in shown]
         if self._chosen not in keys:
             self._chosen = keys[0] if keys else None
+        chosen = shown[keys.index(self._chosen)] if keys else None
         everything = all_text()
         side_labels = {ALL: everything}
         side_labels.update((side, text(_SIDE_TEXTS[side])) for side in SIDES)
@@ -228,3 +232,4 @@ class HitsPanelPresenter(object):
             hits=[_hit_model(row) for row in shown],
             selected_hit=keys.index(self._chosen) if keys else -1,
             has_shell_modes=any(row.shell_mode for row in visible))
+        self._on_chosen(chosen)

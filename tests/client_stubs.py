@@ -11,17 +11,21 @@ import types
 from collections import namedtuple
 from contextlib import contextmanager
 
-MODULES = ('ArenaType', 'Avatar', 'BattleReplay', 'BigWorld', 'Math', 'OwnVehicleBase',
-           'PlayerEvents', 'ResMgr', 'Vehicle', 'VehicleEffects', 'chat_shared', 'constants',
+MODULES = ('ArenaType', 'Avatar', 'BattleReplay', 'BigWorld', 'CGF', 'CurrentVehicle', 'Math',
+           'OwnVehicleBase', 'PlayerEvents', 'ResMgr', 'Vehicle', 'VehicleEffects',
+           'cgf_components', 'cgf_components.hangar_camera_manager', 'chat_shared', 'constants',
            'frameworks', 'frameworks.wulf', 'gui', 'gui.Scaleform', 'gui.Scaleform.framework',
            'gui.Scaleform.framework.entities', 'gui.Scaleform.framework.entities.View',
-           'gui.app_loader', 'gui.app_loader.settings', 'gui.impl', 'gui.impl.backport',
-           'gui.impl.gen', 'gui.impl.pub', 'gui.impl.pub.view_component',
+           'gui.app_loader', 'gui.app_loader.settings', 'gui.hangar_cameras',
+           'gui.hangar_cameras.hangar_camera_common', 'gui.hangar_vehicle_appearance',
+           'gui.impl', 'gui.impl.backport', 'gui.impl.gen', 'gui.impl.pub',
+           'gui.impl.pub.view_component',
            'gui.lobby_state_machine', 'gui.lobby_state_machine.states', 'gui.shared',
            'gui.shared.events', 'gun_rotation_shared', 'helpers', 'helpers.i18n', 'items',
            'items.vehicles', 'messenger', 'messenger.proto', 'messenger.proto.events', 'skeletons',
            'skeletons.gui', 'skeletons.gui.app_loader', 'skeletons.gui.battle_session',
-           'skeletons.gui.impl')
+           'skeletons.gui.customization', 'skeletons.gui.impl', 'skeletons.gui.shared',
+           'skeletons.gui.shared.utils')
 # The modules ui/ imports by name when it starts: the footers of the hangars, the optional mods.
 FOOTERS = (
     ('gui.impl.lobby.page.lobby_footer', 'LobbyFooter'),
@@ -111,7 +115,10 @@ class Array(object):
 
 
 class Vector2(tuple):
-    pass
+    """Math.Vector2(x, y) or Math.Vector2(vector)."""
+
+    def __new__(cls, *args):
+        return tuple.__new__(cls, args[0] if len(args) == 1 else args)
 
 
 class Vector3(tuple):
@@ -373,6 +380,15 @@ class LobbyState(object):
 
     STATE_ID = 'subLayer'
 
+    def __init__(self, flags=0):
+        self.flags = flags
+
+    def _onEntered(self, event):
+        pass
+
+    def _onExited(self):
+        pass
+
     @classmethod
     def parentOf(cls, child):
         child.STATE_ID = cls.STATE_ID + '/' + child.STATE_ID
@@ -392,10 +408,12 @@ ViewSettings = namedtuple('ViewSettings', 'alias clazz url layer event scope')
 
 
 class EventBus(object):
-    """gui.shared.g_eventBus: the listeners by the type of event and the scope."""
+    """gui.shared.g_eventBus: the listeners by the type of event and the scope; the events
+    handled, (type, ctx, scope)."""
 
     def __init__(self):
         self.listeners = {}
+        self.handled = []
 
     def addListener(self, eventType, listener, scope='default'):
         self.listeners.setdefault((eventType, scope), []).append(listener)
@@ -406,6 +424,7 @@ class EventBus(object):
             queue.remove(listener)
 
     def handleEvent(self, event, scope='default'):
+        self.handled.append((event.eventType, getattr(event, 'ctx', None), scope))
         for listener in list(self.listeners.get((event.eventType, scope), [])):
             listener(event)
 
@@ -465,6 +484,121 @@ class LobbyApp(object):
 def _create_view(settings, *args, **kwargs):
     # The client's view factory (gui/impl/gui_factories.py): its own arguments are not the view's.
     pass
+
+
+class SharedEvent(object):
+    """An event of gui.shared.events: its type and its data."""
+
+    def __init__(self, eventType, ctx=None):
+        self.eventType = eventType
+        self.ctx = ctx or {}
+
+
+class Camera(object):
+    """BigWorld.camera(): the engine's current camera; its collisions (dynamic, static)."""
+
+    def __init__(self):
+        self.invViewMatrix = (0.12, 1.45, 0.0)
+        self.source = (-0.4, 2.0, 0.0)
+        self.collisions = [True, True]
+
+    def setDynamicCollisions(self, is_on):
+        self.collisions[0] = is_on
+
+    def enableCollisions(self, is_on):
+        self.collisions[1] = is_on
+
+
+class HangarCameraSystem(object):
+    """cgf_components.hangar_camera_manager.HangarCameraSystem: the hangar's camera; the moves
+    it was asked for."""
+
+    def __init__(self):
+        self.onCameraSwitched = Event()
+        self._HangarCameraSystem__mouseMoveParams = FixedDict(
+            pitchConstraints=Vector2(-1.4, -0.07))
+        self.is_switching = False
+        self.moves = []
+
+    @property
+    def pitch_limits(self):
+        """The pitch limits of its mouse params."""
+        return tuple(self._HangarCameraSystem__mouseMoveParams.pitchConstraints)
+
+    def isCameraSwitching(self):
+        return self.is_switching
+
+    def moveCamera(self, **kwargs):
+        self.moves.append(kwargs)
+
+
+def _player_marks(appearance):
+    # The player's own marks of excellence of the vehicle type.
+    return 3
+
+
+class HangarVehicleAppearance(object):
+    """gui.hangar_vehicle_appearance.HangarVehicleAppearance: a hangar vehicle's look; its
+    method of the marks on the gun is the client's again for each test."""
+
+    _getThisVehicleDossierInsigniaRank = _player_marks
+
+
+class HangarSpace(object):
+    """IHangarSpace: the vehicles it loaded in order: 'own', None (removed), ('preview', intCD,
+    compact descriptor or None, outfit); the marks on the gun of each one when it loaded."""
+
+    def __init__(self):
+        self.spaceID = 3
+        self.onVehicleChanged = Event()
+        self.onSpaceDestroy = Event()
+        self.loaded = []
+        self.marks = []
+
+    def load(self, vehicle):
+        self.loaded.append(vehicle)
+        self.marks.append(HangarVehicleAppearance()._getThisVehicleDossierInsigniaRank())
+        self.onVehicleChanged()
+
+    def removeVehicle(self):
+        self.load(None)
+
+    def updatePreviewVehicle(self, item, outfit=None, showWaitingBg=True):
+        self.load(('preview', item.intCD, item.strCD, outfit))
+
+
+class PreviewVehicle(object):
+    """CurrentVehicle.g_currentPreviewVehicle: the vehicle the hangar shows instead of its own.
+    Taken by name when a module of the mod is imported: one for all clients."""
+
+    def __init__(self):
+        self.hangar_space = None
+        self.item = None
+
+    @property
+    def intCD(self):
+        return None if self.item is None else self.item.intCD
+
+    def isPresent(self):
+        return self.item is not None
+
+    def selectVehicle(self, vehicleCD=None, vehicleStrCD=None, outfit=None, showWaitingBg=True):
+        self.item = FixedDict(intCD=vehicleCD, strCD=vehicleStrCD)
+        self.hangar_space.updatePreviewVehicle(self.item, outfit, showWaitingBg)
+
+    def selectNoVehicle(self):
+        self.item = None
+        self.hangar_space.load('own')
+
+
+class CurrentVehicle(object):
+    """CurrentVehicle.g_currentVehicle: the hangar's own vehicle; one for all clients."""
+
+    def __init__(self):
+        self.hangar_space = None
+
+    def refreshModel(self):
+        self.hangar_space.load('own')
 
 
 class Footer(object):
@@ -559,10 +693,24 @@ def _install_ui(modules):
     modules['gui.Scaleform.framework'].ScopeTemplates = FixedDict(LOBBY_SUB_SCOPE='lobbySubScope')
     modules['gui.Scaleform.framework.entities.View'].ViewKey = namedtuple('ViewKey', 'alias')
     shared, events = modules['gui.shared'], modules['gui.shared.events']
-    shared.EVENT_BUS_SCOPE = FixedDict(DEFAULT='default', LOBBY='lobby')
+    shared.EVENT_BUS_SCOPE = FixedDict(DEFAULT='default', GLOBAL='default', LOBBY='lobby')
     events.AppLifeCycleEvent = FixedDict(INITIALIZING='appLifeCycle/initializing')
+    events.LobbySimpleEvent = type('LobbySimpleEvent', (SharedEvent,), {
+        'NOTIFY_CURSOR_OVER_3DSCENE': 'notifyCursorOver3dScene'})
+    modules['gui.hangar_cameras.hangar_camera_common'].CameraRelatedEvents = type(
+        'CameraRelatedEvents', (SharedEvent,), {
+            'LOBBY_VIEW_MOUSE_MOVE': 'cameraRelatedEvents/lobbyViewMouseMove',
+            'FORCE_DISABLE_IDLE_PARALAX_MOVEMENT':
+                'cameraRelatedEvents/forceDisableIdleParalaxMovement'})
+    modules['cgf_components.hangar_camera_manager'].HangarCameraSystem = HangarCameraSystem
+    modules['gui.hangar_vehicle_appearance'].HangarVehicleAppearance = HangarVehicleAppearance
+    modules['CurrentVehicle'].g_currentPreviewVehicle = PreviewVehicle()
+    modules['CurrentVehicle'].g_currentVehicle = CurrentVehicle()
     events.ViewEventType = FixedDict(LOAD_VIEW='viewEvent/loadView')
-    for interface in ('skeletons.gui.app_loader.IAppLoader', 'skeletons.gui.impl.IGuiLoader'):
+    for interface in ('skeletons.gui.app_loader.IAppLoader', 'skeletons.gui.impl.IGuiLoader',
+                      'skeletons.gui.shared.utils.IHangarSpace',
+                      'skeletons.gui.shared.IItemsCache',
+                      'skeletons.gui.customization.ICustomizationService'):
         module, _, name = interface.rpartition('.')
         setattr(modules[module], name, type(name, (object,), {}))
     for module, name in FOOTERS:
@@ -607,7 +755,8 @@ class Client(object):
         big_world.player = lambda: self.avatar
         big_world.entities = self.entities
         big_world.serverTime = lambda: self.server_time
-        big_world.camera = lambda: FixedDict(invViewMatrix=(0.12, 1.45, 0.0))
+        self.camera = Camera()
+        big_world.camera = lambda: self.camera
         sys.modules['BattleReplay'].isPlaying = lambda: self.is_replay
         session = FixedDict(getArenaDP=lambda: ArenaDataProvider(self.platoons))
         self._set_up_lobby(session)
@@ -652,16 +801,24 @@ class Client(object):
         self.language = 'en'
         self.event_bus = modules['gui.shared'].g_eventBus
         self.event_bus.listeners.clear()
+        del self.event_bus.handled[:]
         modules['gui.shared'].events = modules['gui.shared.events']
         modules['gui.lobby_state_machine.states'].went_to = []
         self.lobby_app = LobbyApp()
         self.entities_factory = EntitiesFactory()
+        self._set_up_hangar(modules)
         services = {
             modules['skeletons.gui.battle_session'].IBattleSessionProvider: session,
             modules['skeletons.gui.app_loader'].IAppLoader: FixedDict(
                 getApp=lambda: self.lobby_app),
             modules['skeletons.gui.impl'].IGuiLoader: FixedDict(
                 entitiesFactory=self.entities_factory),
+            modules['skeletons.gui.shared.utils'].IHangarSpace: self.hangar_space,
+            modules['skeletons.gui.shared'].IItemsCache: FixedDict(items=FixedDict(
+                getItemByCD=lambda type_cd: FixedDict(descriptor=FixedDict(
+                    makeCompactDescr=lambda: 'default %d' % type_cd)))),
+            modules['skeletons.gui.customization'].ICustomizationService: FixedDict(
+                getEmptyOutfitWithNationalEmblems=lambda vehicleCD: ('emblems', vehicleCD)),
         }
         modules['helpers'].dependency.instance = lambda interface: services[interface]
         self.injected = []
@@ -669,6 +826,18 @@ class Client(object):
             lambda model, name, styles, modules: self.injected.append((name, styles, modules)))
         self.mods_list = modules[MODS_LIST_API].g_modsListApi = ModsListApi()
         self._set_up_names(modules)
+
+    def _set_up_hangar(self, modules):
+        # The hangar space, the marks on the guns, its camera system and the preview vehicle.
+        self.hangar_space = HangarSpace()
+        HangarVehicleAppearance._getThisVehicleDossierInsigniaRank = _player_marks
+        self.camera_system = HangarCameraSystem()
+        modules['CGF'].getSystem = lambda space_id, cls: (
+            self.camera_system if space_id == self.hangar_space.spaceID else None)
+        self.preview_vehicle = modules['CurrentVehicle'].g_currentPreviewVehicle
+        self.preview_vehicle.item = None
+        for vehicle in (self.preview_vehicle, modules['CurrentVehicle'].g_currentVehicle):
+            vehicle.hangar_space = self.hangar_space
 
     @staticmethod
     def _set_up_names(modules):
@@ -710,6 +879,13 @@ class Client(object):
 
         vehicles.getItemByCompactDescr = shell
         vehicles.VehicleDescr = vehicle_descr
+
+        def vehicle_type_cd(compact_descr):
+            # items.vehicles.getVehicleTypeCompactDescr.
+            header, low, high = (ord(byte) for byte in compact_descr[:3])
+            return 1 + ((header >> 4 & 15) << 4) + ((low + (high << 8 if header & 2 else 0)) << 8)
+
+        vehicles.getVehicleTypeCompactDescr = vehicle_type_cd
 
     @property
     def language(self):

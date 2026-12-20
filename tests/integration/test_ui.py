@@ -99,9 +99,15 @@ def test_the_page(app, client):
     assert window.content.layout_id == 'R.mods.sagtary_armor_hits_v2.views.HitsPage'
 
 
+def page_state(client):
+    state, = client.lobby_app.stateMachine.states
+    return state
+
+
 def open_page(client):
-    """The page's view, loaded: the player went to the page."""
+    """The page's view, loaded: the player went to the page, its state was entered."""
     client.initialize_lobby()
+    page_state(client)._onEntered(None)
     client.event_bus.handleEvent(FixedDict(
         eventType='viewEvent/loadView', alias=PAGE_ALIAS, loadParams=PAGE_ALIAS, ctx={}), 'lobby')
     (_, kwargs), = client.lobby_app.loaded
@@ -146,6 +152,33 @@ def test_the_page_shows_the_hits_of_the_selected_battle(app, client, game_folder
     assert (len(panel.fields()['hits']), panel.fields()['selectedHit']) == (2, 0)
 
 
+def test_the_page_shows_the_chosen_hit_in_the_hangar(app, client):
+    app.start()
+    client.play_battle()
+    page = open_page(client)
+    assert client.camera_system.pitch_limits == (-1.5, 1.5)
+    page.hits_panel.onHit({'index': 1})
+    page.hits_panel.onResultFilter({'id': 'blocked'})
+    page.scene.onMoveSpace({'dx': 3, 'dy': -2, 'dz': 0})
+    page.scene.onMouseOver3dScene({'isOver3dScene': True})
+    page_state(client)._onExited()
+    page.hits_panel.onHit({'index': 0})
+    assert [vehicle if vehicle in ('own', None) else vehicle[:2]
+            for vehicle in client.hangar_space.loaded] == [
+        ('preview', 5121), ('preview', 1297), None, 'own']
+    assert client.camera_system.pitch_limits == (-1.4, -0.07)
+    assert [ctx for event, ctx, _ in client.event_bus.handled
+            if event == 'cameraRelatedEvents/lobbyViewMouseMove'] == [
+        {'dx': 3.0, 'dy': -2.0, 'dz': 0.0}]
+
+
+def test_without_battles_the_hangar_is_empty(app, client):
+    app.start()
+    open_page(client)
+    page_state(client)._onExited()
+    assert client.hangar_space.loaded == [None, 'own']
+
+
 def test_the_page_turns_a_setting_over(app, client, game_folder):
     app.start()
     page = open_page(client)
@@ -171,10 +204,14 @@ def test_errors_go_to_game_log_and_the_hangar_works(app, client, caplog, monkeyp
     app.start()
     monkeypatch.setattr(HitsPageState, 'goTo', classmethod(lambda cls: 1 / 0))
     client.mods_list.entries['sagtary_armor_hits_v2']['callback']()
+    client.initialize_lobby()
+    monkeypatch.setattr(client.camera_system, 'isCameraSwitching', lambda: 1 / 0)
+    page_state(client)._onEntered(None)
     monkeypatch.setattr(StateMachine, 'addState', lambda self, state: 1 / 0)
     client.initialize_lobby()
     assert client.lobby_app.stateMachine.transitions == []
-    assert messages(caplog) == ['open the page failed', 'HitsPage: add the state failed',
+    assert messages(caplog) == ['open the page failed', 'HitsPage: open the scene failed',
+                                'HitsPage: add the state failed',
                                 'HitsPage: add the transition failed']
 
 

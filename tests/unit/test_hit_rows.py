@@ -1,7 +1,7 @@
 """What the hits list shows of each hit."""
 from __future__ import absolute_import, division, print_function
 
-from fakes import ALLY, ENEMY, HEAVY, RECORDER, FakeVehicleItems
+from fakes import ALLY, ENEMY, HEAVY, LIGHT, MEDIUM, RECORDER, FakeVehicleItems
 from records import (CRIT, HOLLOW_CHARGE, LOG_ARMOR_PIERCING, LOG_HE_MODERN, MODULE, PIERCED,
                      RECEIVED_DAMAGE, ammo, battle, direction, event, explosion, point, shot,
                      shot_result, snapshot)
@@ -29,13 +29,14 @@ def test_a_hit_on_the_recorder():
         'crits': None, 'shell_kind': 'ARMOR_PIERCING', 'is_gold_shell': False,
         'shell_mode': None, 'other_battle_player_id': ENEMY, 'other_name': 'Enemy',
         'other_vehicle_type_cd': 1297, 'attacker_vehicle_type_cd': 1297,
-        'is_friendly_fire': False}
+        'target_vehicle_descriptor': HEAVY, 'is_friendly_fire': False}
 
 
 def test_a_hit_by_the_recorder():
     hit = row(shot(161.5, target=ENEMY, attacker=RECORDER))
     assert (hit.side, hit.other_battle_player_id, hit.other_name, hit.other_vehicle_type_cd,
-            hit.attacker_vehicle_type_cd, hit.crits) == (DEALT, ENEMY, 'Enemy', 1297, 5121, 0)
+            hit.attacker_vehicle_type_cd, hit.target_vehicle_descriptor, hit.crits) == (
+        DEALT, ENEMY, 'Enemy', 1297, 5121, MEDIUM, 0)
 
 
 def test_the_hits_in_time_order():
@@ -128,8 +129,15 @@ def test_the_shell_mode_by_the_switcher_without_an_event():
 
 def test_the_vehicle_of_the_player_at_the_hit():
     made = battle(shot(90.0), shot(161.5))
-    made.vehicles.append(Vehicle(ENEMY, 150.0, '210601', 1650))
+    made.vehicles.append(Vehicle(ENEMY, 150.0, LIGHT, 1650))
     assert [hit.other_vehicle_type_cd for hit in hit_rows(made, ITEMS)] == [None, 1569]
+
+
+def test_the_vehicle_hit_at_the_hit():
+    made = battle(shot(90.0, target=ENEMY, attacker=RECORDER),
+                  shot(161.5, target=ENEMY, attacker=RECORDER))
+    made.vehicles.append(Vehicle(ENEMY, 150.0, LIGHT, 1650))
+    assert [hit.target_vehicle_descriptor for hit in hit_rows(made, ITEMS)] == [None, LIGHT]
 
 
 def test_the_friendly_fire():

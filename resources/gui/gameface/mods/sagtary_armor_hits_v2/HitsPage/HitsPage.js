@@ -4,6 +4,7 @@
 import { observeModel } from "./common/model.js";
 import { mountBattleSelector } from "./components/BattleSelector/BattleSelector.js";
 import { mountHitsPanel } from "./components/HitsPanel/HitsPanel.js";
+import { mountSceneInput } from "./components/SceneInput/SceneInput.js";
 import { mountSettingsButton } from "./components/SettingsButton/SettingsButton.js";
 
 // Like the client's armor page, the page tells the lobby it supports the full screen mode: the
@@ -19,11 +20,17 @@ function applyExternalPaddings() {
     style.setProperty("--external-padding-left", `${paddings.left}rem`);
 }
 
-// The left column: the battle selector, the hits panel under it; the settings right of the
-// selector.
+// The mouse over the 3D scene under everything; the left column: the battle selector, the hits
+// panel under it; the settings right of the selector.
+const page = document.querySelector(".hitsPage");
 const content = document.querySelector(".hitsPage__content");
 const left = document.querySelector(".hitsPage__left");
-const components = [mountBattleSelector(left), mountHitsPanel(left), mountSettingsButton(content)];
+const components = [
+    mountSceneInput(page),
+    mountBattleSelector(left),
+    mountHitsPanel(left),
+    mountSettingsButton(content),
+];
 
 engine.whenReady.then(() => {
     applyExternalPaddings();

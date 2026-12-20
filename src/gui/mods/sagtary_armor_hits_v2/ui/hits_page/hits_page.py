@@ -12,6 +12,8 @@
   button, which closes the page, the page's title, the wallet.
 - The page supports the full screen mode (HitsPage.js): the lobby draws its header and footer over
   it, not as opaque bars around it. The page is transparent, so the hangar shows through it.
+- The 3D hangar (ui/hangar/scene.py) is the page's while the state is entered: the state opens
+  and closes it, the view shows the chosen hit in it and passes it the mouse.
 
 The window's setting, the state and its transition are put into the lobby app each time it
 initializes.
@@ -35,10 +37,12 @@ from skeletons.gui.impl import IGuiLoader
 
 from ...game.error_boundary import error_boundary
 from ...queries.battle_list import battle_list
+from ..hangar.scene import HangarScene
 from ..texts import NAME
 from .battle_selector import BattleSelectorPresenter
 from .hits_page_model import HitsPageModel
 from .hits_panel import HitsPanelPresenter, HitsPanelSession
+from .scene import ScenePresenter
 from .settings_menu import SettingsMenuPresenter
 
 # The alias of the page's Scaleform view setting.
@@ -46,15 +50,17 @@ PAGE_ALIAS = 'sagtaryArmorHitsV2Page'
 
 
 class HitsPageView(ViewComponent):
-    """The page: the battle selector, the hits of the selected battle, the settings menu."""
+    """The page: the battle selector, the hits of the selected battle, the settings menu; the
+    chosen hit in the 3D scene."""
 
-    def __init__(self, repository, settings, items, session):
+    def __init__(self, repository, settings, items, session, scene):
         super(HitsPageView, self).__init__(R.mods.sagtary_armor_hits_v2.views.HitsPage(),
                                            HitsPageModel)
         self._repository = repository
         model = self.getViewModel()
+        scene_presenter = ScenePresenter(scene)
         hits_panel = self._hits_panel = HitsPanelPresenter(model.hits_panel, session, settings,
-                                                           items)
+                                                           items, scene_presenter.show_hit)
         selector = self._battle_selector = BattleSelectorPresenter(model.battle_selector,
                                                                    self._show_battle)
         menu = self._settings_menu = SettingsMenuPresenter(model.settings_menu, settings,
@@ -65,7 +71,9 @@ class HitsPageView(ViewComponent):
             (model.hits_panel.onResultFilter, 'filter the results', hits_panel.filter_result),
             (model.hits_panel.onHit, 'choose a hit', hits_panel.choose),
             (model.hits_panel.onStep, 'step through the hits', hits_panel.step),
-            (model.settings_menu.onToggle, 'turn a setting over', menu.toggle))
+            (model.settings_menu.onToggle, 'turn a setting over', menu.toggle),
+            (model.scene.onMoveSpace, 'move the camera', scene_presenter.move),
+            (model.scene.onMouseOver3dScene, 'the mouse over the scene', scene_presenter.hover))
         # (command, handler): the client subscribes them while the view lives (_getEvents).
         self._events = tuple((command, error_boundary('HitsPage: ' + name, handler))
                              for command, name, handler in commands)
@@ -91,25 +99,34 @@ class HitsPageWindow(WindowImpl):
     factory has an argument settings of its own (the view's setting): the mod's settings come as
     mod_settings."""
 
-    def __init__(self, layer, repository, mod_settings, items, session, **kwargs):
+    def __init__(self, layer, repository, mod_settings, items, session, scene, **kwargs):
         super(HitsPageWindow, self).__init__(
-            content=HitsPageView(repository, mod_settings, items, session),
+            content=HitsPageView(repository, mod_settings, items, session, scene),
             wndFlags=WindowFlags.WINDOW, layer=layer)
 
 
 @SubScopeSubLayerState.parentOf
 class HitsPageState(SFViewLobbyState):
-    """The page in the lobby navigation."""
+    """The page in the lobby navigation; the 3D hangar is the page's while it is entered."""
 
     STATE_ID = 'sagtaryArmorHitsV2'
     VIEW_KEY = ViewKey(PAGE_ALIAS)
 
+    def __init__(self, scene):
+        super(HitsPageState, self).__init__()
+        self._scene = scene
+
     def getNavigationDescription(self):
         return LobbyStateDescription(title=NAME)
 
+    def _onEntered(self, event):
+        # Open before the view loads: the view shows the chosen hit in the scene.
+        error_boundary('HitsPage: open the scene', self._scene.open)()
+        super(HitsPageState, self)._onEntered(event)
 
-def _add_state(machine):
-    machine.addState(HitsPageState())
+    def _onExited(self):
+        self._scene.close()
+        super(HitsPageState, self)._onExited()
 
 
 def _add_transition(machine):
@@ -120,8 +137,8 @@ class HitsPage(object):
     """Puts the page into the client and opens it; the page shows the repository's battles.
 
     settings: the settings the page shows and changes (storage.json_settings.JsonSettings). items:
-    services.interfaces.VehicleItems. What the page keeps while the client runs (its filter) is
-    made here, once.
+    services.interfaces.VehicleItems. What the page keeps while the client runs (its filter, the
+    3D hangar's state) is made here, once.
     """
 
     def __init__(self, repository, settings, items):
@@ -129,6 +146,7 @@ class HitsPage(object):
         self._settings = settings
         self._items = items
         self._session = HitsPanelSession()
+        self._scene = HangarScene()
         # (event, listener, scope)
         self._listeners = (
             (events.AppLifeCycleEvent.INITIALIZING,
@@ -154,8 +172,7 @@ class HitsPage(object):
         """Go to the page."""
         HitsPageState.goTo()
 
-    @staticmethod
-    def _on_app_initializing(event):
+    def _on_app_initializing(self, event):
         if event.ns != APP_NAME_SPACE.SF_LOBBY:
             return
         factory = dependency.instance(IGuiLoader).entitiesFactory
@@ -163,7 +180,7 @@ class HitsPage(object):
             factory.addSettings(ViewSettings(PAGE_ALIAS, HitsPageWindow, '', WindowLayer.SUB_VIEW,
                                              PAGE_ALIAS, ScopeTemplates.LOBBY_SUB_SCOPE))
         machine = dependency.instance(IAppLoader).getApp().stateMachine
-        machine.addStateConfigurator(error_boundary('HitsPage: add the state', _add_state))
+        machine.addStateConfigurator(error_boundary('HitsPage: add the state', self._add_state))
         machine.addTransitionConfigurator(
             error_boundary('HitsPage: add the transition', _add_transition))
 
@@ -172,4 +189,8 @@ class HitsPage(object):
             return
         app = dependency.instance(IAppLoader).getApp()
         app.loadView(event.loadParams, ctx=event.ctx, repository=self._repository,
-                     mod_settings=self._settings, items=self._items, session=self._session)
+                     mod_settings=self._settings, items=self._items, session=self._session,
+                     scene=self._scene)
+
+    def _add_state(self, machine):
+        machine.addState(HitsPageState(self._scene))

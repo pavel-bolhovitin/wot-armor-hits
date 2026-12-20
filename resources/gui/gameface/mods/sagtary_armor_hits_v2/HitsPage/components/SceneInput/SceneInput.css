@@ -1,0 +1,14 @@
+/* The mouse over the 3D scene: the whole page, under the components. The cursors of the client's
+   SceneWrapper: grab, all-scroll while dragging. */
+.sceneInput {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    cursor: grab;
+}
+
+.sceneInput__down {
+    cursor: all-scroll;
+}

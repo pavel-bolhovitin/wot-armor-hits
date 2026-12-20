@@ -25,6 +25,14 @@ body {
     left: 0;
     font-family: Warhelios;
     color: #e6e1d6;
+    /* The shading of the client's armor page (vehicle_hub main.css, Page_base__armor): dark at the
+       bottom under the footer, on the right side, and in the corners, fading out to the scene. */
+    background:
+        linear-gradient(to top, rgba(29, 35, 39, 0.8) 20rem, transparent 150rem),
+        linear-gradient(to right, transparent 55%, rgba(29, 35, 39, 0.5) 90%),
+        linear-gradient(150deg, rgba(29, 35, 39, 0.8) 17%, transparent 50%) left top/520rem 320rem no-repeat,
+        linear-gradient(30deg, rgba(29, 35, 39, 0.8) 15%, transparent 50%) left bottom/470rem 303rem no-repeat,
+        linear-gradient(330deg, rgba(29, 35, 39, 0.8) 15%, transparent 50%) right bottom/470rem 303rem no-repeat;
 }
 
 /* The screen without the header and the footer; under the header the gap of the client's armor

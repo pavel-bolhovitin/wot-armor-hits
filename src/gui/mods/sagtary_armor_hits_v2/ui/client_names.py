@@ -46,14 +46,25 @@ def map_image(arena_type_id):
     return _MAP_IMAGE % ArenaType.g_cache[arena_type_id].geometryName
 
 
+def _original_type(type_cd):
+    # The vehicle type a maps training dummy copies; the vehicle type itself for the others.
+    vehicle_type = vehicles.getVehicleType(type_cd)
+    if _MAPS_TRAINING_MARK not in vehicle_type.name:
+        return vehicle_type
+    copied = vehicle_type.name.split(_MAPS_TRAINING_MARK)[0]
+    return vehicles.g_cache.vehicle(*vehicles.g_list.getIDsByName(copied))
+
+
 def vehicle_name(type_cd):
     """Return the short name of the vehicle type (intCD); a maps training dummy's is the copied
     vehicle's."""
-    vehicle_type = vehicles.getVehicleType(type_cd)
-    if _MAPS_TRAINING_MARK in vehicle_type.name:
-        copied = vehicle_type.name.split(_MAPS_TRAINING_MARK)[0]
-        vehicle_type = vehicles.g_cache.vehicle(*vehicles.g_list.getIDsByName(copied))
-    return vehicle_type.shortUserString
+    return _original_type(type_cd).shortUserString
+
+
+def original_type_cd(type_cd):
+    """Return the vehicle type (intCD) a maps training dummy copies; the vehicle type itself for
+    the others."""
+    return _original_type(type_cd).compactDescr
 
 
 def result_text(team_result):

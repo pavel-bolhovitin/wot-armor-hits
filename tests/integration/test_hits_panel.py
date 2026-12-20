@@ -2,8 +2,8 @@
 from __future__ import absolute_import, division, print_function
 
 import pytest
-from fakes import ALLY, ENEMY, PLAYERS, RECORDER, SPG, Mod, avatar_ready, player_seen, shot
-from fakes import whole_battle
+from fakes import (ALLY, ENEMY, HEAVY, MEDIUM, PLAYERS, RECORDER, SPG, Mod, avatar_ready,
+                   player_seen, shot, whole_battle)
 from sagtary_armor_hits_v2.ui.hits_page.hits_panel import (HitsPanelModel, HitsPanelPresenter,
                                                            HitsPanelSession)
 from sagtary_armor_hits_v2.ui.vehicle_items import ClientVehicleItems
@@ -24,8 +24,15 @@ def session():
 
 
 @pytest.fixture
-def panel(client, settings, session):
-    return HitsPanelPresenter(HitsPanelModel(), session, settings, ClientVehicleItems())
+def chosen():
+    """The hits the panel told chosen, in order (HitRow or None)."""
+    return []
+
+
+@pytest.fixture
+def panel(client, settings, session, chosen):
+    return HitsPanelPresenter(HitsPanelModel(), session, settings, ClientVehicleItems(),
+                              chosen.append)
 
 
 def fields(panel):
@@ -87,7 +94,8 @@ def test_a_filter_kept_for_the_session(panel, client, settings, session):
     assert [result['count'] for result in values['results']] == [2, 2, 0, 0, 0]
     panel.filter_result({'id': 'blocked'})
     assert shown(panel) == ([], -1)
-    again = HitsPanelPresenter(HitsPanelModel(), session, settings, ClientVehicleItems())
+    again = HitsPanelPresenter(HitsPanelModel(), session, settings, ClientVehicleItems(),
+                               lambda row: None)
     again.show(Mod().handle(*whole_battle()))
     assert shown(again) == ([], -1)
     again.filter_result({'id': ''})
@@ -104,6 +112,15 @@ def test_a_hit_chosen_and_the_steps(panel):
     assert shown(panel)[1] == 0
     panel.step({'delta': -1})
     assert shown(panel)[1] == 3
+
+
+def test_the_chosen_hit_told_each_time(panel, chosen):
+    panel.show(None)
+    panel.show(Mod().handle(*whole_battle()))
+    panel.choose({'index': 1})
+    panel.filter_result({'id': 'blocked'})
+    assert [None if row is None else (row.side, row.target_vehicle_descriptor)
+            for row in chosen] == [None, ('received', HEAVY), ('dealt', MEDIUM), None]
 
 
 def test_the_chosen_hit_stays_while_the_filter_shows_it(panel):

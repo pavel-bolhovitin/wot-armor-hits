@@ -253,7 +253,7 @@ A handler of a client event that passes an error on (`Event.Event`: the hangar s
 
 ## Version 2
 
-`mod_sagtary_armor_hits_v2.py` and the package `sagtary_armor_hits_v2` are a mod of their own in the same `.wotmod`: own hooks, settings, logs and folders. Version 1 and version 2 never import each other and share only images. Version 2 collects the data of a battle; its page in the hangar shows the battle selector and the hits of the selected battle, with a filter, so far. The design and its reasons: [v2-refactor-plan.md](../v2-refactor-plan.md).
+`mod_sagtary_armor_hits_v2.py` and the package `sagtary_armor_hits_v2` are a mod of their own in the same `.wotmod`: own hooks, settings, logs and folders. Version 1 and version 2 never import each other and share only images. Version 2 collects the data of a battle; its page in the hangar shows the battle selector and the hits of the selected battle, with a filter, and the chosen hit's vehicle in the hangar, so far. The design and its reasons: [v2-refactor-plan.md](../v2-refactor-plan.md).
 
 | Part | Does |
 | --- | --- |
@@ -264,7 +264,7 @@ A handler of a client event that passes an error on (`Event.Event`: the hangar s
 | `models/` | `Battle` with its rules and the events, plain Python |
 | `storage/` | battles in memory, battle files, the settings file, the trace files |
 | `queries/` | the data the page shows, made from the battles, plain Python: the list of battles; which records belong to which hit (`hit_matching.py`, rules in [v2-hit-matching.md](v2-hit-matching.md)); the rows of the hits list and its filter |
-| `ui/` | the page in the hangar (`hits_page/`: the page and a module for each component, its view models and presenter) and the button that opens it (`lobby_button.py`, `footer_button.py`), with the client's Gameface API; the client's names of maps and vehicles (`client_names.py`); the client's vehicles and shells for `queries/` (`vehicle_items.py`); the optional mods it needs |
+| `ui/` | the page in the hangar (`hits_page/`: the page and a module for each component, its view models and presenter), the 3D hangar behind it (`hangar/`: its vehicle and camera) and the button that opens it (`lobby_button.py`, `footer_button.py`), with the client's Gameface API; the client's names of maps and vehicles (`client_names.py`); the client's vehicles and shells for `queries/` (`vehicle_items.py`); the optional mods it needs |
 
 A call of the client goes one way: `GameListeners`, `mapper`, an event, `EventBus`, its handler, `Battle`. Three things are only in the trace, not in the battle: a hit between other players (neither the target nor the attacker is the player), a hit on a vehicle already destroyed (the player's shot result on one too), and the data (battle events, hit directions, ammo, damage infos) of the ally the player watches after the own death. `tests/architecture` checks which part imports which.
 
@@ -287,6 +287,12 @@ The page is built like the client's vehicle armor page, as version 1's hits scre
 Whether an optional mod is installed is told by its file in the game's resources (`ResMgr.isFile`), not by an `ImportError`.
 
 The page is made of components, like React ones. A component is a module in `ui/hits_page/` (its view models and its presenter, which fills its part of `HitsPageModel` from `queries/`) and a folder in `HitsPage/components/` of the Gameface page (its script and style: `mountX(parent)` makes its nodes once and gives the model paths it reads and its drawing). `HitsPage.js` mounts the components; `common/model.js` draws a component again when one of its paths changes. Shared pieces (`ScrollView`, `DropMenu`, `CheckBox`, `HitIcon`, `ShellPlate`) are components too; `common/` has only helpers without markup.
+
+The 3D hangar stays as the main page shows it: no other place for the vehicle, no other camera. `ui/hangar/scene.py` (`HangarScene`) is the page's while its lobby state is entered: the state opens it before the view loads and closes it when it is left, as the view closes about 0.5 s later; what the view asks for while it is closed changes nothing. While it is open:
+
+- the hangar shows the target of the chosen hit (`HitRow.target_vehicle_descriptor`), and no vehicle when the target is not known and without a chosen hit: no hits shown (no battle, none in the battle, none through the filter) (`vehicle.py`): as the client's preview vehicle (`g_currentPreviewVehicle`) with its modules of the battle and the client's empty outfit with the national emblems, without marks of excellence on the gun (the client would draw the player's own ones of the vehicle type: while a vehicle of a battle is shown, `HangarVehicleAppearance._getThisVehicleDossierInsigniaRank` gives none, and it is put back before the hangar's own vehicle loads again; a method another mod put over it meanwhile stays); a maps training dummy as the vehicle it copies, with its default modules; nothing else of the hit yet;
+- the camera is free and still (`camera.py`): no collisions and pitch limits of ±1.5 rad, so it looks from under the vehicle; the client's idle flight and parallax off (`FORCE_DISABLE_IDLE_PARALAX_MOVEMENT`); set again when the client sets the camera up (`onCameraSwitched`, `onVehicleChanged`); choosing a hit does not move it. Closing the scene puts back the pitch limits, the camera into them, the collisions, the idle flight, the hangar's own vehicle;
+- the page's mouse over the scene (`SceneInput`, under the other components) goes to the camera like on the client's pages (`SpaceInteractionPresenter`): drags and wheel steps to `onMoveSpace`, which fires `LOBBY_VIEW_MOUSE_MOVE`, and `onMouseOver3dScene`.
 
 Tools, run with `.venv\Scripts\python.exe`:
 
