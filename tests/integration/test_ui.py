@@ -172,11 +172,37 @@ def test_the_page_shows_the_chosen_hit_in_the_hangar(app, client):
         {'dx': 3.0, 'dy': -2.0, 'dz': 0.0}]
 
 
+def test_the_page_shows_the_chosen_overlay_on_the_vehicle_of_the_hit(app, client):
+    app.start()
+    client.play_battle()
+    page = open_page(client)
+    select = page.overlay_select.fields()
+    assert (select['title'], select['selectedId']) == ('Overlay type', 'penetration')
+    assert [item.fields() for item in select['items']] == [
+        {'id': 'no_armor', 'label': 'No overlay'}, {'id': 'nominal', 'label': 'Nominal armor'},
+        {'id': 'penetration', 'label': 'Penetration chance'}]
+    page.hits_panel.onHit({'index': 2})
+    page.overlay_select.onSelect({'id': 'nominal'})
+    client.run_callbacks()
+    assert page.overlay_select.fields()['selectedId'] == 'nominal'
+    page_state(client)._onExited()
+    preview_overlays = [game_object.overlays for game_object in client.hangar_space.game_objects]
+    assert preview_overlays == [[], [True, 'off', False, 'off'], []]
+    assert client.shell_params == [(1802, 3), (1034, 3)]
+
+
 def test_without_battles_the_hangar_is_empty(app, client):
     app.start()
     open_page(client)
     page_state(client)._onExited()
     assert client.hangar_space.loaded == [None, 'own']
+
+
+def test_escape_closes_the_page(app, client):
+    app.start()
+    page = open_page(client)
+    page.onClose()
+    assert sys.modules['gui.lobby_state_machine.states'].went_back == [PAGE_STATE]
 
 
 def test_the_page_turns_a_setting_over(app, client, game_folder):

@@ -31,6 +31,9 @@ _HIT_RESULTS = {
 _SHELL_TEXT = '#ingame_gui:damageLog/shellType/%s'
 _SHELL_NAME = '#item_types:shell/kinds/%s'
 _SETTINGS = '#settings:title'
+# The client's texts of the armor page's overlay types: the title of its menu, a type by its id.
+_OVERLAY_TITLE = '#armor_inspector:menu/header'
+_OVERLAY_NAME = '#armor_inspector:menu/%s'
 # A maps training dummy ('ussr:R72_T150_MapsTraining_Dummy_HT_2') is named by its class only;
 # the vehicle it copies ('ussr:R72_T150') has the name.
 _MAPS_TRAINING_MARK = '_MapsTraining_'
@@ -120,3 +123,14 @@ def shell_name(shell_kind):
 def settings_title():
     """Return the client's title of the settings."""
     return i18n.makeString(_SETTINGS)
+
+
+def overlay_title():
+    """Return the client's title of the armor page's overlay types."""
+    return i18n.makeString(_OVERLAY_TITLE)
+
+
+def overlay_name(overlay):
+    """Return the client's name of the armor page's overlay type (its id: 'no_armor',
+    'nominal', 'penetration')."""
+    return i18n.makeString(_OVERLAY_NAME % overlay)

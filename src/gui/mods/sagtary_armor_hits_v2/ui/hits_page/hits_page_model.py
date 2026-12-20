@@ -5,16 +5,17 @@ from frameworks.wulf import ViewModel
 
 from .battle_selector import BattleSelectorModel
 from .hits_panel import HitsPanelModel
+from .overlay_select import OverlaySelectModel
 from .scene import SceneModel
 from .settings_menu import SettingsMenuModel
 
 
 class HitsPageModel(ViewModel):
     """window.model of the page: model.battleSelector, model.hitsPanel, model.settingsMenu,
-    model.scene."""
+    model.scene, model.overlaySelect; the command onClose() of Escape without an open menu."""
 
     def __init__(self):
-        super(HitsPageModel, self).__init__(properties=4)
+        super(HitsPageModel, self).__init__(properties=5, commands=1)
 
     @property
     def battle_selector(self):
@@ -36,9 +37,16 @@ class HitsPageModel(ViewModel):
         """The 3D scene's view model."""
         return self._getViewModel(3)
 
+    @property
+    def overlay_select(self):
+        """The overlay select's view model."""
+        return self._getViewModel(4)
+
     def _initialize(self):
         super(HitsPageModel, self)._initialize()
         self._addViewModelProperty('battleSelector', BattleSelectorModel())
         self._addViewModelProperty('hitsPanel', HitsPanelModel())
         self._addViewModelProperty('settingsMenu', SettingsMenuModel())
         self._addViewModelProperty('scene', SceneModel())
+        self._addViewModelProperty('overlaySelect', OverlaySelectModel())
+        self.onClose = self._addCommand('onClose')

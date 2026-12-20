@@ -11,14 +11,18 @@ import types
 from collections import namedtuple
 from contextlib import contextmanager
 
+# The client's module of the armor page's penetration chance.
+PENETRATION_UTILS = 'gui.impl.lobby.vehicle_hub.sub_presenters.armor.penetration_utils'
 MODULES = ('ArenaType', 'Avatar', 'BattleReplay', 'BigWorld', 'CGF', 'CurrentVehicle', 'Math',
            'OwnVehicleBase', 'PlayerEvents', 'ResMgr', 'Vehicle', 'VehicleEffects',
-           'cgf_components', 'cgf_components.hangar_camera_manager', 'chat_shared', 'constants',
+           'cgf_components', 'cgf_components.armor_inspector_component',
+           'cgf_components.hangar_camera_manager', 'chat_shared', 'constants',
            'frameworks', 'frameworks.wulf', 'gui', 'gui.Scaleform', 'gui.Scaleform.framework',
            'gui.Scaleform.framework.entities', 'gui.Scaleform.framework.entities.View',
            'gui.app_loader', 'gui.app_loader.settings', 'gui.hangar_cameras',
            'gui.hangar_cameras.hangar_camera_common', 'gui.hangar_vehicle_appearance',
-           'gui.impl', 'gui.impl.backport', 'gui.impl.gen', 'gui.impl.pub',
+           'gui.impl', 'gui.impl.backport', 'gui.impl.gen',
+           PENETRATION_UTILS, 'gui.impl.pub',
            'gui.impl.pub.view_component',
            'gui.lobby_state_machine', 'gui.lobby_state_machine.states', 'gui.shared',
            'gui.shared.events', 'gun_rotation_shared', 'helpers', 'helpers.i18n', 'items',
@@ -45,6 +49,9 @@ VEHICLE_TYPES = ((5121, 'ussr:R04_T-34', 'T-34', 'mediumTank'),
                   'lightTank'),
                  (1585, 'usa:A01_T1_Cunningham', 'T1 Cunningham', 'lightTank'),
                  (1841, 'china:Ch_Test_SPG', 'Test SPG', 'SPG'))
+# The client's SHELL_TYPES_LIST: the shell kinds by their index.
+SHELL_TYPES_LIST = ('HOLLOW_CHARGE', 'HIGH_EXPLOSIVE', 'ARMOR_PIERCING', 'ARMOR_PIERCING_HE',
+                    'ARMOR_PIERCING_CR', 'SMOKE')
 # The shells the client knows: {compact descriptor: (kind, the index of SHELL_TYPES_LIST;
 # premium)}; 251 is a consumable.
 SHELLS = {1290: (2, False), 1546: (2, True), 1034: (1, False), 1802: (0, True)}
@@ -67,7 +74,11 @@ CLIENT_TEXTS = {'#event_boards:summary/result/win': 'Victory',
                 '#item_types:shell/kinds/ARMOR_PIERCING': 'Armor-piercing',
                 '#item_types:shell/kinds/HIGH_EXPLOSIVE': 'High-explosive',
                 '#item_types:shell/kinds/HOLLOW_CHARGE': 'HEAT',
-                '#settings:title': 'Settings'}
+                '#settings:title': 'Settings',
+                '#armor_inspector:menu/header': 'Overlay type',
+                '#armor_inspector:menu/no_armor': 'No overlay',
+                '#armor_inspector:menu/nominal': 'Nominal armor',
+                '#armor_inspector:menu/penetration': 'Penetration chance'}
 
 
 class Event(list):
@@ -398,6 +409,9 @@ class LobbyState(object):
     def goTo(cls, **params):
         sys.modules['gui.lobby_state_machine.states'].went_to.append(cls.STATE_ID)
 
+    def goBack(self):
+        sys.modules['gui.lobby_state_machine.states'].went_back.append(self.STATE_ID)
+
 
 class LobbyStateDescription(object):
     def __init__(self, title='', infos=()):
@@ -532,6 +546,12 @@ class HangarCameraSystem(object):
         self.moves.append(kwargs)
 
 
+def _set_shell_params(shot, spaceID):
+    # penetration_utils.setShellParamsFromVehicle: the shot set in the client's list, (its
+    # shell's compact descriptor, the space id).
+    sys.modules[PENETRATION_UTILS].shell_params.append((shot.shell.compactDescr, spaceID))
+
+
 def _player_marks(appearance):
     # The player's own marks of excellence of the vehicle type.
     return 3
@@ -544,21 +564,82 @@ class HangarVehicleAppearance(object):
     _getThisVehicleDossierInsigniaRank = _player_marks
 
 
+class ArmorInspectorComponent(object):
+    """cgf_components.armor_inspector_component.ArmorInspectorComponent: the armor overlay on a
+    hangar vehicle."""
+
+    def __init__(self):
+        self.showProbability = False
+
+
+class GameObject(object):
+    """CGF.GameObject of a hangar vehicle: its components by class; the overlays put on it in
+    order, showProbability of each one, 'off' when taken off."""
+
+    def __init__(self):
+        self.components = {}
+        self.overlays = []
+
+    def hasComponent(self, cls):
+        return cls in self.components
+
+    def assignComponent(self, component):
+        assert type(component) not in self.components
+        self.components[type(component)] = component
+        self.overlays.append(component.showProbability)
+
+    def findWrite(self, cls):
+        return self.components.get(cls)
+
+    def removeComponent(self, cls):
+        del self.components[cls]
+        self.overlays.append('off')
+
+
+class HangarVehicleEntity(object):
+    """The hangar space's vehicle entity: whether its model is loaded, the game object of its
+    appearance, a new one each load."""
+
+    def __init__(self):
+        self.isVehicleLoaded = True
+        self.appearance = FixedDict(gameObject=GameObject())
+
+
 class HangarSpace(object):
     """IHangarSpace: the vehicles it loaded in order: 'own', None (removed), ('preview', intCD,
-    compact descriptor or None, outfit); the marks on the gun of each one when it loaded."""
+    compact descriptor or None, outfit); the marks on the gun of each one when it loaded; the
+    vehicle entity, the game objects of all the vehicles loaded, the own one first."""
 
     def __init__(self):
         self.spaceID = 3
+        self.isModelLoaded = True
+        self.onVehicleChangeStarted = Event()
         self.onVehicleChanged = Event()
         self.onSpaceDestroy = Event()
         self.loaded = []
         self.marks = []
+        self.vehicle_entity = HangarVehicleEntity()
+        self.game_objects = [self.vehicle_entity.appearance.gameObject]
 
     def load(self, vehicle):
+        self.isModelLoaded = False
+        self.onVehicleChangeStarted()
         self.loaded.append(vehicle)
         self.marks.append(HangarVehicleAppearance()._getThisVehicleDossierInsigniaRank())
+        self.vehicle_entity.isVehicleLoaded = vehicle is not None
+        if vehicle is not None:
+            self.vehicle_entity.appearance = FixedDict(gameObject=GameObject())
+            self.game_objects.append(self.vehicle_entity.appearance.gameObject)
+        self.isModelLoaded = True
         self.onVehicleChanged()
+
+    def getVehicleEntity(self):
+        return self.vehicle_entity
+
+    @property
+    def game_object(self):
+        """The game object of the vehicle shown."""
+        return self.vehicle_entity.appearance.gameObject
 
     def removeVehicle(self):
         self.load(None)
@@ -703,6 +784,9 @@ def _install_ui(modules):
             'FORCE_DISABLE_IDLE_PARALAX_MOVEMENT':
                 'cameraRelatedEvents/forceDisableIdleParalaxMovement'})
     modules['cgf_components.hangar_camera_manager'].HangarCameraSystem = HangarCameraSystem
+    modules['cgf_components.armor_inspector_component'].ArmorInspectorComponent = (
+        ArmorInspectorComponent)
+    modules[PENETRATION_UTILS].setShellParamsFromVehicle = _set_shell_params
     modules['gui.hangar_vehicle_appearance'].HangarVehicleAppearance = HangarVehicleAppearance
     modules['CurrentVehicle'].g_currentPreviewVehicle = PreviewVehicle()
     modules['CurrentVehicle'].g_currentVehicle = CurrentVehicle()
@@ -757,6 +841,10 @@ class Client(object):
         big_world.serverTime = lambda: self.server_time
         self.camera = Camera()
         big_world.camera = lambda: self.camera
+        # The engine's callbacks waiting: {id: (seconds, function)}.
+        self.callbacks = {}
+        big_world.callback = self._add_callback
+        big_world.cancelCallback = self.callbacks.pop
         sys.modules['BattleReplay'].isPlaying = lambda: self.is_replay
         session = FixedDict(getArenaDP=lambda: ArenaDataProvider(self.platoons))
         self._set_up_lobby(session)
@@ -767,6 +855,17 @@ class Client(object):
         messenger_events = sys.modules['messenger.proto.events'].g_messengerEvents
         self.service_channel = messenger_events.serviceChannel
         self.service_channel.onChatMessageReceived = Event()
+
+    def _add_callback(self, seconds, function):
+        callback_id = max(self.callbacks or [0]) + 1
+        self.callbacks[callback_id] = (seconds, function)
+        return callback_id
+
+    def run_callbacks(self):
+        """The time of the callbacks waiting has come: the engine calls them."""
+        callbacks, self.callbacks = self.callbacks, {}
+        for callback_id in sorted(callbacks):
+            callbacks[callback_id][1]()
 
     @property
     def recorder(self):
@@ -804,6 +903,7 @@ class Client(object):
         del self.event_bus.handled[:]
         modules['gui.shared'].events = modules['gui.shared.events']
         modules['gui.lobby_state_machine.states'].went_to = []
+        modules['gui.lobby_state_machine.states'].went_back = []
         self.lobby_app = LobbyApp()
         self.entities_factory = EntitiesFactory()
         self._set_up_hangar(modules)
@@ -836,6 +936,8 @@ class Client(object):
             self.camera_system if space_id == self.hangar_space.spaceID else None)
         self.preview_vehicle = modules['CurrentVehicle'].g_currentPreviewVehicle
         self.preview_vehicle.item = None
+        # The shots the armor overlay's penetration chance was set for.
+        self.shell_params = modules[PENETRATION_UTILS].shell_params = []
         for vehicle in (self.preview_vehicle, modules['CurrentVehicle'].g_currentVehicle):
             vehicle.hangar_space = self.hangar_space
 
@@ -871,7 +973,8 @@ class Client(object):
 
         def shell(compact_descr):
             kind, is_gold = SHELLS[compact_descr]
-            return FixedDict(kindIdx=kind, isGold=is_gold, compactDescr=compact_descr)
+            return FixedDict(kind=SHELL_TYPES_LIST[kind], kindIdx=kind, isGold=is_gold,
+                             compactDescr=compact_descr)
 
         def vehicle_descr(compactDescr):
             shots = [FixedDict(shell=shell(cd)) for cd in GUN_SHELLS[compactDescr.encode('hex')]]

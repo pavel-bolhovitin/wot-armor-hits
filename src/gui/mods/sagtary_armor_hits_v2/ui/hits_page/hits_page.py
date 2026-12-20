@@ -9,11 +9,13 @@
   Entering it fires LOAD_VIEW for PAGE_ALIAS, and HitsPage loads the window (App.loadView), as the
   client's package business handlers do.
 - The state has no LobbyStateFlags.HANGAR flag, so the lobby shows the page header: the hangar
-  button, which closes the page, the page's title, the wallet.
+  button, which closes the page, the page's title, the wallet. Escape on the page without an open
+  menu closes it too: the state goes back to the one it was entered from (goBack).
 - The page supports the full screen mode (HitsPage.js): the lobby draws its header and footer over
   it, not as opaque bars around it. The page is transparent, so the hangar shows through it.
 - The 3D hangar (ui/hangar/scene.py) is the page's while the state is entered: the state opens
-  and closes it, the view shows the chosen hit in it and passes it the mouse.
+  and closes it, the view shows the chosen hit and the chosen armor overlay in it and passes it
+  the mouse.
 
 The window's setting, the state and its transition are put into the lobby app each time it
 initializes.
@@ -42,6 +44,7 @@ from ..texts import NAME
 from .battle_selector import BattleSelectorPresenter
 from .hits_page_model import HitsPageModel
 from .hits_panel import HitsPanelPresenter, HitsPanelSession
+from .overlay_select import OverlaySelectPresenter
 from .scene import ScenePresenter
 from .settings_menu import SettingsMenuPresenter
 
@@ -50,8 +53,8 @@ PAGE_ALIAS = 'sagtaryArmorHitsV2Page'
 
 
 class HitsPageView(ViewComponent):
-    """The page: the battle selector, the hits of the selected battle, the settings menu; the
-    chosen hit in the 3D scene."""
+    """The page: the battle selector, the hits of the selected battle, the settings menu, the
+    overlay select; the chosen hit and overlay in the 3D scene."""
 
     def __init__(self, repository, settings, items, session, scene):
         super(HitsPageView, self).__init__(R.mods.sagtary_armor_hits_v2.views.HitsPage(),
@@ -65,6 +68,8 @@ class HitsPageView(ViewComponent):
                                                                    self._show_battle)
         menu = self._settings_menu = SettingsMenuPresenter(model.settings_menu, settings,
                                                            hits_panel.show_settings)
+        overlay = self._overlay_select = OverlaySelectPresenter(model.overlay_select,
+                                                                scene_presenter.show_overlay)
         commands = (
             (model.battle_selector.onSelect, 'select a battle', selector.select),
             (model.hits_panel.onSideFilter, 'filter the sides', hits_panel.filter_side),
@@ -72,6 +77,8 @@ class HitsPageView(ViewComponent):
             (model.hits_panel.onHit, 'choose a hit', hits_panel.choose),
             (model.hits_panel.onStep, 'step through the hits', hits_panel.step),
             (model.settings_menu.onToggle, 'turn a setting over', menu.toggle),
+            (model.overlay_select.onSelect, 'choose an overlay', overlay.select),
+            (model.onClose, 'close the page', _close),
             (model.scene.onMoveSpace, 'move the camera', scene_presenter.move),
             (model.scene.onMouseOver3dScene, 'the mouse over the scene', scene_presenter.hover))
         # (command, handler): the client subscribes them while the view lives (_getEvents).
@@ -86,8 +93,10 @@ class HitsPageView(ViewComponent):
         error_boundary('HitsPage: show the battles', self._show)()
 
     def _show(self):
+        # The overlay after the hit: the hangar puts it on the hit's vehicle with the hit's shot.
         self._settings_menu.show()
         self._battle_selector.show(battle_list(self._repository.all()))
+        self._overlay_select.show()
 
     def _show_battle(self, arena_unique_id):
         battle = None if arena_unique_id is None else self._repository.get(arena_unique_id)
@@ -127,6 +136,12 @@ class HitsPageState(SFViewLobbyState):
     def _onExited(self):
         self._scene.close()
         super(HitsPageState, self)._onExited()
+
+
+def _close():
+    # The page's state goes back.
+    machine = dependency.instance(IAppLoader).getApp().stateMachine
+    machine.getStateByCls(HitsPageState).goBack()
 
 
 def _add_transition(machine):

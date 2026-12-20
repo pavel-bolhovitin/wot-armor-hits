@@ -3,41 +3,59 @@
 The page's lobby state opens it when it is entered and closes it when it is left: the page's view
 closes about 0.5 s later, and the main page would show the scene of the page meanwhile. The
 hangar stays as the main page shows it; while the scene is open its camera is free and still
-(camera.py) and it shows the vehicle the page asks for (vehicle.py), at first its own one.
-Closing it puts the camera and the hangar's own vehicle back. What the page asks for while the
+(camera.py), it shows the vehicle the page asks for (vehicle.py), at first its own one, and the
+armor overlay on it (armor.py), at first none. Closing it puts the camera back, takes the overlay
+off and shows the hangar's own vehicle again. What the page asks for while the
 scene is closed (its view after the state was left) changes nothing.
 """
 from __future__ import absolute_import, division, print_function
 
 from ...game.error_boundary import error_boundary
+from .armor import HangarArmor
 from .camera import HangarCamera
 from .vehicle import HangarVehicle
 
 
 class HangarScene(object):
-    """The hangar's camera and vehicle, the page's while the scene is open."""
+    """The hangar's camera, vehicle and armor overlay, the page's while the scene is open."""
 
     def __init__(self):
         self._camera = HangarCamera()
         self._vehicle = HangarVehicle()
+        self._armor = HangarArmor()
         self._is_open = False
 
     def open(self):
-        """Set the camera free and still."""
+        """Set the camera free and still, follow the vehicle with the armor overlay."""
         self._is_open = True
         self._camera.free()
+        self._armor.turn_on()
 
     def close(self):
-        """Put the camera and the hangar's own vehicle back, each one also when the other one
-        fails; the camera first, as it follows the vehicle's changes while it is free."""
+        """Put the camera back, take the overlay off, show the hangar's own vehicle, each one
+        also when another one fails; the camera and the overlay first, as they follow the
+        vehicle's changes while the scene is open."""
         self._is_open = False
         error_boundary('HangarScene: put the camera back', self._camera.restore)()
+        error_boundary('HangarScene: take the overlay off', self._armor.turn_off)()
         error_boundary('HangarScene: show the own vehicle', self._vehicle.show_own)()
 
     def show_vehicle(self, vehicle_descriptor):
         """Show the vehicle of the compact descriptor (hex); None: no vehicle."""
         if self._is_open:
             self._vehicle.show(vehicle_descriptor)
+
+    def show_overlay(self, overlay):
+        """Show the armor overlay type (one of armor.OVERLAYS) on the vehicle."""
+        if self._is_open:
+            self._armor.show(overlay)
+
+    def set_shot(self, vehicle_descriptor, shell_kind, is_gold):
+        """Set the shot of the overlay's penetration chance, the one of a hit: the attacker's
+        vehicle (compact descriptor, hex), the shell kind (a name of SHELL_TYPES_LIST), premium
+        or not; each one None when not known."""
+        if self._is_open:
+            self._armor.set_shot(vehicle_descriptor, shell_kind, is_gold)
 
     def move_camera(self, dx, dy, dz):
         """Turn the camera by the mouse's move (dx, dy in pixels) and zoom it (dz, wheel)."""

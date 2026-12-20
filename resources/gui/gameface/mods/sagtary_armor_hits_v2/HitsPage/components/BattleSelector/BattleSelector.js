@@ -5,6 +5,7 @@
 // Without battles the card shows only the empty title. The list is a scroll view.
 // Its styles are in BattleSelector.css.
 import { element, setImage, withChildren } from "../../common/dom.js";
+import { closeOnEscape } from "../../common/escape.js";
 import { arrayItems } from "../../common/model.js";
 import { isDragEnding, ScrollView } from "../ScrollView/ScrollView.js";
 
@@ -97,11 +98,7 @@ export function mountBattleSelector(parent) {
             setOpen(false);
         }
     });
-    document.addEventListener("keydown", (event) => {
-        if (event.keyCode === 27) {
-            setOpen(false);
-        }
-    });
+    closeOnEscape(isOpen, () => setOpen(false));
 
     function draw(model) {
         const battles = arrayItems(model.battles);

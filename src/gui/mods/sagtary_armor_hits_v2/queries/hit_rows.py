@@ -39,17 +39,18 @@ _ANY_LOG_SHELL_TYPE = tuple(sorted(set(sum(LOG_SHELL_TYPES.values(), ()))))
 class HitRow(Record, namedtuple('HitRow', (
         'hit_index', 'side', 'battle_time', 'result', 'damage', 'crits', 'shell_kind',
         'is_gold_shell', 'shell_mode', 'other_battle_player_id', 'other_name',
-        'other_vehicle_type_cd', 'attacker_vehicle_type_cd', 'target_vehicle_descriptor',
-        'is_friendly_fire'))):
+        'other_vehicle_type_cd', 'attacker_vehicle_type_cd', 'attacker_vehicle_descriptor',
+        'target_vehicle_descriptor', 'is_friendly_fire'))):
     """A hit as the page shows it: a row of the list, its vehicle in the hangar.
 
     hit_index: its index in battle.hits. battle_time: seconds since the battle began, None when
     the start is not known. crits: the modules and crew it damaged, None when not known.
     shell_kind: a name of SHELL_TYPES_LIST, None when not known. is_gold_shell: None when not
     known. shell_mode: STANDARD, CALIBRATED or None. other: the player that is not the recorder,
-    its vehicle type (intCD) None when not known. target_vehicle_descriptor: the compact
-    descriptor (hex) of the vehicle hit, None when not known. is_friendly_fire: a hit of a player
-    on its own team without damage.
+    its vehicle type (intCD) None when not known. attacker_vehicle_descriptor,
+    target_vehicle_descriptor: the compact descriptor (hex) of the attacker's vehicle and of the
+    vehicle hit, None when not known. is_friendly_fire: a hit of a player on its own team without
+    damage.
     """
 
     __slots__ = ()
@@ -87,8 +88,8 @@ def hit_rows(battle, items):
             other_name=names.get(other),
             other_vehicle_type_cd=_type_cd(other_vehicle),
             attacker_vehicle_type_cd=_type_cd(attacker_vehicle),
-            target_vehicle_descriptor=(None if target_vehicle is None
-                                       else target_vehicle.vehicle_descriptor),
+            attacker_vehicle_descriptor=_descriptor(attacker_vehicle),
+            target_vehicle_descriptor=_descriptor(target_vehicle),
             is_friendly_fire=(attacker_team is not None and hit.damage == 0
                               and attacker_team == teams.get(hit.target_battle_player_id))))
     times = [hit.server_time for hit in battle.hits]
@@ -106,6 +107,10 @@ def _vehicle(vehicles, battle_player_id, server_time):
 
 def _type_cd(vehicle):
     return None if vehicle is None else vehicle_type_cd(vehicle.vehicle_descriptor)
+
+
+def _descriptor(vehicle):
+    return None if vehicle is None else vehicle.vehicle_descriptor
 
 
 def _battle_time(battle, hit):

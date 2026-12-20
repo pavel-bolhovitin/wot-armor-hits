@@ -66,9 +66,9 @@ export function mountHitFilter(parent) {
     const sides = element("div", "hitFilter__group");
     const results = element("div", "hitFilter__group");
     const root = withChildren(element("div", "hitFilter"), [button]);
-    const setOpen = (open) => root.classList.toggle("hitFilter__open", open);
-    root.appendChild(dropMenu("hitFilter__menu", [sides, results], root, () => setOpen(false)));
-    button.addEventListener("click", () => setOpen(!root.classList.contains("hitFilter__open")));
+    const { menu, isOpen, setOpen } = dropMenu("hitFilter__menu", [sides, results], root, "hitFilter__open");
+    root.appendChild(menu);
+    button.addEventListener("click", () => setOpen(!isOpen()));
     parent.appendChild(root);
 
     function draw(model) {

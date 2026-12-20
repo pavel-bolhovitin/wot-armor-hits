@@ -1,0 +1,103 @@
+/* Overlay select (OverlaySelect.js): the button in the scene bar, its menu above it. The button is
+   text and icons only, no frame: the hover brightens it, the accent while the menu is open. Its
+   width does not change with the chosen type: a long name is cut. */
+.overlaySelect {
+    position: relative;
+    flex-shrink: 0;
+}
+
+.overlaySelect__button {
+    display: flex;
+    align-items: center;
+    width: 220rem;
+    height: 44rem;
+    padding: 0 14rem;
+    box-sizing: border-box;
+    font-size: 14rem;
+    color: var(--color-general-primary);
+    cursor: pointer;
+}
+
+.overlaySelect__button:hover {
+    color: #ffffff;
+}
+
+.overlaySelect__open .overlaySelect__button {
+    color: #f2c47e;
+}
+
+/* The mod's layers icon (version 1's). */
+.overlaySelect__icon {
+    width: 18rem;
+    height: 18rem;
+    flex-shrink: 0;
+    margin-right: 8rem;
+    background: url(img://gui/maps/sagtary_armor_hits/scene/layers.png) no-repeat center/contain;
+    opacity: 0.7;
+}
+
+.overlaySelect__button:hover .overlaySelect__icon,
+.overlaySelect__open .overlaySelect__icon {
+    opacity: 1;
+}
+
+.overlaySelect__selected {
+    flex-grow: 1;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* The arrow of the menu: the client's arrow of the armor page, up while the menu is open. */
+.overlaySelect__caret {
+    width: 10rem;
+    height: 10rem;
+    flex-shrink: 0;
+    margin-left: 8rem;
+    background: url(img://gui/maps/icons/lobby/armor_inspector/arrow.png) no-repeat center;
+    background-size: 9rem 6rem;
+    opacity: 0.7;
+}
+
+.overlaySelect__open .overlaySelect__caret {
+    transform: rotate(-180deg);
+}
+
+/* The menu above the button, a drop-down menu (components/DropMenu/); shown while open. */
+.overlaySelect__menu {
+    display: none;
+    position: absolute;
+    bottom: 48rem;
+    left: 0;
+    z-index: 10;
+    width: 260rem;
+    padding: 10rem 0 6rem;
+}
+
+.overlaySelect__open .overlaySelect__menu {
+    display: block;
+}
+
+.overlaySelect__title {
+    padding: 0 14rem 8rem;
+    font-size: 13rem;
+    font-weight: bold;
+    color: var(--color-general-primary);
+}
+
+.overlaySelect__label {
+    min-width: 0;
+    font-size: 14rem;
+    line-height: 17rem;
+    white-space: nowrap;
+    color: var(--color-general-secondary);
+}
+
+.overlaySelect__item:hover .overlaySelect__label {
+    color: var(--color-general-primary);
+}
+
+.overlaySelect__itemChosen .overlaySelect__label {
+    color: #f2c47e;
+}

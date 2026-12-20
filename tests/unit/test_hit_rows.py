@@ -29,14 +29,16 @@ def test_a_hit_on_the_recorder():
         'crits': None, 'shell_kind': 'ARMOR_PIERCING', 'is_gold_shell': False,
         'shell_mode': None, 'other_battle_player_id': ENEMY, 'other_name': 'Enemy',
         'other_vehicle_type_cd': 1297, 'attacker_vehicle_type_cd': 1297,
-        'target_vehicle_descriptor': HEAVY, 'is_friendly_fire': False}
+        'attacker_vehicle_descriptor': MEDIUM, 'target_vehicle_descriptor': HEAVY,
+        'is_friendly_fire': False}
 
 
 def test_a_hit_by_the_recorder():
     hit = row(shot(161.5, target=ENEMY, attacker=RECORDER))
     assert (hit.side, hit.other_battle_player_id, hit.other_name, hit.other_vehicle_type_cd,
-            hit.attacker_vehicle_type_cd, hit.target_vehicle_descriptor, hit.crits) == (
-        DEALT, ENEMY, 'Enemy', 1297, 5121, MEDIUM, 0)
+            hit.attacker_vehicle_type_cd, hit.attacker_vehicle_descriptor,
+            hit.target_vehicle_descriptor, hit.crits) == (
+        DEALT, ENEMY, 'Enemy', 1297, 5121, HEAVY, MEDIUM, 0)
 
 
 def test_the_hits_in_time_order():
@@ -155,3 +157,9 @@ def test_an_explosion_event_of_any_shell_tells_premium():
     hit = row(explosion(161.5), event(161.6, RECEIVED_DAMAGE, value=60, shell_type=LOG_HE_MODERN,
                                       is_gold=1))
     assert hit.is_gold_shell is True
+
+
+def test_the_attackers_vehicle_at_the_hit():
+    made = battle(shot(90.0), shot(161.5))
+    made.vehicles.append(Vehicle(ENEMY, 150.0, LIGHT, 1650))
+    assert [hit.attacker_vehicle_descriptor for hit in hit_rows(made, ITEMS)] == [None, LIGHT]

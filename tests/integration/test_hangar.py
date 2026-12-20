@@ -197,3 +197,110 @@ def test_the_vehicle_back_also_when_the_camera_fails(client, scene, caplog, monk
     assert client.hangar_space.loaded[-1] == 'own'
     assert [record.getMessage() for record in caplog.records] == [
         'HangarScene: put the camera back failed']
+
+
+def overlays(client):
+    """The armor overlays put on each vehicle's game object, the own one first: showProbability
+    of each one, 'off' when taken off."""
+    return [game_object.overlays for game_object in client.hangar_space.game_objects]
+
+
+def test_the_armor_overlay_on_the_vehicle_of_a_hit(client, scene):
+    scene.open()
+    scene.show_vehicle(MEDIUM)
+    scene.set_shot(HEAVY, 'ARMOR_PIERCING', True)
+    scene.show_overlay('penetration')
+    scene.show_vehicle(HEAVY)
+    assert overlays(client) == [[], [True, 'off'], [True]]
+    assert client.shell_params == [(1546, 3)]
+
+
+def test_another_overlay_after_the_old_one_has_gone(client, scene):
+    scene.open()
+    scene.show_vehicle(MEDIUM)
+    scene.set_shot(HEAVY, 'HIGH_EXPLOSIVE', None)
+    scene.show_overlay('nominal')
+    scene.show_overlay('nominal')
+    scene.show_overlay('penetration')
+    assert client.hangar_space.game_object.overlays == [False, 'off']
+    client.run_callbacks()
+    scene.show_overlay('no_armor')
+    client.run_callbacks()
+    assert client.hangar_space.game_object.overlays == [False, 'off', True, 'off']
+    assert client.callbacks == {}
+
+
+def test_the_shot_of_a_hit(client, scene):
+    scene.open()
+    for shot in ((HEAVY, 'ARMOR_PIERCING', None), (HEAVY, 'ARMOR_PIERCING', True),
+                 (HEAVY, 'ARMOR_PIERCING', False), (HEAVY, 'HIGH_EXPLOSIVE', False),
+                 (HEAVY, 'HIGH_EXPLOSIVE', False), (MEDIUM, 'HIGH_EXPLOSIVE', False)):
+        scene.set_shot(*shot)
+    assert client.shell_params == [(1290, 3), (1546, 3), (1290, 3), (1034, 3), (1034, 3)]
+
+
+def test_the_penetration_chance_without_a_shot_is_the_nominal_armor(client, scene):
+    scene.open()
+    scene.show_vehicle(MEDIUM)
+    scene.show_overlay('penetration')
+    scene.set_shot(MEDIUM, 'HOLLOW_CHARGE', None)
+    client.run_callbacks()
+    for shot in ((MEDIUM, 'HOLLOW_CHARGE', False), (None, 'ARMOR_PIERCING', False),
+                 (MEDIUM, None, None)):
+        scene.set_shot(*shot)
+        client.run_callbacks()
+    assert client.hangar_space.game_object.overlays == [False, 'off', True, 'off', False]
+    assert client.shell_params == [(1802, 3)]
+
+
+def test_no_overlay_without_a_vehicle(client, scene):
+    scene.open()
+    scene.show_overlay('nominal')
+    scene.show_vehicle(None)
+    scene.show_vehicle(MEDIUM)
+    assert overlays(client) == [[False, 'off'], [False]]
+
+
+def test_the_overlay_off_when_the_scene_closes(client, scene):
+    scene.open()
+    scene.show_vehicle(MEDIUM)
+    scene.set_shot(HEAVY, 'ARMOR_PIERCING', False)
+    scene.show_overlay('penetration')
+    scene.show_overlay('nominal')
+    scene.close()
+    assert client.callbacks == {}
+    scene.open()
+    scene.show_vehicle(MEDIUM)
+    scene.set_shot(HEAVY, 'ARMOR_PIERCING', False)
+    assert overlays(client) == [[], [True, 'off'], [], []]
+    assert client.shell_params == [(1290, 3), (1290, 3)]
+    assert (client.hangar_space.onVehicleChangeStarted, client.hangar_space.onSpaceDestroy) != (
+        [], [])
+    scene.close()
+    assert (client.hangar_space.onVehicleChangeStarted, client.hangar_space.onSpaceDestroy) == (
+        [], [])
+
+
+def test_the_overlay_gone_with_the_hangar_space(client, scene):
+    scene.open()
+    scene.show_vehicle(MEDIUM)
+    scene.show_overlay('nominal')
+    scene.show_overlay('no_armor')
+    client.hangar_space.onSpaceDestroy()
+    client.hangar_space.spaceID = None
+    scene.set_shot(HEAVY, 'ARMOR_PIERCING', False)
+    scene.close()
+    assert (overlays(client), client.callbacks) == ([[], [False, 'off'], []], {})
+    assert client.shell_params == []
+
+
+def test_closed_it_shows_no_overlay(client, scene):
+    scene.show_overlay('nominal')
+    scene.set_shot(HEAVY, 'ARMOR_PIERCING', False)
+    assert (overlays(client), client.shell_params) == ([[]], [])
+
+
+def test_not_an_overlay_type(client, scene):
+    scene.open()
+    with pytest.raises(ValueError):
+        scene.show_overlay('thickness')

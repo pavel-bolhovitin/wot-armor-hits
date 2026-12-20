@@ -46,6 +46,21 @@ body {
     pointer-events: none;
 }
 
+/* The scene bar at the bottom, in the middle of the screen, as the hangar's vehicle: the scene's
+   components in a row on one plate, the overlay select first; it grows to both sides with each
+   one. */
+.hitsPage__sceneBar {
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    background-color: rgba(14, 16, 18, 0.78);
+    pointer-events: auto;
+}
+
 /* The left column: the battle selector at its top, the hits panel under it down to the bottom. */
 .hitsPage__left {
     position: absolute;

@@ -28,9 +28,9 @@ export function mountSettingsButton(parent) {
     const title = element("div", "settingsButton__title");
     const items = element("div", "settingsButton__items");
     const root = withChildren(element("div", "settingsButton"), [element("div", "settingsButton__icon")]);
-    const setOpen = (open) => root.classList.toggle("settingsButton__open", open);
-    root.appendChild(dropMenu("settingsButton__menu", [title, items], root, () => setOpen(false)));
-    root.addEventListener("click", () => setOpen(!root.classList.contains("settingsButton__open")));
+    const { menu, isOpen, setOpen } = dropMenu("settingsButton__menu", [title, items], root, "settingsButton__open");
+    root.appendChild(menu);
+    root.addEventListener("click", () => setOpen(!isOpen()));
     parent.appendChild(root);
 
     function draw(model) {
