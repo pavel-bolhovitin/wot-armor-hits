@@ -95,10 +95,12 @@ def compile_scripts(tmp_dir):
 
 
 def read_resources():
-    # {package path: content}.
+    # {package path: content}. The sources of the pictures (*_source.webp) are not for the game.
     resources = {}
     if os.path.isdir(RESOURCES_DIR):
         for relative in files_under(RESOURCES_DIR):
+            if relative.endswith('_source.webp'):
+                continue
             with open(os.path.join(RESOURCES_DIR, relative), 'rb') as f:
                 resources[PACKAGE_RESOURCES_DIR + relative] = f.read()
     return resources

@@ -49,7 +49,7 @@ def test_the_entry_of_the_mods_list(app, client):
     entry = client.mods_list.entries['sagtary_armor_hits_v2']
     assert (entry['name'], entry['description'], entry['icon']) == (
         u'Armor Hits v2', u'Попадания по вам и ваши попадания в бою',
-        'gui/maps/sagtary_armor_hits/icon.png')
+        'gui/maps/sagtary_armor_hits/icon_v2.png')
     assert list(client.footer('LobbyFooter').children) == ['menu']
     entry['callback']()
     assert client.went_to == [PAGE_STATE]
