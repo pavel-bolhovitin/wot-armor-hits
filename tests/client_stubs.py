@@ -14,8 +14,11 @@ from contextlib import contextmanager
 
 # The client's module of the armor page's penetration chance.
 PENETRATION_UTILS = 'gui.impl.lobby.vehicle_hub.sub_presenters.armor.penetration_utils'
+# Its modules of the armor tooltip.
+ARMOR_TOOLTIP = 'gui.impl.lobby.vehicle_hub.sub_presenters.armor.armor_tooltip'
+ARMOR_UTILS = 'gui.impl.lobby.vehicle_hub.sub_presenters.armor.utils'
 MODULES = ('ArenaType', 'Avatar', 'BattleReplay', 'BigWorld', 'CGF', 'CurrentVehicle', 'Math',
-           'DebugDrawer',
+           'DebugDrawer', 'GUI',
            'OwnVehicleBase', 'PlayerEvents', 'ResMgr', 'Vehicle', 'VehicleEffects',
            'cgf_components', 'cgf_components.armor_inspector_component',
            'cgf_components.hangar_camera_manager', 'chat_shared', 'constants',
@@ -25,7 +28,7 @@ MODULES = ('ArenaType', 'Avatar', 'BattleReplay', 'BigWorld', 'CGF', 'CurrentVeh
            'gui.app_loader', 'gui.app_loader.settings', 'gui.hangar_cameras',
            'gui.hangar_cameras.hangar_camera_common', 'gui.hangar_vehicle_appearance',
            'gui.impl', 'gui.impl.backport', 'gui.impl.gen',
-           PENETRATION_UTILS, 'gui.impl.pub',
+           PENETRATION_UTILS, ARMOR_TOOLTIP, ARMOR_UTILS, 'gui.impl.pub',
            'gui.impl.pub.view_component',
            'gui.lobby_state_machine', 'gui.lobby_state_machine.states', 'gui.shared',
            'gui.shared.events', 'gui.shared.notifications', 'gun_rotation_shared', 'helpers',
@@ -34,7 +37,8 @@ MODULES = ('ArenaType', 'Avatar', 'BattleReplay', 'BigWorld', 'CGF', 'CurrentVeh
            'skeletons.gui', 'skeletons.gui.app_loader', 'skeletons.gui.battle_session',
            'skeletons.gui.customization', 'skeletons.gui.game_control', 'skeletons.gui.impl',
            'skeletons.gui.shared',
-           'skeletons.gui.shared.utils')
+           'skeletons.gui.shared.utils', 'skeletons.account_helpers',
+           'skeletons.account_helpers.settings_core')
 # The modules ui/ imports by name when it starts: the footers of the hangars, the optional mods.
 FOOTERS = (
     ('gui.impl.lobby.page.lobby_footer', 'LobbyFooter'),
@@ -664,6 +668,52 @@ def _set_shell_params(shot, spaceID):
     # penetration_utils.setShellParamsFromVehicle: the shot set in the client's list, (its
     # shell's compact descriptor, the space id).
     sys.modules[PENETRATION_UTILS].shell_params.append((shot.shell.compactDescr, spaceID))
+    return 'shell params %d' % shot.shell.compactDescr
+
+
+class ArmorTooltipWindow(object):
+    """armor_tooltip.ArmorTooltipWindow: the client's armor tooltip; what was done with it in
+    order: ('move', x, y), ('update', overlay type, shell params, collisions), 'load',
+    'destroy'."""
+
+    def __init__(self, vehicleEntity):
+        self.entity = vehicleEntity
+        self.onStatusChanged = Event()
+        self.done = []
+        sys.modules[ARMOR_TOOLTIP].windows.append(self)
+
+    def move(self, x, y):
+        self.done.append(('move', x, y))
+
+    def update(self, currentMode, shellParams, collisions):
+        self.done.append(('update', currentMode, shellParams, collisions))
+
+    def load(self):
+        self.done.append('load')
+
+    def destroy(self):
+        self.done.append('destroy')
+        self.onStatusChanged(5)
+
+
+class Mouse(object):
+    """The mouse: GUI.mcursor(); the vehicle under it (BigWorld.target()), the materials of the
+    armor its ray meets there, None for a collision without one; the armor cursor on or off."""
+
+    def __init__(self):
+        self.inWindow = True
+        self.inFocus = True
+        self.pixels = (640, 361)
+        self.target = None
+        self.materials = ['hull']
+        self.has_armor_cursor = False
+
+    def set_armor_cursor(self, is_on):
+        self.has_armor_cursor = is_on
+
+    def collisions(self, entity):
+        """armor utils.getCollisionsAtCursor."""
+        return [FixedDict(matInfo=material) for material in self.materials]
 
 
 def _player_marks(appearance):
@@ -804,6 +854,13 @@ class HangarSpace(object):
         self.onVehicleChangeStarted = Event()
         self.onVehicleChanged = Event()
         self.onSpaceDestroy = Event()
+        self.onNotifyCursorOver3dScene = Event()
+        self.onMouseEnter = Event()
+        self.onMouseExit = Event()
+        self.isCursorOver3DScene = False
+        # The client's hangar space; who has the vehicle selectable.
+        self.space = object()
+        self.selectable_locks = []
         self.loaded = []
         self.marks = []
         self.vehicle_entity = HangarVehicleEntity()
@@ -825,6 +882,12 @@ class HangarSpace(object):
 
     def getVehicleEntity(self):
         return self.vehicle_entity
+
+    def lockVehicleSelectable(self, consumer):
+        self.selectable_locks.append(consumer)
+
+    def unlockVehicleSelectable(self, consumer):
+        self.selectable_locks.remove(consumer)
 
     @property
     def game_object(self):
@@ -1003,6 +1066,7 @@ def _install_ui(modules):
     modules['frameworks.wulf'].Array = ModelArray
     modules['frameworks.wulf'].WindowFlags = FixedDict(WINDOW=1)
     modules['frameworks.wulf'].WindowLayer = FixedDict(SUB_VIEW=3)
+    modules['frameworks.wulf'].WindowStatus = FixedDict(LOADED=3, DESTROYED=5)
     modules['gui.impl.gen'].R = Resource()
     modules['gui.impl.pub'].WindowImpl = WindowImpl
     modules['gui.impl.pub.view_component'].ViewComponent = ViewComponent
@@ -1029,6 +1093,12 @@ def _install_ui(modules):
     modules['cgf_components.armor_inspector_component'].ArmorInspectorComponent = (
         ArmorInspectorComponent)
     modules[PENETRATION_UTILS].setShellParamsFromVehicle = _set_shell_params
+    modules[ARMOR_TOOLTIP].ArmorTooltipWindow = ArmorTooltipWindow
+    # Taken by name when a module of the mod is imported: they ask the client's mouse.
+    modules[ARMOR_UTILS].getCollisionsAtCursor = (
+        lambda entity: modules[ARMOR_UTILS].mouse.collisions(entity))
+    modules[ARMOR_UTILS].getCursorPositionInPixels = lambda: modules[ARMOR_UTILS].mouse.pixels
+    modules['gui'].g_mouseEventHandlers = set()
     messages = modules['gui.SystemMessages']
     messages.SM_TYPE = FixedDict(Information='information')
     messages.pushMessage = _push_message
@@ -1041,7 +1111,8 @@ def _install_ui(modules):
                       'skeletons.gui.shared.utils.IHangarSpace',
                       'skeletons.gui.shared.IItemsCache',
                       'skeletons.gui.game_control.IExternalLinksController',
-                      'skeletons.gui.customization.ICustomizationService'):
+                      'skeletons.gui.customization.ICustomizationService',
+                      'skeletons.account_helpers.settings_core.ISettingsCore'):
         module, _, name = interface.rpartition('.')
         setattr(modules[module], name, type(name, (object,), {}))
     for module, name in FOOTERS:
@@ -1165,6 +1236,8 @@ class Client(object):
             modules['skeletons.gui.impl'].IGuiLoader: FixedDict(
                 entitiesFactory=self.entities_factory),
             modules['skeletons.gui.shared.utils'].IHangarSpace: self.hangar_space,
+            modules['skeletons.account_helpers.settings_core'].ISettingsCore: FixedDict(
+                interfaceScale=FixedDict(get=lambda: self.interface_scale)),
             modules['skeletons.gui.shared'].IItemsCache: FixedDict(items=FixedDict(
                 getItemByCD=lambda type_cd: FixedDict(descriptor=FixedDict(
                     makeCompactDescr=lambda: 'default %d' % type_cd)))),
@@ -1191,6 +1264,15 @@ class Client(object):
         self.preview_vehicle.item = None
         # The shots the armor overlay's penetration chance was set for.
         self.shell_params = modules[PENETRATION_UTILS].shell_params = []
+        # The mouse, the interface's scale, the armor tooltip's windows made, in order.
+        self.mouse = modules[ARMOR_UTILS].mouse = Mouse()
+        self.interface_scale = 1
+        self.mouse_handlers = modules['gui'].g_mouseEventHandlers
+        self.mouse_handlers.clear()
+        modules['GUI'].mcursor = lambda: self.mouse
+        modules['GUI'].switchArmorInspectorCursor = self.mouse.set_armor_cursor
+        modules['BigWorld'].target = lambda: self.mouse.target
+        self.armor_tooltips = modules[ARMOR_TOOLTIP].windows = []
         # The client's messages, (text, type, priority).
         self.messages = modules['gui.SystemMessages'].messages = []
         for vehicle in (self.preview_vehicle, modules['CurrentVehicle'].g_currentVehicle):

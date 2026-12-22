@@ -4,16 +4,17 @@ The page's lobby state opens it when it is entered and closes it when it is left
 closes about 0.5 s later, and the main page would show the scene of the page meanwhile. The
 hangar stays as the main page shows it; while the scene is open its camera is free and still
 (camera.py), it shows the vehicle the page asks for (vehicle.py), at first its own one, the
-armor overlay on it (armor.py), at first none, and the chosen hit on it (shot.py): its way and
-the camera's view of it. Closing it puts the camera back, takes the overlay and the way off and
-shows the hangar's own vehicle again. What the page asks for while the scene is closed (its view
-after the state was left) changes nothing. The shooter view stays on or off while the client
-runs.
+armor overlay on it (armor.py), at first none, the armor under the mouse in a tooltip
+(armor_tooltip.py), and the chosen hit on it (shot.py): its way and the camera's view of it.
+Closing it puts the camera back, takes the overlay, the tooltip and the way off and shows the
+hangar's own vehicle again. What the page asks for while the scene is closed (its view after the
+state was left) changes nothing. The shooter view stays on or off while the client runs.
 """
 from __future__ import absolute_import, division, print_function
 
 from ...game.error_boundary import error_boundary
 from .armor import HangarArmor
+from .armor_tooltip import HangarArmorTooltip
 from .camera import HangarCamera
 from .shot import HangarShot
 from .vehicle import HangarVehicle
@@ -27,6 +28,7 @@ class HangarScene(object):
         self._camera = HangarCamera()
         self._vehicle = HangarVehicle()
         self._armor = HangarArmor()
+        self._armor_tooltip = HangarArmorTooltip(self._armor)
         self._shot = HangarShot(self._camera)
         self._is_open = False
 
@@ -36,19 +38,21 @@ class HangarScene(object):
         return self._shot.is_shooter_view
 
     def open(self):
-        """Set the camera free and still, follow the vehicle with the armor overlay and the
-        hit."""
+        """Set the camera free and still, follow the vehicle with the armor overlay, its tooltip
+        and the hit."""
         self._is_open = True
         self._camera.free()
         self._armor.turn_on()
+        self._armor_tooltip.turn_on()
         self._shot.open()
 
     def close(self):
-        """Put the camera back, take the overlay and the way off, show the hangar's own vehicle,
-        each one also when another one fails; the camera, the overlay and the way first, as they
-        follow the vehicle's changes while the scene is open."""
+        """Put the camera back, take the overlay, its tooltip and the way off, show the hangar's
+        own vehicle, each one also when another one fails; the vehicle last, as the others follow
+        its changes while the scene is open."""
         self._is_open = False
         error_boundary('HangarScene: put the camera back', self._camera.restore)()
+        error_boundary('HangarScene: take the tooltip off', self._armor_tooltip.turn_off)()
         error_boundary('HangarScene: take the overlay off', self._armor.turn_off)()
         error_boundary('HangarScene: take the way off', self._shot.close)()
         error_boundary('HangarScene: show the own vehicle', self._vehicle.show_own)()

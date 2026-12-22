@@ -57,6 +57,9 @@ class HangarArmor(object):
         # The shot of the penetration chance and what it was found by.
         self._shot = None
         self._shot_key = (None, None, None)
+        # The client's parameters of the shot's shell (penetration_utils.ShellParams), None
+        # without a shot.
+        self.shell_params = None
         # The game object the component is on.
         self._game_object = None
         self._callback_id = None
@@ -65,6 +68,14 @@ class HangarArmor(object):
         self._on_changed = error_boundary('HangarArmor: put the overlay on', self._put_on)
         self._on_space_destroy = error_boundary('HangarArmor: forget the overlay', self._forget)
         self._on_delay = error_boundary('HangarArmor: put the overlay on', self._put_on_later)
+
+    @property
+    def shown_overlay(self):
+        """The overlay type the vehicle shows: the penetration chance without a shot is the
+        nominal armor."""
+        if self._overlay == Overlay.PENETRATION and self._shot is None:
+            return Overlay.NOMINAL
+        return self._overlay
 
     def turn_on(self):
         """Follow the hangar's vehicle."""
@@ -83,6 +94,7 @@ class HangarArmor(object):
         self._overlay = Overlay.NO_ARMOR
         self._shot = None
         self._shot_key = (None, None, None)
+        self.shell_params = None
 
     def show(self, overlay):
         """Show the overlay type (one of Overlay.ALL)."""
@@ -108,8 +120,9 @@ class HangarArmor(object):
 
     def _set_shell(self):
         hangar_space = dependency.instance(IHangarSpace)
+        self.shell_params = None
         if self._shot is not None and hangar_space.spaceID is not None:
-            setShellParamsFromVehicle(self._shot, hangar_space.spaceID)
+            self.shell_params = setShellParamsFromVehicle(self._shot, hangar_space.spaceID)
 
     def _show_again(self):
         # Another overlay on the vehicle: the old one off, the new one later.
@@ -134,8 +147,7 @@ class HangarArmor(object):
         game_object = entity.appearance.gameObject
         if not game_object.hasComponent(ArmorInspectorComponent):
             component = ArmorInspectorComponent()
-            component.showProbability = (self._overlay == Overlay.PENETRATION
-                                         and self._shot is not None)
+            component.showProbability = self.shown_overlay == Overlay.PENETRATION
             game_object.assignComponent(component)
         self._game_object = game_object
 
