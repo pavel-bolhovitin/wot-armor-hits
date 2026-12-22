@@ -2,6 +2,7 @@
 // on the recorder and by the recorder, in one list in time order. The header: the filter
 // (components/HitFilter/); the chosen hit's place among the shown ones and the arrows that step
 // through them, up to the one above, down to the one below (onStep). The list: components/HitList/.
+// The minimap is mounted at its bottom by the page (components/Minimap/).
 // The presenter fills the model again on every click. Hidden without a battle.
 // Its styles are in HitsPanel.css.
 import { element, withChildren } from "../../common/dom.js";
@@ -9,8 +10,8 @@ import { arrayItems } from "../../common/model.js";
 import { mountHitFilter } from "../HitFilter/HitFilter.js";
 import { mountHitList } from "../HitList/HitList.js";
 
-// Makes the panel at the end of parent, once; gives the paths of the model it reads and its
-// drawing.
+// Makes the panel at the end of parent, once; gives its node, the paths of the model it reads
+// and its drawing.
 export function mountHitsPanel(parent) {
     const filterBox = element("div", "hitsPanel__filterBox");
     const position = element("div", "hitsPanel__position");
@@ -41,6 +42,7 @@ export function mountHitsPanel(parent) {
     }
 
     return {
+        root,
         paths: ["hitsPanel", "hitsPanel.sides", "hitsPanel.results", "hitsPanel.hits"],
         draw: (model) => draw(model.hitsPanel),
     };

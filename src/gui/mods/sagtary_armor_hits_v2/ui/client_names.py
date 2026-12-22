@@ -5,12 +5,19 @@ The battles are of this client, so it has them all: a missing one is an error.
 from __future__ import absolute_import, division, print_function
 
 import ArenaType
+import ResMgr
 from gui.impl import backport
 from helpers import i18n
 from items import vehicles
 
 # The map's picture, 100 x 60, by the map's folder.
 _MAP_IMAGE = 'img://gui/maps/icons/map/small/%s.png'
+# The map seen from above, 300 x 300, by the map's folder, and the gameplay's own one, which the
+# client's lobby minimap takes first (MinimapLobby).
+_MINIMAP_IMAGE = 'gui/maps/icons/map/%s.png'
+_GAMEPLAY_MINIMAP_IMAGE = 'gui/maps/icons/map/%s/%s.png'
+# The client's title of the minimap (its group in the game settings).
+_MINIMAP_TITLE = '#settings:game/fieldset/headerMinimap'
 # The client's texts of the results (the event boards' summary, without "!"); R.strings does not
 # declare them.
 _RESULTS = {
@@ -52,6 +59,29 @@ def map_name(arena_type_id):
 def map_image(arena_type_id):
     """Return the small picture of the map (the client's arenaTypeID)."""
     return _MAP_IMAGE % ArenaType.g_cache[arena_type_id].geometryName
+
+
+def minimap_image(arena_type_id):
+    """Return the picture of the map (the client's arenaTypeID) seen from above; '' when the
+    client has none, as for some maps of events."""
+    arena_type = ArenaType.g_cache[arena_type_id]
+    for path in (_GAMEPLAY_MINIMAP_IMAGE % (arena_type.gameplayName, arena_type.geometryName),
+                 _MINIMAP_IMAGE % arena_type.geometryName):
+        if ResMgr.isFile(path):
+            return 'img://' + path
+    return ''
+
+
+def map_bounding_box(arena_type_id):
+    """Return ((min x, min z), (max x, max z)), in the world, of the map's picture seen from
+    above (the client's arenaTypeID)."""
+    bottom_left, upper_right = ArenaType.g_cache[arena_type_id].boundingBox
+    return (bottom_left.x, bottom_left.y), (upper_right.x, upper_right.y)
+
+
+def minimap_title():
+    """Return the client's title of the minimap."""
+    return i18n.makeString(_MINIMAP_TITLE)
 
 
 def _original_type(type_cd):

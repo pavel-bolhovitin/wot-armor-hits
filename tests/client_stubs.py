@@ -70,6 +70,12 @@ CONSUMABLE = 251
 # premium armor piercing shell, MEDIUM a standard armor piercing and a high explosive one.
 GUN_SHELLS = {'011401': (1290, 1546, 1034), '110501': (1290, 1034, 1802),
               '210601': (1290,), '310701': (1034,)}
+# The icons of the battle atlas: {name: (x, y, width, height)}.
+ATLAS = {'%s_%s' % (class_tag, side): (100 * column, 1000 + 50 * row, 40, 50)
+         for column, class_tag in enumerate(
+             ('lightTank', 'mediumTank', 'heavyTank', 'AT-SPG', 'SPG'))
+         for row, side in enumerate(('ally_green', 'enemy_red', 'squadman_gold'))}
+ATLAS['PersonalArrowEntry'] = (3883, 227, 188, 226)
 CLIENT_TEXTS = {'#event_boards:summary/result/win': 'Victory',
                 '#event_boards:summary/result/loss': 'Defeat',
                 '#event_boards:summary/result/draw': 'Draw',
@@ -85,6 +91,7 @@ CLIENT_TEXTS = {'#event_boards:summary/result/win': 'Victory',
                 '#item_types:shell/kinds/HIGH_EXPLOSIVE': 'High-explosive',
                 '#item_types:shell/kinds/HOLLOW_CHARGE': 'HEAT',
                 '#settings:title': 'Settings',
+                '#settings:game/fieldset/headerMinimap': 'Minimap',
                 '#settings:colorSettings/view/resetBtn': 'Reset',
                 '#armor_inspector:menu/header': 'Overlay type',
                 '#armor_inspector:menu/no_armor': 'No overlay',
@@ -425,6 +432,16 @@ class ModelArray(list):
         pass
 
 
+def atlas_items():
+    """The items of the battle atlas's file (ResMgr.DataSection), the names with spaces round."""
+    items = []
+    for name, place in ATLAS.items():
+        numbers = dict(zip(('x', 'y', 'width', 'height'), place))
+        items.append(FixedDict(readString=lambda _, name=name: ' %s ' % name,
+                               readInt=numbers.__getitem__))
+    return items
+
+
 class ViewModel(object):
     """frameworks.wulf.ViewModel: the values of the properties by their index."""
 
@@ -441,7 +458,7 @@ class ViewModel(object):
         self.values.append(value)
 
     _addStringProperty = _addArrayProperty = _addViewModelProperty = _addProperty
-    _addBoolProperty = _addNumberProperty = _addProperty
+    _addBoolProperty = _addNumberProperty = _addRealProperty = _addProperty
 
     def _addCommand(self, name):
         return Event()
@@ -449,7 +466,7 @@ class ViewModel(object):
     def _setString(self, index, value):
         self.values[index] = value
 
-    _setBool = _setNumber = _setString
+    _setBool = _setNumber = _setReal = _setString
 
     def _getArray(self, index):
         return self.values[index]
@@ -1214,9 +1231,12 @@ class Client(object):
 
     def _set_up_lobby(self, session):
         modules = sys.modules
-        # The game's resources: the files of the optional mods installed.
-        self.resources = set()
+        # The game's resources: the pictures of a map, the files of the optional mods installed.
+        self.resources = {'gui/maps/icons/map/99_poland.png'}
         modules['ResMgr'].isFile = lambda path: path in self.resources
+        modules['ResMgr'].openSection = {
+            'gui/flash/atlases/battleAtlas.xml': FixedDict(values=atlas_items)}.__getitem__
+        modules['ResMgr'].purge = lambda path, is_recursive: None
         self.language = 'en'
         self.event_bus = modules['gui.shared'].g_eventBus
         self.event_bus.listeners.clear()
@@ -1282,7 +1302,9 @@ class Client(object):
     def _set_up_names(modules):
         # The client's caches: the maps, the vehicles, the texts; the dates in UTC.
         modules['ArenaType'].g_cache = {
-            1245: FixedDict(name='Murovanka', geometryName='99_poland')}
+            1245: FixedDict(name='Murovanka', geometryName='99_poland', gameplayName='ctf',
+                            boundingBox=(FixedDict(x=-500.0, y=-400.0),
+                                         FixedDict(x=500.0, y=600.0)))}
         types = [FixedDict(name=name, shortUserString=short, compactDescr=type_cd,
                            vehicle_class=vehicle_class)
                  for type_cd, name, short, vehicle_class in VEHICLE_TYPES]

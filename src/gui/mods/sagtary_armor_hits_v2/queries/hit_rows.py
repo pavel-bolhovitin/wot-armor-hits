@@ -41,7 +41,7 @@ class HitRow(Record, namedtuple('HitRow', (
         'hit_index', 'side', 'battle_time', 'result', 'damage', 'crits', 'shell_kind',
         'is_gold_shell', 'shell_mode', 'other_battle_player_id', 'other_name',
         'other_vehicle_type_cd', 'attacker_vehicle_type_cd', 'attacker_vehicle_descriptor',
-        'target_vehicle_descriptor', 'is_friendly_fire', 'scene'))):
+        'target_vehicle_descriptor', 'is_friendly_fire', 'hit_dir_yaw', 'scene'))):
     """A hit as the page shows it: a row of the list, its vehicle in the hangar.
 
     hit_index: its index in battle.hits. battle_time: seconds since the battle began, None when
@@ -51,7 +51,9 @@ class HitRow(Record, namedtuple('HitRow', (
     its vehicle type (intCD) None when not known. attacker_vehicle_descriptor,
     target_vehicle_descriptor: the compact descriptor (hex) of the attacker's vehicle and of the
     vehicle hit, None when not known. is_friendly_fire: a hit of a player on its own team without
-    damage. scene: what the 3D scene shows of it (queries.hit_scene.HitScene).
+    damage. hit_dir_yaw: radians of the shell's heading in the world, from the hit indicator of a
+    hit on the recorder; None without one. scene: what the 3D scene shows of it
+    (queries.hit_scene.HitScene).
     """
 
     __slots__ = ()
@@ -93,6 +95,8 @@ def hit_rows(battle, items):
             target_vehicle_descriptor=_descriptor(target_vehicle),
             is_friendly_fire=(attacker_team is not None and hit.damage == 0
                               and attacker_team == teams.get(hit.target_battle_player_id)),
+            hit_dir_yaw=(None if records.hit_direction is None
+                         else records.hit_direction.hit_dir_yaw),
             scene=hit_scene(battle, hit, () if attacker_vehicle is None else items.gun_shells(
                 attacker_vehicle.vehicle_descriptor))))
     times = [hit.server_time for hit in battle.hits]

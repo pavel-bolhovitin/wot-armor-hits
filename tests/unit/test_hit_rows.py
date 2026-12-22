@@ -30,7 +30,7 @@ def test_a_hit_on_the_recorder():
         'shell_mode': None, 'other_battle_player_id': ENEMY, 'other_name': 'Enemy',
         'other_vehicle_type_cd': 1297, 'attacker_vehicle_type_cd': 1297,
         'attacker_vehicle_descriptor': MEDIUM, 'target_vehicle_descriptor': HEAVY,
-        'is_friendly_fire': False, 'scene': hit.scene}
+        'is_friendly_fire': False, 'hit_dir_yaw': None, 'scene': hit.scene}
     assert hit.scene.points[0].part_index == 1
 
 
@@ -62,6 +62,10 @@ def test_the_result_of_a_hit_without_damage_by_its_last_point():
     assert result((point(effect=3),)) == BLOCKED
     assert result((None,)) == BLOCKED
     assert row(explosion(161.5, damage=0)).result == BLOCKED
+
+
+def test_the_shells_heading_by_the_direction_of_the_hit():
+    assert row(shot(161.5), direction(161.5)).hit_dir_yaw == -1.8
 
 
 def test_the_crits_of_a_hit_on_the_recorder_by_its_direction():

@@ -1,5 +1,6 @@
 /* Hits panel under the battle selector (HitsPanel.js): the header (the filter, the chosen hit's
-   position), the list down to the bottom of the column. It is the filter menu's positioned box. */
+   position), the list and the minimap (components/Minimap/) down to the bottom of the
+   column. It is the filter menu's positioned box. */
 .hitsPanel {
     display: none;
     position: relative;

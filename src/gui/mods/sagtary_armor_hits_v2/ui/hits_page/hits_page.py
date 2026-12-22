@@ -39,12 +39,14 @@ from skeletons.gui.impl import IGuiLoader
 
 from ...game.error_boundary import error_boundary
 from ...queries.battle_list import battle_list
+from ..battle_atlas import BattleAtlas
 from ..hangar.scene import HangarScene
 from ..texts import NAME
 from .battle_selector import BattleSelectorPresenter
 from .camera_buttons import CameraButtonsPresenter
 from .hits_page_model import HitsPageModel
 from .hits_panel import HitsPanelPresenter, HitsPanelSession
+from .minimap import MinimapPresenter
 from .overlay_select import OverlaySelectPresenter
 from .scene import ScenePresenter
 from .settings_menu import SettingsMenuPresenter
@@ -55,16 +57,20 @@ PAGE_ALIAS = 'sagtaryArmorHitsV2Page'
 
 class HitsPageView(ViewComponent):
     """The page: the battle selector, the hits of the selected battle, the settings menu, the
-    overlay select, the camera buttons; the chosen hit and overlay in the 3D scene."""
+    overlay select, the camera buttons; the chosen hit and overlay in the 3D scene, the chosen
+    hit on the minimap."""
 
-    def __init__(self, repository, settings, items, session, scene, files):
+    def __init__(self, repository, settings, items, session, scene, files, atlas):
         super(HitsPageView, self).__init__(R.mods.sagtary_armor_hits_v2.views.HitsPage(),
                                            HitsPageModel)
         self._repository = repository
+        # The selected battle, None without one.
+        self._battle = None
         model = self.getViewModel()
-        scene_presenter = ScenePresenter(scene)
+        scene_presenter = self._scene_presenter = ScenePresenter(scene)
+        self._minimap = MinimapPresenter(model.minimap, atlas)
         hits_panel = self._hits_panel = HitsPanelPresenter(model.hits_panel, session, settings,
-                                                           items, scene_presenter.show_hit)
+                                                           items, self._show_hit)
         selector = self._battle_selector = BattleSelectorPresenter(model.battle_selector,
                                                                    self._show_battle)
         menu = self._settings_menu = SettingsMenuPresenter(
@@ -112,9 +118,15 @@ class HitsPageView(ViewComponent):
         self._battle_selector.show(battle_list(self._repository.all()))
 
     def _show_battle(self, arena_unique_id):
-        battle = None if arena_unique_id is None else self._repository.get(arena_unique_id)
-        self._hits_panel.show(battle)
+        self._battle = (None if arena_unique_id is None
+                        else self._repository.get(arena_unique_id))
+        self._hits_panel.show(self._battle)
         self._settings_menu.set_battle(arena_unique_id)
+
+    def _show_hit(self, row):
+        # The panel's chosen hit (queries.hit_rows.HitRow), None without one.
+        self._scene_presenter.show_hit(row)
+        self._minimap.show(self._battle, row)
 
 
 class HitsPageWindow(WindowImpl):
@@ -122,9 +134,11 @@ class HitsPageWindow(WindowImpl):
     factory has an argument settings of its own (the view's setting): the mod's settings come as
     mod_settings."""
 
-    def __init__(self, layer, repository, mod_settings, items, session, scene, files, **kwargs):
+    def __init__(self, layer, repository, mod_settings, items, session, scene, files, atlas,
+                 **kwargs):
         super(HitsPageWindow, self).__init__(
-            content=HitsPageView(repository, mod_settings, items, session, scene, files),
+            content=HitsPageView(repository, mod_settings, items, session, scene, files,
+                                 atlas),
             wndFlags=WindowFlags.WINDOW, layer=layer)
 
 
@@ -168,7 +182,7 @@ class HitsPage(object):
     settings: the settings the page shows and changes (storage.json_settings.JsonSettings). items:
     services.interfaces.VehicleItems. files: services.saved_battles.BattleFiles, the settings
     menu's actions on the battle files. What the page keeps while the client runs (its filter, the
-    3D hangar's state) is made here, once.
+    3D hangar's state, the battle atlas) is made here, once.
     """
 
     def __init__(self, repository, settings, items, files):
@@ -178,6 +192,7 @@ class HitsPage(object):
         self._files = files
         self._session = HitsPanelSession()
         self._scene = HangarScene()
+        self._atlas = BattleAtlas()
         # (event, listener, scope)
         self._listeners = (
             (events.AppLifeCycleEvent.INITIALIZING,
@@ -221,7 +236,7 @@ class HitsPage(object):
         app = dependency.instance(IAppLoader).getApp()
         app.loadView(event.loadParams, ctx=event.ctx, repository=self._repository,
                      mod_settings=self._settings, items=self._items, session=self._session,
-                     scene=self._scene, files=self._files)
+                     scene=self._scene, files=self._files, atlas=self._atlas)
 
     def _add_state(self, machine):
         machine.addState(HitsPageState(self._scene))

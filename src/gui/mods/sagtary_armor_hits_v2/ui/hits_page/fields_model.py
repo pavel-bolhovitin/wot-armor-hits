@@ -6,7 +6,8 @@ from frameworks.wulf import ViewModel
 
 class FieldsModel(ViewModel):
     """A view model of the fields of FIELDS: ((name, default), ...) in order, as the page reads
-    them. The default's type is the field's: a flag (bool), a number (int) or a text."""
+    them. The default's type is the field's: a flag (bool), a whole number (int), a
+    number (float) or a text."""
 
     FIELDS = ()
 
@@ -23,6 +24,8 @@ class FieldsModel(ViewModel):
                 self._setBool(index, value)
             elif isinstance(default, int):
                 self._setNumber(index, value)
+            elif isinstance(default, float):
+                self._setReal(index, value)
             else:
                 self._setString(index, value)
 
@@ -33,5 +36,7 @@ class FieldsModel(ViewModel):
                 self._addBoolProperty(name, default)
             elif isinstance(default, int):
                 self._addNumberProperty(name, default)
+            elif isinstance(default, float):
+                self._addRealProperty(name, default)
             else:
                 self._addStringProperty(name, default)

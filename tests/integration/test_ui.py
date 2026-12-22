@@ -172,6 +172,21 @@ def test_the_page_shows_the_chosen_hit_in_the_hangar(app, client):
         {'dx': 3.0, 'dy': -2.0, 'dz': 0.0}]
 
 
+def test_the_page_shows_the_chosen_hit_on_the_minimap(app, client):
+    app.start()
+    page = open_page(client)
+    assert page.minimap.fields()['image'] == ''
+    client.play_battle()
+    page = open_page(client)
+    minimap = page.minimap.fields()
+    assert minimap['image'] == 'img://gui/maps/icons/map/99_poland.png'
+    assert [vehicle.fields()['side'] for vehicle in minimap['vehicles']][-2:] == [
+        'enemy', 'recorder']
+    page.hits_panel.onSideFilter({'id': 'received'})
+    page.hits_panel.onResultFilter({'id': 'ricochet'})
+    assert (page.hits_panel.fields()['hits'], minimap['vehicles']) == ([], [])
+
+
 def test_the_page_shows_the_chosen_overlay_on_the_vehicle_of_the_hit(app, client, game_folder):
     app.start()
     client.play_battle()

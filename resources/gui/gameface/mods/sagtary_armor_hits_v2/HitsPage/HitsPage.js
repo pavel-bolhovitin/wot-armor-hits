@@ -7,6 +7,7 @@ import { observeModel } from "./common/model.js";
 import { mountBattleSelector } from "./components/BattleSelector/BattleSelector.js";
 import { mountCameraButtons } from "./components/CameraButtons/CameraButtons.js";
 import { mountHitsPanel } from "./components/HitsPanel/HitsPanel.js";
+import { mountMinimap } from "./components/Minimap/Minimap.js";
 import { mountOverlaySelect } from "./components/OverlaySelect/OverlaySelect.js";
 import { mountSceneInput } from "./components/SceneInput/SceneInput.js";
 import { mountSettingsButton } from "./components/SettingsButton/SettingsButton.js";
@@ -25,16 +26,19 @@ function applyExternalPaddings() {
 }
 
 // The mouse over the 3D scene under everything; the left column: the battle selector, the hits
-// panel under it; the settings right of the selector; the scene bar at the bottom: the overlay
-// select, the camera buttons after it, left to right.
+// panel under it with the minimap at its bottom; the settings right of the selector; the scene bar
+// at the bottom: the overlay select, the camera buttons after it, left to right.
 const page = document.querySelector(".hitsPage");
 const content = document.querySelector(".hitsPage__content");
 const left = document.querySelector(".hitsPage__left");
 const sceneBar = document.querySelector(".hitsPage__sceneBar");
+const battleSelector = mountBattleSelector(left);
+const hitsPanel = mountHitsPanel(left);
 const components = [
     mountSceneInput(page),
-    mountBattleSelector(left),
-    mountHitsPanel(left),
+    battleSelector,
+    hitsPanel,
+    mountMinimap(hitsPanel.root),
     mountSettingsButton(content),
     mountOverlaySelect(sceneBar),
     mountCameraButtons(sceneBar),

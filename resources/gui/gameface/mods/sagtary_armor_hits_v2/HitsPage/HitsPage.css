@@ -40,9 +40,9 @@ body {
 .hitsPage__content {
     position: absolute;
     top: calc(var(--external-padding-top) + 12rem);
-    right: 32rem;
+    right: 24rem;
     bottom: var(--external-padding-bottom);
-    left: 32rem;
+    left: 24rem;
     pointer-events: none;
 }
 

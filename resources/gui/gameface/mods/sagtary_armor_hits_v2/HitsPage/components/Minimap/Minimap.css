@@ -1,0 +1,174 @@
+/* Minimap at the bottom of the hits panel (Minimap.js), on the panel's background. It shares the
+   height under the panel's header equally with the hits list (the same flex, HitList.css), up to
+   its square map: the header (28rem) and the map as high as the panel is wide inside its frame
+   (440rem less 2rem). With little height it gets lower, down to its header. */
+.minimap {
+    display: none;
+    flex-direction: column;
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 112rem;
+    min-height: 28rem;
+    max-height: 466rem;
+}
+
+.minimap__visible {
+    display: flex;
+}
+
+/* Folded, only the header: the list takes the rest. */
+.minimap__folded {
+    flex-grow: 0;
+    flex-basis: auto;
+}
+
+/* The header: the title at the left, the arrow at the right, down while the map is there. */
+.minimap__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+    height: 28rem;
+    padding: 0 12rem;
+    border-top: 1rem solid rgba(255, 255, 255, 0.1);
+    cursor: pointer;
+}
+
+.minimap__header:hover {
+    background-color: rgba(255, 255, 255, 0.04);
+}
+
+.minimap__title {
+    font-size: 14rem;
+    color: var(--color-general-secondary);
+}
+
+.minimap__arrow {
+    width: 9rem;
+    height: 6rem;
+    background: url(img://gui/maps/icons/lobby/armor_inspector/arrow.png) no-repeat center/contain;
+}
+
+.minimap__folded .minimap__arrow {
+    transform: rotate(-180deg);
+}
+
+/* The room under the header, the map's square in its middle. */
+.minimap__room {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    min-height: 0;
+}
+
+.minimap__folded .minimap__room {
+    display: none;
+}
+
+/* The map: the client's picture over the whole square, its side set by Minimap.js. */
+.minimap__square {
+    position: relative;
+    flex-shrink: 0;
+    overflow: hidden;
+    background-repeat: no-repeat;
+    background-size: 100% 100%;
+}
+
+/* A mark on the map: its place, size, scale and turn are set by Minimap.js. */
+.minimap__mark {
+    position: absolute;
+    background-repeat: no-repeat;
+}
+
+/* The gun's heading: a corner in the color of the vehicle's side. */
+.minimap__corner__recorder {
+    background-image: url(img://gui/maps/sagtary_armor_hits/minimap/turret_player.png);
+}
+
+.minimap__corner__squadman {
+    background-image: url(img://gui/maps/sagtary_armor_hits/minimap/turret_squadman.png);
+}
+
+.minimap__corner__ally {
+    background-image: url(img://gui/maps/sagtary_armor_hits/minimap/turret_ally.png);
+}
+
+.minimap__corner__enemy {
+    background-image: url(img://gui/maps/sagtary_armor_hits/minimap/turret_enemy.png);
+}
+
+/* The shot's line from its start, turned about it by Minimap.js: green by the recorder, red on the
+   recorder, as the hits list's sides; a ray fades out to its end. */
+.minimap__line {
+    position: absolute;
+    height: 2rem;
+    margin-top: -1rem;
+    transform-origin: 0 50%;
+}
+
+.minimap__line__dealt {
+    background: rgb(123, 236, 55);
+}
+
+.minimap__line__received {
+    background: rgb(245, 40, 26);
+}
+
+.minimap__line__dealt.minimap__line__ray {
+    background: linear-gradient(to right, rgb(123, 236, 55), rgba(123, 236, 55, 0));
+}
+
+.minimap__line__received.minimap__line__ray {
+    background: linear-gradient(to right, rgb(245, 40, 26), rgba(245, 40, 26, 0));
+}
+
+/* A vehicle of an unknown class: a square, its middle on the vehicle's place, in the client's
+   color of the side (gui_colors.xml). */
+.minimap__plain {
+    position: absolute;
+    width: 6rem;
+    height: 6rem;
+    margin-left: -3rem;
+    margin-top: -3rem;
+}
+
+.minimap__plain__squadman {
+    background-color: rgb(255, 185, 100);
+}
+
+.minimap__plain__ally {
+    background-color: rgb(123, 236, 55);
+}
+
+.minimap__plain__enemy {
+    background-color: rgb(245, 8, 0);
+}
+
+/* The vehicle's name, its middle at the height of the vehicle's place, in the color of the side on
+   a dark plate, readable on any map and over the names under it; the enemies' red is lighter than their
+   icons', the client's one is too dark for small text. */
+.minimap__name {
+    position: absolute;
+    height: 12rem;
+    margin-top: -6rem;
+    padding: 0 2rem;
+    background-color: rgba(14, 16, 18, 0.7);
+    font-size: 11rem;
+    line-height: 12rem;
+    white-space: nowrap;
+}
+
+.minimap__name__squadman {
+    color: rgb(255, 185, 100);
+}
+
+.minimap__name__ally {
+    color: rgb(123, 236, 55);
+}
+
+.minimap__name__enemy {
+    color: rgb(255, 96, 84);
+}
