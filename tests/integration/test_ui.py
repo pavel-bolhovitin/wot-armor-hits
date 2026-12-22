@@ -192,6 +192,30 @@ def test_the_page_shows_the_chosen_overlay_on_the_vehicle_of_the_hit(app, client
     assert client.shell_params == [(1802, 3), (1034, 3)]
 
 
+def test_the_camera_buttons(app, client):
+    app.start()
+    client.play_battle()
+    page = open_page(client)
+    buttons = page.camera_buttons
+    assert buttons.fields() == {'isShooterView': False, 'shooterViewLabel': 'Shooter view',
+                                'resetLabel': 'Reset'}
+    client.run_callbacks()
+    flights = [move for move in client.camera_system.moves if 'targetPos' in move]
+    assert len(flights) == 1
+    # The sight's dot, a ball at a position, only in the shooter view.
+    assert not [shape for shape in client.drawn if 'position' in shape.set]
+    buttons.onShooterView()
+    assert buttons.fields()['isShooterView'] is True
+    buttons.onResetCamera()
+    client.run_callbacks()
+    flights = [move for move in client.camera_system.moves if 'targetPos' in move]
+    assert len(flights) == 3 and flights[1] == flights[2] != flights[0]
+    assert len([shape for shape in client.drawn if 'position' in shape.set]) == 1
+    page_state(client)._onExited()
+    assert client.callbacks == {}
+    assert open_page(client).camera_buttons.fields()['isShooterView'] is True
+
+
 def test_the_page_opens_with_the_overlay_chosen_before(app, client, game_folder):
     game_folder.join(config.SETTINGS_PATH).write('{"armor_overlay": "no_armor"}', ensure=True)
     app.start()

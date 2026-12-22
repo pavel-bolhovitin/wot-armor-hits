@@ -42,6 +42,7 @@ from ...queries.battle_list import battle_list
 from ..hangar.scene import HangarScene
 from ..texts import NAME
 from .battle_selector import BattleSelectorPresenter
+from .camera_buttons import CameraButtonsPresenter
 from .hits_page_model import HitsPageModel
 from .hits_panel import HitsPanelPresenter, HitsPanelSession
 from .overlay_select import OverlaySelectPresenter
@@ -54,7 +55,7 @@ PAGE_ALIAS = 'sagtaryArmorHitsV2Page'
 
 class HitsPageView(ViewComponent):
     """The page: the battle selector, the hits of the selected battle, the settings menu, the
-    overlay select; the chosen hit and overlay in the 3D scene."""
+    overlay select, the camera buttons; the chosen hit and overlay in the 3D scene."""
 
     def __init__(self, repository, settings, items, session, scene, files):
         super(HitsPageView, self).__init__(R.mods.sagtary_armor_hits_v2.views.HitsPage(),
@@ -70,6 +71,7 @@ class HitsPageView(ViewComponent):
             model.settings_menu, settings, files, hits_panel.show_settings, self._show_battles)
         overlay = self._overlay_select = OverlaySelectPresenter(
             model.overlay_select, settings, scene_presenter.show_overlay)
+        camera = self._camera_buttons = CameraButtonsPresenter(model.camera_buttons, scene)
         commands = (
             (model.battle_selector.onSelect, 'select a battle', selector.select),
             (model.hits_panel.onSideFilter, 'filter the sides', hits_panel.filter_side),
@@ -82,6 +84,9 @@ class HitsPageView(ViewComponent):
             (model.settings_menu.onDelete, 'delete the battles', menu.delete_battles),
             (model.settings_menu.onOpenModPage, 'open the mod page', menu.open_mod_page),
             (model.overlay_select.onSelect, 'choose an overlay', overlay.select),
+            (model.camera_buttons.onShooterView, 'turn the shooter view over',
+             camera.toggle_shooter_view),
+            (model.camera_buttons.onResetCamera, 'reset the camera', camera.reset_camera),
             (model.onClose, 'close the page', _close),
             (model.scene.onMoveSpace, 'move the camera', scene_presenter.move),
             (model.scene.onMouseOver3dScene, 'the mouse over the scene', scene_presenter.hover))
@@ -101,6 +106,7 @@ class HitsPageView(ViewComponent):
         self._settings_menu.show()
         self._show_battles()
         self._overlay_select.show()
+        self._camera_buttons.show()
 
     def _show_battles(self):
         self._battle_selector.show(battle_list(self._repository.all()))

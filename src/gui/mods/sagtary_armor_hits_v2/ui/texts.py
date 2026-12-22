@@ -705,6 +705,33 @@ _TEXTS = {
         'tr': u'Mod sayfasını aç',
         'uk': u'Відкрити сторінку моду',
     },
+    # The shooter view's toggle in the scene bar: the camera looks along the hit's shell.
+    'shooter_view': {
+        'en': u'Shooter view',
+        'ru': u'Вид стрелка',
+        'bg': u'Изглед на стрелеца',
+        'cs': u'Pohled střelce',
+        'da': u'Skyttens udsyn',
+        'de': u'Schützensicht',
+        'el': u'Οπτική σκοπευτή',
+        'es': u'Vista del tirador',
+        'fi': u'Ampujan näkymä',
+        'fr': u'Vue du tireur',
+        'hr': u'Pogled strijelca',
+        'hu': u'Lövő nézete',
+        'it': u'Vista del tiratore',
+        'lt': u'Šaulio vaizdas',
+        'lv': u'Šāvēja skats',
+        'nl': u'Schutterszicht',
+        'no': u'Skytterens utsyn',
+        'pl': u'Widok strzelca',
+        'pt': u'Vista do atirador',
+        'ro': u'Vederea trăgătorului',
+        'sr': u'Pogled strelca',
+        'sv': u'Skyttens vy',
+        'tr': u'Atıcı görünümü',
+        'uk': u'Вид стрільця',
+    },
 }
 
 

@@ -19,6 +19,11 @@ The camera system sets all that again when it sets a camera up (onCameraSwitched
 1 found the pitch limits set again when the vehicle changes (onVehicleChanged): so it is set again
 then. The camera system's own camera (one a hangar space) is the engine's current one while the
 system does not fly between two cameras (isCameraSwitching).
+
+The chosen hit's view (fly_to): the camera flies in _FLIGHT seconds round a point, the hit's,
+from a direction (HangarCameraSystem.moveCamera); the mouse then turns it round that point.
+fly_back flies it back round the vehicle, as the hangar has it (resetCameraTarget); restore puts
+it back at once.
 """
 from __future__ import absolute_import, division, print_function
 
@@ -38,6 +43,8 @@ from ...game.error_boundary import error_boundary
 _FREE_PITCH = (-1.5, 1.5)
 # The camera system's mouse params (_MouseMoveParams), private.
 _MOUSE_PARAMS = '_HangarCameraSystem__mouseMoveParams'
+# Seconds of the camera's flight to a view.
+_FLIGHT = 0.5
 
 
 def _turn_idle_off(is_off):
@@ -57,6 +64,8 @@ class HangarCamera(object):
         self._pitch = None
         # The camera system's own camera, its collisions off.
         self._camera = None
+        # The camera flew round another point than the vehicle (fly_to).
+        self._is_moved = False
         self._on_changed = error_boundary('HangarCamera: set the camera again', self._set_again)
         self._on_space_destroy = error_boundary('HangarCamera: forget the camera', self._forget)
 
@@ -78,15 +87,34 @@ class HangarCamera(object):
         hangar_space.onSpaceDestroy -= self._on_space_destroy
         hangar_space.onVehicleChanged -= self._on_changed
         _turn_idle_off(False)
-        system, camera = self._system, self._camera
+        system, camera, is_moved = self._system, self._camera, self._is_moved
         self._forget()
         if system is not None:
+            if is_moved:
+                system.resetCameraTarget(duration=0)
             self._mouse_params(system).pitchConstraints = self._pitch
             if not system.isCameraSwitching():
                 # moveCamera keeps the pitch within the limits.
                 system.moveCamera(pitch=Math.Matrix(BigWorld.camera().source).pitch)
         if camera is not None:
             _set_collisions(camera, True)
+
+    def fly_to(self, target, yaw, pitch, distance):
+        """Fly the camera round the target (Math.Vector3), looking from the yaw and the pitch
+        (radians, within the free pitch limits), distance meters away."""
+        if self._system is None:
+            return
+        low, high = _FREE_PITCH
+        self._system.moveCamera(targetPos=target, yaw=yaw, pitch=min(max(pitch, low), high),
+                                distance=distance, duration=_FLIGHT)
+        self._is_moved = True
+
+    def fly_back(self):
+        """Fly the camera back round the vehicle, as the hangar has it."""
+        if self._system is None or not self._is_moved:
+            return
+        self._system.resetCameraTarget(duration=_FLIGHT)
+        self._is_moved = False
 
     @staticmethod
     def move(dx, dy, dz):
@@ -124,6 +152,7 @@ class HangarCamera(object):
     def _forget(self, *args):
         # The camera system and its camera go with the hangar space.
         system, self._system, self._camera = self._system, None, None
+        self._is_moved = False
         if system is not None:
             system.onCameraSwitched -= self._on_changed
 

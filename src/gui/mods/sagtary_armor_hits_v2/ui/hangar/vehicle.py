@@ -79,6 +79,9 @@ class HangarVehicle(object):
         self._shown = _OWN
         # The last compact descriptor shown.
         self._last = None
+        # The vehicle type (intCD) the hangar shows for the battle's vehicle shown; None for
+        # the hangar's own vehicle and for none.
+        self.shown_type_cd = None
         self._marks = _MarksOnGun()
 
     def show(self, vehicle_descriptor):
@@ -87,6 +90,7 @@ class HangarVehicle(object):
             if self._shown != _NONE:
                 dependency.instance(IHangarSpace).removeVehicle()
                 self._shown = _NONE
+                self.shown_type_cd = None
         elif vehicle_descriptor != self._shown:
             self._select(vehicle_descriptor)
             self._shown = self._last = vehicle_descriptor
@@ -101,12 +105,14 @@ class HangarVehicle(object):
         else:
             g_currentVehicle.refreshModel()
         self._shown = _OWN
+        self.shown_type_cd = None
 
     def _select(self, vehicle_descriptor):
         compact_descr = vehicle_descriptor.decode('hex')
         type_cd = vehicles.getVehicleTypeCompactDescr(compact_descr)
         shown_cd = original_type_cd(type_cd)
         str_cd = compact_descr if shown_cd == type_cd else None
+        self.shown_type_cd = shown_cd
         if str_cd is None:
             item = dependency.instance(IItemsCache).items.getItemByCD(shown_cd)
             outfit_cd = item.descriptor.makeCompactDescr()

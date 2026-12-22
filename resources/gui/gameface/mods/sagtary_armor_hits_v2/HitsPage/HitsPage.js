@@ -5,6 +5,7 @@
 import { listenToEscape } from "./common/escape.js";
 import { observeModel } from "./common/model.js";
 import { mountBattleSelector } from "./components/BattleSelector/BattleSelector.js";
+import { mountCameraButtons } from "./components/CameraButtons/CameraButtons.js";
 import { mountHitsPanel } from "./components/HitsPanel/HitsPanel.js";
 import { mountOverlaySelect } from "./components/OverlaySelect/OverlaySelect.js";
 import { mountSceneInput } from "./components/SceneInput/SceneInput.js";
@@ -25,7 +26,7 @@ function applyExternalPaddings() {
 
 // The mouse over the 3D scene under everything; the left column: the battle selector, the hits
 // panel under it; the settings right of the selector; the scene bar at the bottom: the overlay
-// select, the components of the scene after it, left to right.
+// select, the camera buttons after it, left to right.
 const page = document.querySelector(".hitsPage");
 const content = document.querySelector(".hitsPage__content");
 const left = document.querySelector(".hitsPage__left");
@@ -36,6 +37,7 @@ const components = [
     mountHitsPanel(left),
     mountSettingsButton(content),
     mountOverlaySelect(sceneBar),
+    mountCameraButtons(sceneBar),
 ];
 
 engine.whenReady.then(() => {

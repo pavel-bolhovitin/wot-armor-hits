@@ -11,7 +11,8 @@ from ..services.interfaces import Shell, VehicleItems
 
 
 def _shell(descriptor):
-    return Shell(kind=descriptor.kindIdx, is_gold=bool(descriptor.isGold))
+    return Shell(kind=descriptor.kindIdx, is_gold=bool(descriptor.isGold),
+                 caliber=descriptor.caliber)
 
 
 class ClientVehicleItems(VehicleItems):

@@ -171,7 +171,7 @@ def test_the_link_opens_the_mod_page(menu, client):
 def test_the_shells_of_the_clients_items(client):
     items = ClientVehicleItems()
     shells = items.gun_shells('011401')
-    assert shells == (Shell(2, False), Shell(2, True), Shell(1, False))
+    assert shells == (Shell(2, False, 85.0), Shell(2, True, 85.0), Shell(1, False, 152.0))
     assert items.gun_shells('011401') is shells
-    assert items.shell(1802) == Shell(0, True)
+    assert items.shell(1802) == Shell(0, True, 105.0)
     assert items.shell(251) is None

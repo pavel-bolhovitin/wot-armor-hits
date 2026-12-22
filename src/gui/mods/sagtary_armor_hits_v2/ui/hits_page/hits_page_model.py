@@ -4,6 +4,7 @@ from __future__ import absolute_import, division, print_function
 from frameworks.wulf import ViewModel
 
 from .battle_selector import BattleSelectorModel
+from .camera_buttons import CameraButtonsModel
 from .hits_panel import HitsPanelModel
 from .overlay_select import OverlaySelectModel
 from .scene import SceneModel
@@ -12,10 +13,11 @@ from .settings_menu import SettingsMenuModel
 
 class HitsPageModel(ViewModel):
     """window.model of the page: model.battleSelector, model.hitsPanel, model.settingsMenu,
-    model.scene, model.overlaySelect; the command onClose() of Escape without an open menu."""
+    model.scene, model.overlaySelect, model.cameraButtons; the command onClose() of Escape
+    without an open menu."""
 
     def __init__(self):
-        super(HitsPageModel, self).__init__(properties=5, commands=1)
+        super(HitsPageModel, self).__init__(properties=6, commands=1)
 
     @property
     def battle_selector(self):
@@ -42,6 +44,11 @@ class HitsPageModel(ViewModel):
         """The overlay select's view model."""
         return self._getViewModel(4)
 
+    @property
+    def camera_buttons(self):
+        """The camera buttons' view model."""
+        return self._getViewModel(5)
+
     def _initialize(self):
         super(HitsPageModel, self)._initialize()
         self._addViewModelProperty('battleSelector', BattleSelectorModel())
@@ -49,4 +56,5 @@ class HitsPageModel(ViewModel):
         self._addViewModelProperty('settingsMenu', SettingsMenuModel())
         self._addViewModelProperty('scene', SceneModel())
         self._addViewModelProperty('overlaySelect', OverlaySelectModel())
+        self._addViewModelProperty('cameraButtons', CameraButtonsModel())
         self.onClose = self._addCommand('onClose')

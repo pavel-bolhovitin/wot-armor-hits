@@ -3,47 +3,66 @@
 The page's lobby state opens it when it is entered and closes it when it is left: the page's view
 closes about 0.5 s later, and the main page would show the scene of the page meanwhile. The
 hangar stays as the main page shows it; while the scene is open its camera is free and still
-(camera.py), it shows the vehicle the page asks for (vehicle.py), at first its own one, and the
-armor overlay on it (armor.py), at first none. Closing it puts the camera back, takes the overlay
-off and shows the hangar's own vehicle again. What the page asks for while the
-scene is closed (its view after the state was left) changes nothing.
+(camera.py), it shows the vehicle the page asks for (vehicle.py), at first its own one, the
+armor overlay on it (armor.py), at first none, and the chosen hit on it (shot.py): its way and
+the camera's view of it. Closing it puts the camera back, takes the overlay and the way off and
+shows the hangar's own vehicle again. What the page asks for while the scene is closed (its view
+after the state was left) changes nothing. The shooter view stays on or off while the client
+runs.
 """
 from __future__ import absolute_import, division, print_function
 
 from ...game.error_boundary import error_boundary
 from .armor import HangarArmor
 from .camera import HangarCamera
+from .shot import HangarShot
 from .vehicle import HangarVehicle
 
 
 class HangarScene(object):
-    """The hangar's camera, vehicle and armor overlay, the page's while the scene is open."""
+    """The hangar's camera, vehicle, armor overlay and hit, the page's while the scene is
+    open."""
 
     def __init__(self):
         self._camera = HangarCamera()
         self._vehicle = HangarVehicle()
         self._armor = HangarArmor()
+        self._shot = HangarShot(self._camera)
         self._is_open = False
 
+    @property
+    def is_shooter_view(self):
+        """Whether the camera looks along the chosen hit's shell."""
+        return self._shot.is_shooter_view
+
     def open(self):
-        """Set the camera free and still, follow the vehicle with the armor overlay."""
+        """Set the camera free and still, follow the vehicle with the armor overlay and the
+        hit."""
         self._is_open = True
         self._camera.free()
         self._armor.turn_on()
+        self._shot.open()
 
     def close(self):
-        """Put the camera back, take the overlay off, show the hangar's own vehicle, each one
-        also when another one fails; the camera and the overlay first, as they follow the
-        vehicle's changes while the scene is open."""
+        """Put the camera back, take the overlay and the way off, show the hangar's own vehicle,
+        each one also when another one fails; the camera, the overlay and the way first, as they
+        follow the vehicle's changes while the scene is open."""
         self._is_open = False
         error_boundary('HangarScene: put the camera back', self._camera.restore)()
         error_boundary('HangarScene: take the overlay off', self._armor.turn_off)()
+        error_boundary('HangarScene: take the way off', self._shot.close)()
         error_boundary('HangarScene: show the own vehicle', self._vehicle.show_own)()
 
     def show_vehicle(self, vehicle_descriptor):
         """Show the vehicle of the compact descriptor (hex); None: no vehicle."""
         if self._is_open:
             self._vehicle.show(vehicle_descriptor)
+
+    def show_shot(self, scene, shell_kind):
+        """Show the hit (queries.hit_scene.HitScene) of the shell kind (a name of
+        SHELL_TYPES_LIST, None when not known) on the vehicle shown; scene None: no hit."""
+        if self._is_open:
+            self._shot.show(scene, shell_kind, self._vehicle.shown_type_cd)
 
     def show_overlay(self, overlay):
         """Show the armor overlay type (services.interfaces.Overlay) on the vehicle."""
@@ -56,6 +75,16 @@ class HangarScene(object):
         or not; each one None when not known."""
         if self._is_open:
             self._armor.set_shot(vehicle_descriptor, shell_kind, is_gold)
+
+    def set_shooter_view(self, is_on):
+        """Turn the shooter view on or off: the camera flies to the hit's view."""
+        if self._is_open:
+            self._shot.set_shooter_view(is_on)
+
+    def reset_camera(self):
+        """Fly the camera to the hit's view, or back round the vehicle without one."""
+        if self._is_open:
+            self._shot.reset_camera()
 
     def move_camera(self, dx, dy, dz):
         """Turn the camera by the mouse's move (dx, dy in pixels) and zoom it (dz, wheel)."""

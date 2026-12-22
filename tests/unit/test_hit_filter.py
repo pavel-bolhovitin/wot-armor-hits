@@ -14,7 +14,7 @@ ITEMS = ('a', 'b', 'c')
 
 def hit(hit_index, side, result, is_friendly_fire=False):
     return HitRow(hit_index, side, 1.0, result, 0, 0, None, None, None, 12, 'Enemy', None, None,
-                  None, None, is_friendly_fire)
+                  None, None, is_friendly_fire, None)
 
 
 ROWS = [hit(0, RECEIVED, DAMAGE), hit(1, DEALT, DAMAGE), hit(2, DEALT, BLOCKED),

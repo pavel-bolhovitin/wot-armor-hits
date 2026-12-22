@@ -74,9 +74,9 @@ class BattleArchive(object):
         """Return the battles of the count files saved last, the battle started first first."""
 
 
-class Shell(Record, namedtuple('Shell', ('kind', 'is_gold'))):
+class Shell(Record, namedtuple('Shell', ('kind', 'is_gold', 'caliber'))):
     """A shell of the client's items: its kind, the index in the client's SHELL_TYPES_LIST (as
-    hit_points[].shell_type), and whether it is a premium one."""
+    hit_points[].shell_type), whether it is a premium one, its caliber in millimeters."""
 
     __slots__ = ()
 

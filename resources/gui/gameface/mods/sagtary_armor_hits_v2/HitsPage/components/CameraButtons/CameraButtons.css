@@ -1,0 +1,46 @@
+/* Camera buttons (CameraButtons.js) in the scene bar: a short line, then the icons, no frame or
+   plate of their own; the hover brightens an icon, the shooter view's is the accent while it is
+   on. The icons are version 1's. */
+.cameraButtons__divider {
+    flex-shrink: 0;
+    width: 1rem;
+    height: 24rem;
+    background-color: rgba(255, 255, 255, 0.16);
+}
+
+.cameraButtons__button {
+    position: relative;
+    flex-shrink: 0;
+    width: 44rem;
+    height: 44rem;
+    cursor: pointer;
+}
+
+.cameraButtons__icon {
+    position: absolute;
+    top: 12rem;
+    left: 12rem;
+    width: 20rem;
+    height: 20rem;
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: contain;
+    opacity: 0.7;
+}
+
+.cameraButtons__button:hover .cameraButtons__icon,
+.cameraButtons__on .cameraButtons__icon {
+    opacity: 1;
+}
+
+.cameraButtons__shooter .cameraButtons__icon {
+    background-image: url(img://gui/maps/sagtary_armor_hits/scene/shooter.png);
+}
+
+.cameraButtons__on .cameraButtons__icon {
+    background-image: url(img://gui/maps/sagtary_armor_hits/scene/shooter_on.png);
+}
+
+.cameraButtons__reset .cameraButtons__icon {
+    background-image: url(img://gui/maps/sagtary_armor_hits/scene/reset.png);
+}

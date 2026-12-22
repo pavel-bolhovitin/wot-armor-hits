@@ -5,6 +5,7 @@ The recordings have the real client.
 """
 from __future__ import absolute_import, division, print_function
 
+import math
 import sys
 import time
 import types
@@ -14,6 +15,7 @@ from contextlib import contextmanager
 # The client's module of the armor page's penetration chance.
 PENETRATION_UTILS = 'gui.impl.lobby.vehicle_hub.sub_presenters.armor.penetration_utils'
 MODULES = ('ArenaType', 'Avatar', 'BattleReplay', 'BigWorld', 'CGF', 'CurrentVehicle', 'Math',
+           'DebugDrawer',
            'OwnVehicleBase', 'PlayerEvents', 'ResMgr', 'Vehicle', 'VehicleEffects',
            'cgf_components', 'cgf_components.armor_inspector_component',
            'cgf_components.hangar_camera_manager', 'chat_shared', 'constants',
@@ -56,8 +58,9 @@ VEHICLE_TYPES = ((5121, 'ussr:R04_T-34', 'T-34', 'mediumTank'),
 SHELL_TYPES_LIST = ('HOLLOW_CHARGE', 'HIGH_EXPLOSIVE', 'ARMOR_PIERCING', 'ARMOR_PIERCING_HE',
                     'ARMOR_PIERCING_CR', 'SMOKE')
 # The shells the client knows: {compact descriptor: (kind, the index of SHELL_TYPES_LIST;
-# premium)}; 251 is a consumable.
-SHELLS = {1290: (2, False), 1546: (2, True), 1034: (1, False), 1802: (0, True)}
+# premium; caliber)}; 251 is a consumable.
+SHELLS = {1290: (2, False, 85.0), 1546: (2, True, 85.0), 1034: (1, False, 152.0),
+          1802: (0, True, 105.0)}
 CONSUMABLE = 251
 # The shells of the gun of each vehicle descriptor of tests/fakes.py: HEAVY has a standard and a
 # premium armor piercing shell, MEDIUM a standard armor piercing and a high explosive one.
@@ -78,6 +81,7 @@ CLIENT_TEXTS = {'#event_boards:summary/result/win': 'Victory',
                 '#item_types:shell/kinds/HIGH_EXPLOSIVE': 'High-explosive',
                 '#item_types:shell/kinds/HOLLOW_CHARGE': 'HEAT',
                 '#settings:title': 'Settings',
+                '#settings:colorSettings/view/resetBtn': 'Reset',
                 '#armor_inspector:menu/header': 'Overlay type',
                 '#armor_inspector:menu/no_armor': 'No overlay',
                 '#armor_inspector:menu/nominal': 'Nominal armor',
@@ -140,8 +144,40 @@ class Vector2(tuple):
 
 
 class Vector3(tuple):
-    def __new__(cls, x, y, z):
-        return tuple.__new__(cls, (x, y, z))
+    """Math.Vector3(x, y, z) or Math.Vector3(vector): a vector of the scene; the yaw and the
+    pitch of its direction as BigWorld counts them (a positive pitch points down)."""
+
+    def __new__(cls, *args):
+        return tuple.__new__(cls, (float(value) for value in (args[0] if len(args) == 1
+                                                              else args)))
+
+    x = property(lambda self: self[0])
+    y = property(lambda self: self[1])
+    z = property(lambda self: self[2])
+
+    def __add__(self, other):
+        return Vector3(*(a + b for a, b in zip(self, other)))
+
+    def __sub__(self, other):
+        return Vector3(*(a - b for a, b in zip(self, other)))
+
+    def __mul__(self, factor):
+        return Vector3(*(a * factor for a in self))
+
+    def dot(self, other):
+        return sum(a * b for a, b in zip(self, other))
+
+    @property
+    def length(self):
+        return math.sqrt(self.dot(self))
+
+    @property
+    def yaw(self):
+        return math.atan2(self.x, self.z)
+
+    @property
+    def pitch(self):
+        return -math.asin(self.y / self.length)
 
 
 class Vector4(tuple):
@@ -152,8 +188,71 @@ Rotation = namedtuple('Rotation', 'pitch yaw roll')
 
 
 class Matrix(object):
-    def __init__(self, source):
-        self.pitch, self.yaw, self.roll = source
+    """Math.Matrix() or Math.Matrix(matrix or node): a rotation and a translation, as BigWorld
+    has them: setRotateYPR turns (0, 0, 1) to the direction of the yaw and the pitch."""
+
+    def __init__(self, source=None):
+        self._rows = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
+        self._translation = Vector3(0.0, 0.0, 0.0)
+        if source is not None:
+            self._rows = [list(row) for row in source._rows]
+            self._translation = source._translation
+
+    def setRotateYPR(self, angles):
+        yaw, pitch, roll = angles
+        cy, sy, cp, sp = math.cos(yaw), math.sin(yaw), math.cos(pitch), math.sin(pitch)
+        cr, sr = math.cos(roll), math.sin(roll)
+        turns = ([[cy, 0.0, sy], [0.0, 1.0, 0.0], [-sy, 0.0, cy]],
+                 [[1.0, 0.0, 0.0], [0.0, cp, -sp], [0.0, sp, cp]],
+                 [[cr, -sr, 0.0], [sr, cr, 0.0], [0.0, 0.0, 1.0]])
+        rows = turns[0]
+        for turn in turns[1:]:
+            rows = [[sum(rows[i][k] * turn[k][j] for k in range(3)) for j in range(3)]
+                    for i in range(3)]
+        self._rows = rows
+
+    def setScale(self, scale):
+        self._rows = [[scale[i] if i == j else 0.0 for j in range(3)] for i in range(3)]
+
+    def preMultiply(self, other):
+        translation = self.applyPoint(other._translation)
+        self._rows = [[sum(self._rows[i][k] * other._rows[k][j] for k in range(3))
+                       for j in range(3)] for i in range(3)]
+        self._translation = translation
+
+    def _get_translation(self):
+        return self._translation
+
+    def _set_translation(self, value):
+        self._translation = Vector3(value)
+
+    translation = property(_get_translation, _set_translation)
+
+    def applyVector(self, vector):
+        return Vector3(*(sum(row[k] * vector[k] for k in range(3)) for row in self._rows))
+
+    def applyPoint(self, point):
+        return self.applyVector(point) + self._translation
+
+    def invert(self):
+        self._rows = [[self._rows[j][i] for j in range(3)] for i in range(3)]
+        self._translation = self.applyVector(self._translation) * -1.0
+
+    @property
+    def yaw(self):
+        return self.applyVector((0.0, 0.0, 1.0)).yaw
+
+    @property
+    def pitch(self):
+        return self.applyVector((0.0, 0.0, 1.0)).pitch
+
+
+def turned(yaw, pitch, translation=(0.0, 0.0, 0.0)):
+    """A Math.Matrix turned to the yaw and the pitch, moved by the translation."""
+    matrix = Matrix()
+    matrix.setRotateYPR((yaw, pitch, 0.0))
+    matrix.translation = translation
+    return matrix
 
 
 class Vehicle(object):
@@ -519,8 +618,8 @@ class Camera(object):
     """BigWorld.camera(): the engine's current camera; its collisions (dynamic, static)."""
 
     def __init__(self):
-        self.invViewMatrix = (0.12, 1.45, 0.0)
-        self.source = (-0.4, 2.0, 0.0)
+        self.invViewMatrix = turned(1.45, 0.12)
+        self.source = turned(2.0, -0.4)
         self.collisions = [True, True]
 
     def setDynamicCollisions(self, is_on):
@@ -551,6 +650,9 @@ class HangarCameraSystem(object):
 
     def moveCamera(self, **kwargs):
         self.moves.append(kwargs)
+
+    def resetCameraTarget(self, duration=0):
+        self.moves.append({'reset': duration})
 
 
 def _push_message(text, type=None, priority=None):
@@ -608,13 +710,87 @@ class GameObject(object):
         self.overlays.append('off')
 
 
+class TurretRotator(object):
+    """A hangar vehicle's turret rotator: turns the turret at once."""
+
+    def __init__(self, appearance):
+        self._appearance = appearance
+
+    def start(self, targetYaw, rotationTime):
+        self._appearance.turret_yaw = targetYaw
+
+
+class CompoundModel(object):
+    """A hangar vehicle's model: the world matrices of its parts' nodes. The chassis and the
+    hull at the origin; the turret 2 m up, turned by its yaw, the gun on it pitched."""
+
+    def __init__(self, appearance):
+        self._appearance = appearance
+
+    def node(self, name):
+        turret = turned(self._appearance.turret_yaw, 0.0, (0.0, 2.0, 0.0))
+        if name == 'turret':
+            return turret
+        if name == 'Gun':
+            return turned(self._appearance.turret_yaw, self._appearance.gun_pitch,
+                          (0.0, 2.0, 0.0))
+        return Matrix()
+
+
+class HangarCollisions(object):
+    """A hangar vehicle's collision model, loaded or not yet: a shell's way meets the armor in
+    its middle, the armor's normal turned up and back."""
+
+    def __init__(self):
+        self.is_loaded = True
+
+    def hasAttachment(self, part_index):
+        return self.is_loaded
+
+    def collideLocal(self, part_index, start, end):
+        return (end - start).length / 2.0, (start + end) * 0.5, Vector3(0.0, 0.6, -0.8), 0
+
+
+class HangarAppearance(object):
+    """A hangar vehicle's appearance: its game object, model, collisions; the turret's yaw and
+    the gun's pitch it was turned to, 0.0 as the hangar has them."""
+
+    def __init__(self):
+        self.gameObject = GameObject()
+        self.turret_yaw = 0.0
+        self.gun_pitch = 0.0
+        self.turretRotator = TurretRotator(self)
+        self.compoundModel = CompoundModel(self)
+        self.collisions = HangarCollisions()
+
+    def rotateTurretForAnchor(self, anchorId, duration):
+        self.turret_yaw = 0.0
+
+    def rotateGunToDefault(self):
+        self.gun_pitch = 0.0
+
+    def rotateGunForAngle(self, gunPitchAngle):
+        self.gun_pitch = gunPitchAngle
+
+
+# The vehicle type (intCD) of the hangar's own vehicle.
+OWN_TYPE_CD = 3329
+
+
+def hangar_descriptor(type_cd):
+    """A hangar vehicle's type descriptor: its type, a gun that turns."""
+    return FixedDict(type=FixedDict(compactDescr=type_cd),
+                     gun=FixedDict(staticTurretYaw=None, staticPitch=None))
+
+
 class HangarVehicleEntity(object):
-    """The hangar space's vehicle entity: whether its model is loaded, the game object of its
+    """The hangar space's vehicle entity: whether its model is loaded, its type, its
     appearance, a new one each load."""
 
     def __init__(self):
         self.isVehicleLoaded = True
-        self.appearance = FixedDict(gameObject=GameObject())
+        self.typeDescriptor = hangar_descriptor(OWN_TYPE_CD)
+        self.appearance = HangarAppearance()
 
 
 class HangarSpace(object):
@@ -640,7 +816,9 @@ class HangarSpace(object):
         self.marks.append(HangarVehicleAppearance()._getThisVehicleDossierInsigniaRank())
         self.vehicle_entity.isVehicleLoaded = vehicle is not None
         if vehicle is not None:
-            self.vehicle_entity.appearance = FixedDict(gameObject=GameObject())
+            self.vehicle_entity.typeDescriptor = hangar_descriptor(
+                OWN_TYPE_CD if vehicle == 'own' else vehicle[1])
+            self.vehicle_entity.appearance = HangarAppearance()
             self.game_objects.append(self.vehicle_entity.appearance.gameObject)
         self.isModelLoaded = True
         self.onVehicleChanged()
@@ -720,6 +898,57 @@ class ModsListApi(object):
         del self.entries[id]
 
 
+class DebugShape(object):
+    """A shape of the debug drawer: its kind ('cylinder', 'cone', 'sphere') and what was set of
+    it."""
+
+    def __init__(self, kind):
+        self.kind = kind
+        self.set = {}
+        sys.modules['DebugDrawer'].drawn.append(self)
+
+    def _put(self, name, *values):
+        self.set[name] = values[0] if len(values) == 1 else values
+        return self
+
+    def colour(self, value):
+        return self._put('colour', value)
+
+    def zTest(self, value):
+        return self._put('zTest', value)
+
+    def endPoints(self, start, end):
+        return self._put('endPoints', start, end)
+
+    def radius(self, value):
+        return self._put('radius', value)
+
+    def position(self, value):
+        return self._put('position', value)
+
+    def scale(self, value):
+        return self._put('scale', value)
+
+    def transform(self, value):
+        return self._put('transform', value)
+
+
+class DebugDrawer(object):
+    """DebugDrawer.DebugDrawer(): its shapes go into the module's list drawn."""
+
+    @staticmethod
+    def cylinder():
+        return DebugShape('cylinder')
+
+    @staticmethod
+    def cone():
+        return DebugShape('cone')
+
+    @staticmethod
+    def sphere():
+        return DebugShape('sphere')
+
+
 def _decode_gun_angles(code, pitch_limits):
     # common/gun_rotation_shared.py.
     pi, (low, high) = 3.141592653589793, pitch_limits
@@ -747,6 +976,7 @@ def install():
     modules['Vehicle'].Vehicle = Vehicle
     modules['OwnVehicleBase'].OwnVehicleBase = OwnVehicleBase
     modules['VehicleEffects'].DamageFromShotDecoder = DamageFromShotDecoder
+    modules['DebugDrawer'].DebugDrawer = DebugDrawer
     modules['gun_rotation_shared'].decodeGunAngles = _decode_gun_angles
     for vector in (Vector2, Vector3, Vector4, Matrix):
         setattr(modules['Math'], vector.__name__, vector)
@@ -860,8 +1090,10 @@ class Client(object):
         big_world.camera = lambda: self.camera
         # The engine's callbacks waiting: {id: (seconds, function)}.
         self.callbacks = {}
+        # The debug drawer's shapes drawn (DebugShape), in order.
+        self.drawn = sys.modules['DebugDrawer'].drawn = []
         big_world.callback = self._add_callback
-        big_world.cancelCallback = self.callbacks.pop
+        big_world.cancelCallback = lambda callback_id: self.callbacks.pop(callback_id)
         sys.modules['BattleReplay'].isPlaying = lambda: self.is_replay
         session = FixedDict(getArenaDP=lambda: ArenaDataProvider(self.platoons))
         self._set_up_lobby(session)
@@ -995,9 +1227,9 @@ class Client(object):
         items.vehicles = vehicles
 
         def shell(compact_descr):
-            kind, is_gold = SHELLS[compact_descr]
+            kind, is_gold, caliber = SHELLS[compact_descr]
             return FixedDict(kind=SHELL_TYPES_LIST[kind], kindIdx=kind, isGold=is_gold,
-                             compactDescr=compact_descr)
+                             caliber=caliber, compactDescr=compact_descr)
 
         def vehicle_descr(compactDescr):
             shots = [FixedDict(shell=shell(cd)) for cd in GUN_SHELLS[compactDescr.encode('hex')]]

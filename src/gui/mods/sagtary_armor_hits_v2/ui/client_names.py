@@ -34,6 +34,8 @@ _SETTINGS = '#settings:title'
 # The client's texts of the armor page's overlay types: the title of its menu, a type by its id.
 _OVERLAY_TITLE = '#armor_inspector:menu/header'
 _OVERLAY_NAME = '#armor_inspector:menu/%s'
+# The client's text of a reset (the colour settings' reset button), the camera's reset.
+_RESET = '#settings:colorSettings/view/resetBtn'
 # The client's choices of a question before a delete: delete, cancel.
 _DELETE = '#messenger:messenger/contacts/view/manageGroup/deleteGroup/btnOk/Label'
 _CANCEL = '#messenger:messenger/contacts/view/manageGroup/deleteGroup/btnCancel/Label'
@@ -142,3 +144,8 @@ def overlay_name(overlay):
 def delete_choices():
     """Return the client's choices of a question before a delete: (delete, cancel)."""
     return i18n.makeString(_DELETE), i18n.makeString(_CANCEL)
+
+
+def reset_text():
+    """Return the client's text of a reset."""
+    return i18n.makeString(_RESET)
