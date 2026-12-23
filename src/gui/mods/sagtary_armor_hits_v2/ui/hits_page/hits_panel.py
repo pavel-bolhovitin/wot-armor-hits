@@ -120,7 +120,7 @@ def _hit_model(row):
         'time': _time(row.battle_time),
         'result': row.result,
         'damage': row.damage,
-        'hasCrits': bool(row.crits),
+        'hasCrits': row.has_crits,
         'shellText': '' if kind is None else shell_text(kind),
         'shellName': '' if kind is None else shell_name(kind),
         'isGoldShell': bool(row.is_gold_shell),

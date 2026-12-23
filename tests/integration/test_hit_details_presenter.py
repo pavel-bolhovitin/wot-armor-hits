@@ -7,7 +7,8 @@ import sys
 import pytest
 from client_stubs import FixedDict
 from fakes import ENEMY, HEAVY, LIGHT, MEDIUM, RECORDER, SPG, FakeVehicleItems
-from records import battle, damage_info, direction, explosion, point, shot
+from records import (CRIT, FIRE, GUN, MODULE, PIERCED, TRACK, battle, damage_info, direction,
+                     event, explosion, point, shot, shot_result)
 from sagtary_armor_hits_v2.models import events
 from sagtary_armor_hits_v2.models.battle import Vehicle
 from sagtary_armor_hits_v2.queries.hit_rows import hit_rows
@@ -157,10 +158,44 @@ def test_a_high_explosive_shell(details, scene):
     assert sections(shown(details, battle(explosion(161.5))))['armor'] == (u'—', [])
 
 
-def test_no_critical_damage_of_a_hit_by_the_recorder(details):
-    fields = shown(details, battle(shot(161.5, target=ENEMY, attacker=RECORDER)))
-    assert 'crits' not in sections(fields)
+def dealt_crits(details, flags, *records):
+    """(value, [(icon, name, number) of its rows], whether it is marked) of the critical damage of
+    a hit by the recorder."""
+    fields = shown(details, battle(shot(161.5, target=ENEMY, attacker=RECORDER),
+                                   shot_result(161.5, flags=PIERCED | flags), *records))
     assert (fields['devices'], fields['tankParts']) == ([], [])
+    crits = fields['sections'][-1]
+    assert [row['valueText'] for row in crits['rows']] == [''] * len(crits['rows'])
+    rows = [(row['icon'].rsplit('/')[-1], row['label'], row['count']) for row in crits['rows']]
+    return crits['valueText'], rows, crits['isMarked']
+
+
+def test_the_critical_damage_of_a_hit_by_the_recorder(details):
+    assert dealt_crits(details, 0) == ('0', [], False)
+    assert dealt_crits(details, TRACK | GUN, event(162.0, CRIT, value=2)) == (
+        '2', [('chassis_white.png', 'Track(s)', 0), ('gun_white.png', 'Gun', 0)], True)
+    assert dealt_crits(details, TRACK | FIRE, event(162.0, CRIT, value=3)) == (
+        '3', [('chassis_white.png', 'Track(s)', 0), ('fire.png', 'Fire', 0),
+              ('', 'Module or crew', 2)], True)
+
+
+def test_the_critical_damage_without_its_number(details):
+    assert dealt_crits(details, TRACK) == (
+        u'—', [('chassis_white.png', 'Track(s)', 0)], True)
+    assert dealt_crits(details, MODULE) == (
+        u'—', [('', 'Module or crew', 0)], True)
+
+
+def test_a_fire_without_critical_damage(details):
+    assert dealt_crits(details, FIRE) == ('0', [('fire.png', 'Fire', 0)], True)
+
+
+def test_the_wheels_of_a_wheeled_target(details, monkeypatch):
+    make = sys.modules['items.vehicles'].VehicleDescr
+    wheeled = make(compactDescr=MEDIUM.decode('hex')).type
+    wheeled.isWheeledVehicle = True
+    vehicle_with(monkeypatch, type=wheeled)
+    assert dealt_crits(details, TRACK)[1] == [('wheel_white.png', 'Wheel(s)', 0)]
 
 
 def test_the_damaged_devices(details):

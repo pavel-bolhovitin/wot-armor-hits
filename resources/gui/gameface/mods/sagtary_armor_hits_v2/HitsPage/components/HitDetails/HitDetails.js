@@ -1,10 +1,11 @@
 // Hit details on the right of the page (window.model.hitDetails): the cards of the chosen hit's
 // attacker and target (components/VehicleCard/), then its numbers in sections: an icon, a value
-// and its name, the rows that explain it; under the last one the modules and the crew the hit
-// damaged (components/DamagedDevices/). A value that is not of the battle but counted now is
-// underlined with dashes. On a low screen the whole of it scrolls. Hidden without a hit.
+// and its name, the rows that explain it (a row may have an icon in place of its value, and a
+// number after its name); under the last one the modules and the crew the hit damaged
+// (components/DamagedDevices/). A value that is not of the battle but counted now is underlined
+// with dashes. On a low screen the whole of it scrolls. Hidden without a hit.
 // Its styles are in HitDetails.css.
-import { element, withChildren } from "../../common/dom.js";
+import { element, setImage, withChildren } from "../../common/dom.js";
 import { arrayItems } from "../../common/model.js";
 import { hideTooltip } from "../../common/tooltip.js";
 import { damagedDevices } from "../DamagedDevices/DamagedDevices.js";
@@ -29,6 +30,20 @@ function valueCell(className, { valueText, isCounted }) {
     ]);
 }
 
+function rowNode(row) {
+    const value = valueCell("hitDetails__rowValue", row);
+    if (row.icon) {
+        const icon = element("div", "hitDetails__rowIcon");
+        setImage(icon, row.icon);
+        value.appendChild(icon);
+    }
+    const label = withChildren(element("div", "hitDetails__rowLabel"), [element("span", "", row.label)]);
+    if (row.count > 1) {
+        label.appendChild(element("span", "hitDetails__rowCount", `\u00d7 ${row.count}`));
+    }
+    return withChildren(element("div", "hitDetails__row"), [value, label]);
+}
+
 function sectionNode(section, model) {
     const title = withChildren(element("div", "hitDetails__title"), [element("span", "", section.title)]);
     if (section.kind === "penetration" && model.shellText) {
@@ -39,12 +54,7 @@ function sectionNode(section, model) {
         valueCell("hitDetails__value", section),
         title,
     ]);
-    const rows = arrayItems(section.rows).map((row) =>
-        withChildren(element("div", "hitDetails__row"), [
-            valueCell("hitDetails__rowValue", row),
-            element("div", "hitDetails__rowLabel", row.label),
-        ])
-    );
+    const rows = arrayItems(section.rows).map(rowNode);
     const node = element("div", `hitDetails__section hitDetails__section__${section.kind}`);
     node.classList.toggle("hitDetails__section__marked", Boolean(section.isMarked));
     return withChildren(node, [head, ...rows]);

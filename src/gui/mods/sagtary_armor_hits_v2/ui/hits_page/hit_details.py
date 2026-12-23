@@ -6,15 +6,16 @@
 The sections: the damage and the shell's average; the penetration at the distance of the hit, the
 shell's average, what the distance took off it, the chance; the armor the shell met, its nominal
 one, what the angle added; the angle, the shell's ricochet angle, or that there is no ricochet
-by the 3-caliber rule instead, and the caliber; the distance; the critical damage of a hit on the
-recorder. The numbers of the shell are those of the attacker's
+by the 3-caliber rule instead, and the caliber; the distance; the critical damage, of a hit by the
+recorder with what the client names of it. The numbers of the shell are those of the attacker's
 gun with the hit's shell kind, without the shell's mode. The penetration at the distance, the
 armor, the angle and the chance are not of the battle: the client counts them now (isCounted), the
 armor and the angle on the hangar's vehicle (ui/hangar/hit_armor.py), some frames after the hit is
 chosen.
 
-The names are the client's (ui/client_names.py) but the cards' roles and 'No ricochet'
-(ui/texts.py). Its script and style: components/HitDetails/ of the page, with its parts.
+The names are the client's (ui/client_names.py) but the cards' roles, 'No ricochet', 'Track(s)',
+'Wheel(s)' and 'Module or crew' (ui/texts.py). Its script and style: components/HitDetails/ of
+the page, with its parts.
 """
 from __future__ import absolute_import, division, print_function
 
@@ -24,10 +25,10 @@ from gui.impl.gen import R
 from gui.shared.utils.functions import getShellImpactParams
 from helpers_common import computePiercingPowerAtDist
 
-from ...queries.hit_rows import RECEIVED
+from ...queries.dealt_crits import GUN
 from ..client_names import armor_part_text, hit_value_text, is_spg, shell_text
 from ..texts import text
-from ..vehicle_items import hit_shot
+from ..vehicle_items import hit_shot, vehicle
 from .damaged_devices import damaged_devices
 from .fields_model import FieldsModel
 from .vehicle_card import attacker_modules, module_tooltip, target_modules, vehicle_card
@@ -35,13 +36,17 @@ from .vehicle_card import attacker_modules, module_tooltip, target_modules, vehi
 _HIGH_EXPLOSIVE = 'HIGH_EXPLOSIVE'
 # A value that is not known.
 _NONE = u'—'
+# The icons of what a hit by the recorder damaged: the modules with a white glow, as the client
+# does not tell whether they are critical or destroyed.
+_DEALT_ICON = 'img://gui/maps/sagtary_armor_hits/modules/%s.png'
 
 
 class SectionRowModel(FieldsModel):
-    """View model of a row under a section: a value and its name. isCounted: the value is not of
-    the battle."""
+    """View model of a row under a section: a value, or an icon in its place, and its name.
+    count: how many of it there are, shown after the name from 2 on. isCounted: the value is not
+    of the battle."""
 
-    FIELDS = (('valueText', ''), ('label', ''), ('isCounted', False))
+    FIELDS = (('valueText', ''), ('icon', ''), ('label', ''), ('count', 0), ('isCounted', False))
 
 
 class SectionModel(FieldsModel):
@@ -139,10 +144,8 @@ def _sections(row, shot, armor):
         _armor(armor),
         _angle(row, shot, armor),
         _section('distance', _NONE if distance is None else _whole(distance)),
+        _crits(row),
     ]
-    if row.side == RECEIVED:
-        sections.append(_section('crits', _NONE if row.crits is None else _whole(row.crits),
-                                 is_marked=bool(row.crits)))
     return sections
 
 
@@ -198,6 +201,37 @@ def _angle(row, shot, armor):
     if armor is None:
         return _section('angle', _NONE, rows)
     return _section('angle', u'%d°' % armor.angle, rows, is_counted=True)
+
+
+def _crits(row):
+    rows = []
+    is_marked = row.has_crits
+    dealt = row.details.dealt_crits
+    # What a hit on the recorder damaged is under the section (damaged_devices.py).
+    if dealt is not None:
+        rows += [_dealt_module(row, kind) for kind in dealt.kinds]
+        if dealt.is_fire:
+            is_marked = True
+            rows.append(_dealt_row(hit_value_text('fire'), 'fire'))
+        if dealt.others != 0:
+            rows.append(_dealt_row(text('module_or_crew'), count=dealt.others or 0))
+    return _section('crits', _NONE if row.crits is None else _whole(row.crits), rows,
+                    is_marked=is_marked)
+
+
+def _dealt_module(row, kind):
+    if kind == GUN:
+        return _dealt_row(hit_value_text('gun'), 'gun_white')
+    descriptor = row.target_vehicle_descriptor
+    if descriptor is not None and vehicle(descriptor).type.isWheeledVehicle:
+        return _dealt_row(text('wheels'), 'wheel_white')
+    return _dealt_row(text('tracks'), 'chassis_white')
+
+
+def _dealt_row(label, icon=None, count=0):
+    model = _row_of('', label)
+    model.set_fields({'icon': '' if icon is None else _DEALT_ICON % icon, 'count': count})
+    return model
 
 
 def _whole(number):

@@ -91,14 +91,23 @@ hits[].target_battle_player_id == shot_results[].target_battle_player_id
 Порядок записей в пачке не совпадает с порядком хитов, поэтому хиты пачки раздаются записям по флагам, по шагам; на каждом шаге записи берут хиты по порядку `hits[].server_time`:
 
 1. Запись с `shot_results[].hit_flags & VEHICLE_KILLED != 0` — последний хит с `hits[].damage > 0`.
-2. Записи с `shot_results[].hit_flags & IS_ANY_DAMAGE_MASK == 0` — хиты с `hits[].damage == 0`.
-3. Остальные записи — хиты с `hits[].damage > 0`, потом оставшиеся.
+2. Запись — первый хит, у которого совпадают оба признака:
 
-Флаги — `VEHICLE_HIT_FLAGS` клиента: `IS_ANY_DAMAGE_MASK = MATERIAL_WITH_POSITIVE_DF_PIERCED_BY_PROJECTILE | MATERIAL_WITH_POSITIVE_DF_PIERCED_BY_EXPLOSION | DEVICE_PIERCED_BY_PROJECTILE | DEVICE_PIERCED_BY_EXPLOSION | MATERIAL_WITH_POSITIVE_DF_NOT_PIERCED_WITH_DAMAGE_BY_PROJECTILE`.
+   ```text
+   (hits[].damage > 0) == (shot_results[].hit_flags & HEALTH_DAMAGED != 0)
+   (hits[].hit_points[].hit_effect_code in (5, 6)) == (shot_results[].hit_flags & MODULE_DAMAGED != 0)
+   ```
+
+3. Остальные записи — первый хит, у которого совпадает урон (первое сравнение).
+4. Остальные — оставшиеся хиты.
+
+Флаги — `VEHICLE_HIT_FLAGS` клиента: `HEALTH_DAMAGED = MATERIAL_WITH_POSITIVE_DF_PIERCED_BY_PROJECTILE | MATERIAL_WITH_POSITIVE_DF_PIERCED_BY_EXPLOSION | MATERIAL_WITH_POSITIVE_DF_NOT_PIERCED_WITH_DAMAGE_BY_PROJECTILE`. `IS_ANY_DAMAGE_MASK` клиента не подходит: в ней есть `DEVICE_PIERCED_BY_PROJECTILE`, а он стоит и у рикошета за пробитой гусеницей. Коды эффекта — `VEHICLE_HIT_EFFECT`: `CRITICAL_HIT` (5), `ARMOR_PIERCED_DEVICE_DAMAGED` (6), хотя бы у одной точки хита; у `explosion` точек нет, признак ложный.
+
+Проверка признаков на 106 боях v2 (2026-12-23), пачки из одной записи: урон совпал у 753 из 765, модуль — у 759 из 765. По всем 5636 хитам рекордера с записью: урон не совпал у 30, модуль — у 6. Порядок записей в пачке ничего не говорит: у пачек из разных по урону хитов прямой порядок встречается почти так же часто, как обратный (94 и 72).
 
 Правило 1 нашло хит у 16 701 из 17 126 записей v1 и у 154 из 157 в v2 (в бою с автоматом 86 из 86); правило 2 — ни у одной. Без хита: цель, которую клиент не видел, — её хитов рекордера в `hits` нет совсем (168 v1, 3 v2) или нет рядом по времени (142); хитов этого вида в окне меньше, чем записей в пачке (115). Среди записей без хита 11 — только оглушение (`STUN_STARTED` без битов урона). Хитов рекордера без записи — 31 из 16 732 в v1 и 0 из 154 в v2.
 
-Результат приходит позже хита на 0–2.9 с. Окно правила 1 от 3 до 10 с даёт то же самое. Если раздавать хиты по порядку записей в пачке, у 562 записей (557 v1, 5 v2) без битов урона хит с уроном и у 7 записей с `VEHICLE_KILLED` хит без урона; по флагам — 7 и 0.
+Результат приходит позже хита на 0–2.9 с. Окно правила 1 от 3 до 10 с даёт то же самое.
 
 ## `vehicle_ammo`
 

@@ -26,13 +26,13 @@ def test_a_hit_on_the_recorder():
     hit = row(shot(161.5))
     assert hit._asdict() == {
         'hit_index': 0, 'side': RECEIVED, 'battle_time': 61.5, 'result': DAMAGE, 'damage': 240,
-        'crits': None, 'shell_kind': 'ARMOR_PIERCING', 'is_gold_shell': False,
+        'crits': None, 'has_crits': False, 'shell_kind': 'ARMOR_PIERCING', 'is_gold_shell': False,
         'shell_mode': None, 'other_battle_player_id': ENEMY, 'other_name': 'Enemy',
         'other_vehicle_type_cd': 1297, 'attacker_vehicle_type_cd': 1297,
         'attacker_vehicle_descriptor': MEDIUM, 'target_vehicle_descriptor': HEAVY,
         'is_friendly_fire': False, 'hit_dir_yaw': None, 'scene': hit.scene,
         'details': hit.details}
-    assert hit.details == ('Enemy', 'Recorder', None, ((), ()))
+    assert hit.details == ('Enemy', 'Recorder', None, ((), ()), None)
     assert hit.scene.points[0].part_index == 1
 
 
@@ -41,7 +41,7 @@ def test_a_hit_by_the_recorder():
     assert (hit.side, hit.other_battle_player_id, hit.other_name, hit.other_vehicle_type_cd,
             hit.attacker_vehicle_type_cd, hit.attacker_vehicle_descriptor,
             hit.target_vehicle_descriptor, hit.crits) == (
-        DEALT, ENEMY, 'Enemy', 1297, 5121, HEAVY, MEDIUM, 0)
+        DEALT, ENEMY, 'Enemy', 1297, 5121, HEAVY, MEDIUM, None)
 
 
 def test_the_hits_in_time_order():
@@ -71,13 +71,20 @@ def test_the_shells_heading_by_the_direction_of_the_hit():
 
 
 def test_the_crits_of_a_hit_on_the_recorder_by_its_direction():
-    assert row(shot(161.5), direction(161.5, crits=4097 | 1 << 24)).crits == 3
+    hit = row(shot(161.5), direction(161.5, crits=4097 | 1 << 24))
+    assert (hit.crits, hit.has_crits) == (3, True)
 
 
 def test_the_crits_of_a_hit_by_the_recorder_by_its_event():
     hit = row(shot(161.5, target=ENEMY, attacker=RECORDER),
               shot_result(161.5, flags=PIERCED | MODULE), event(162.0, CRIT, value=2))
-    assert hit.crits == 2
+    assert (hit.crits, hit.has_crits) == (2, True)
+
+
+def test_the_crits_of_a_hit_by_the_recorder_without_their_number():
+    hit = row(shot(161.5, target=ENEMY, attacker=RECORDER),
+              shot_result(161.5, flags=PIERCED | MODULE))
+    assert (hit.crits, hit.has_crits) == (None, True)
 
 
 def test_the_shell_kind():

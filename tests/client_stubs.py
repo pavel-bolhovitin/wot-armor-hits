@@ -100,6 +100,8 @@ CLIENT_TEXTS = {'#event_boards:summary/result/win': 'Victory',
                 '#item_types:shell/kinds/HIGH_EXPLOSIVE': 'High-explosive',
                 '#item_types:shell/kinds/HOLLOW_CHARGE': 'HEAT',
                 '#battle_results:common/tooltip/crits/header': 'Critical damage',
+                '#item_types:gun/name': 'Gun',
+                '#ingame_gui:efficiencyRibbons/zoneFire': 'Fire',
                 '#death_cam:marker/paramName/shellDamageBasic':
                     'Average Damage {colorTagOpen}(HP){colorTagClose}',
                 '#death_cam:marker/paramName/shellPenetrationEffective':

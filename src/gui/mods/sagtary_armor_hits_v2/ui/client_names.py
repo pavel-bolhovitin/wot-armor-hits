@@ -62,6 +62,8 @@ _HIT_VALUES = {
     'caliber': '#death_cam:marker/paramName/shellCaliber',
     'distance': '#death_cam:marker/paramName/shootDistance',
     'crits': '#battle_results:common/tooltip/crits/header',
+    'gun': '#item_types:gun/name',
+    'fire': '#ingame_gui:efficiencyRibbons/zoneFire',
 }
 _UNIT = re.compile(r'\s*\{colorTagOpen\}.*?\{colorTagClose\}')
 _ARMOR_PART = '#armor_inspector:tooltip/armor/part/%s'

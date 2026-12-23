@@ -6,9 +6,9 @@ from collections import namedtuple
 from ..models.battle import vehicle_type_cd
 from ..models.hits import SHOT
 from ..models.record import Record
-from .codes import (CRIT, HIGH_EXPLOSIVE, LOG_SHELL_TYPES, PIERCED_HITS, RECEIVED_EVENTS,
-                    RICOCHETS, SHELL_KINDS, SHELL_SWITCHER_CHARGED, SHELL_SWITCHER_NOT_CHARGED,
-                    event_mechanic_shot, event_shell_is_gold, event_shell_type, event_value)
+from .codes import (HIGH_EXPLOSIVE, LOG_SHELL_TYPES, PIERCED_HITS, RECEIVED_EVENTS, RICOCHETS,
+                    SHELL_KINDS, SHELL_SWITCHER_CHARGED, SHELL_SWITCHER_NOT_CHARGED,
+                    event_mechanic_shot, event_shell_is_gold, event_shell_type)
 from .hit_details import hit_details
 from .hit_matching import match_hits, shell_type
 from .hit_scene import hit_scene
@@ -39,15 +39,16 @@ _ANY_LOG_SHELL_TYPE = tuple(sorted(set(sum(LOG_SHELL_TYPES.values(), ()))))
 
 
 class HitRow(Record, namedtuple('HitRow', (
-        'hit_index', 'side', 'battle_time', 'result', 'damage', 'crits', 'shell_kind',
-        'is_gold_shell', 'shell_mode', 'other_battle_player_id', 'other_name',
+        'hit_index', 'side', 'battle_time', 'result', 'damage', 'crits', 'has_crits',
+        'shell_kind', 'is_gold_shell', 'shell_mode', 'other_battle_player_id', 'other_name',
         'other_vehicle_type_cd', 'attacker_vehicle_type_cd', 'attacker_vehicle_descriptor',
         'target_vehicle_descriptor', 'is_friendly_fire', 'hit_dir_yaw', 'scene',
         'details'))):
     """A hit as the page shows it: a row of the list, its vehicle in the hangar.
 
     hit_index: its index in battle.hits. battle_time: seconds since the battle began, None when
-    the start is not known. crits: the modules and crew it damaged, None when not known.
+    the start is not known. crits: how many modules and crew it damaged, None when not known.
+    has_crits: whether it damaged some, also when not known how many.
     shell_kind: a name of SHELL_TYPES_LIST, None when not known. is_gold_shell: None when not
     known. shell_mode: STANDARD, CALIBRATED or None. other: the player that is not the recorder,
     its vehicle type (intCD) None when not known. attacker_vehicle_descriptor,
@@ -80,13 +81,17 @@ def hit_rows(battle, items):
         other_vehicle = _vehicle(vehicles, other, hit.server_time)
         target_vehicle = _vehicle(vehicles, hit.target_battle_player_id, hit.server_time)
         attacker_team = teams.get(attacker)
+        details = hit_details(battle, hit, records, _descriptor(target_vehicle), items)
+        dealt = details.dealt_crits
+        crits = _received_crits(records) if dealt is None else dealt.count
         rows.append(HitRow(
             hit_index=index,
             side=side,
             battle_time=_battle_time(battle, hit),
             result=_result(hit),
             damage=hit.damage,
-            crits=_crits(side, records),
+            crits=crits,
+            has_crits=bool(crits) if dealt is None else dealt.has_any,
             shell_kind=_shell_kind(hit),
             is_gold_shell=_is_gold_shell(hit, side, records, attacker_vehicle, items),
             shell_mode=_shell_mode(battle, hit, records),
@@ -102,7 +107,7 @@ def hit_rows(battle, items):
                          else records.hit_direction.hit_dir_yaw),
             scene=hit_scene(battle, hit, () if attacker_vehicle is None else items.gun_shells(
                 attacker_vehicle.vehicle_descriptor)),
-            details=hit_details(battle, hit, records, _descriptor(target_vehicle), items)))
+            details=details))
     times = [hit.server_time for hit in battle.hits]
     return sorted(rows, key=lambda row: times[row.hit_index])
 
@@ -149,13 +154,8 @@ def _result(hit):
     return BLOCKED
 
 
-def _crits(side, records):
-    # The recorder's hit: the crits of its CRIT event, all hits of the event together. A hit on
-    # the recorder: the bits of the crits mask of its direction.
-    if side == DEALT:
-        crits = [event_value(event) for event in records.battle_events
-                 if event.event_type == CRIT]
-        return crits[0] if crits else 0
+def _received_crits(records):
+    # The bits of the crits mask of the hit's direction.
     if records.hit_direction is None:
         return None
     return bin(records.hit_direction.crits).count('1')

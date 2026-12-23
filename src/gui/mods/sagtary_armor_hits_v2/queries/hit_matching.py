@@ -12,8 +12,8 @@ from collections import OrderedDict, namedtuple
 
 from ..models.hits import EXPLOSION, SHOT
 from ..models.record import Record
-from .codes import (ATTACK_IS_EXTERNAL_EXPLOSION, CRIT, DAMAGE, IS_ANY_DAMAGE_MASK,
-                    MODULE_DAMAGED, RECEIVED_CRIT, RECEIVED_DAMAGE, RECEIVED_EVENTS,
+from .codes import (ATTACK_IS_EXTERNAL_EXPLOSION, CRIT, DAMAGE, HEALTH_DAMAGED, MODULE_DAMAGED,
+                    MODULE_DAMAGED_HITS, RECEIVED_CRIT, RECEIVED_DAMAGE, RECEIVED_EVENTS,
                     SHOT_DAMAGE_INFO_CODES, TANKING, VEHICLE_KILLED, event_attack_reason,
                     event_value)
 
@@ -195,13 +195,26 @@ def _given(hits, results, records, chosen):
         if results[record].hit_flags & VEHICLE_KILLED:
             give(record, [hit for hit in reversed(ordered) if hits[hit].damage > 0])
     for record in left():
-        if not results[record].hit_flags & IS_ANY_DAMAGE_MASK:
-            give(record, [hit for hit in ordered if hits[hit].damage == 0])
+        signs = _result_signs(results[record])
+        give(record, [hit for hit in ordered if _hit_signs(hits[hit]) == signs])
     for record in left():
-        give(record, [hit for hit in ordered if hits[hit].damage > 0])
+        is_damaged, _ = _result_signs(results[record])
+        give(record, [hit for hit in ordered if (hits[hit].damage > 0) == is_damaged])
     for record in left():
         give(record, free)
     return given
+
+
+def _result_signs(result):
+    # Whether the target lost health, whether a module was damaged.
+    return bool(result.hit_flags & HEALTH_DAMAGED), bool(result.hit_flags & MODULE_DAMAGED)
+
+
+def _hit_signs(hit):
+    # The same of the hit; the points of an explosion are not told.
+    effects = () if hit.kind == EXPLOSION else [
+        point.hit_effect_code for point in hit.hit_points if point is not None]
+    return hit.damage > 0, any(effect in MODULE_DAMAGED_HITS for effect in effects)
 
 
 def shell_type(hit):

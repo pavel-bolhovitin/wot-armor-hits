@@ -103,6 +103,39 @@
     color: var(--color-general-tertiary);
 }
 
+/* What a hit by the recorder damaged: bigger rows with icons, 46 x 40 in the file. */
+.hitDetails__section__crits .hitDetails__row {
+    align-items: center;
+    height: 26rem;
+    padding-top: 0;
+    font-size: 14rem;
+}
+
+.hitDetails__section__crits .hitDetails__rowValue {
+    display: flex;
+    justify-content: flex-end;
+}
+
+.hitDetails__section__crits .hitDetails__rowLabel {
+    display: flex;
+    color: #ffffff;
+}
+
+.hitDetails__rowCount {
+    flex-shrink: 0;
+    margin-left: 4rem;
+    font-weight: bold;
+    white-space: nowrap;
+}
+
+.hitDetails__rowIcon {
+    flex-shrink: 0;
+    width: 30rem;
+    height: 26rem;
+    background-repeat: no-repeat;
+    background-size: 30rem 26rem;
+}
+
 /* A value that is not of the battle but counted now. */
 .hitDetails__counted {
     border-bottom: 1rem dashed #6a7279;

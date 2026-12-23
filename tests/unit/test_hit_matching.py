@@ -2,9 +2,9 @@
 from __future__ import absolute_import, division, print_function
 
 from fakes import ALLY, ENEMY, RECORDER, FakeVehicleItems
-from records import (BLOCKED_FLAGS, CRIT, DAMAGE, HIGH_EXPLOSIVE, KILLED, MODULE, PIERCED,
-                     RECEIVED_CRIT, RECEIVED_DAMAGE, SPLASH, TANKING, ammo, battle, damage_info,
-                     direction, event, explosion, point, shot, shot_result)
+from records import (BLOCKED_FLAGS, CRIT, DAMAGE, FIRE, HIGH_EXPLOSIVE, KILLED, MODULE, PIERCED,
+                     RECEIVED_CRIT, RECEIVED_DAMAGE, SPLASH, TANKING, TRACK, ammo, battle,
+                     damage_info, direction, event, explosion, point, shot, shot_result)
 from sagtary_armor_hits_v2.queries.hit_matching import match_hits, shell_type
 
 
@@ -53,6 +53,23 @@ def test_a_batch_of_results_takes_as_many_hits_on_its_target():
             shot(301.1, target=ENEMY, attacker=RECORDER, damage=0),
             shot(301.2, target=ALLY, attacker=RECORDER))
     assert results(*hits + (pierced, blocked)) == [pierced, blocked, None]
+
+
+def test_a_result_of_a_pierced_module_without_damage_takes_the_ricochet():
+    # The track behind the ricochet is pierced (256), the hull is not (32).
+    ricochet = shot_result(302.4, flags=1048576 | 256 | 32)
+    burning = shot_result(302.4, flags=PIERCED | TRACK | FIRE)
+    hits = (shot(301.7, target=ENEMY, attacker=RECORDER, damage=0, points=(point(effect=2),)),
+            shot(302.4, target=ENEMY, attacker=RECORDER, points=(point(effect=6),)))
+    assert results(*hits + (ricochet, burning)) == [ricochet, burning]
+    assert results(*hits + (burning, ricochet)) == [ricochet, burning]
+
+
+def test_a_result_of_a_damaged_module_takes_the_hit_with_its_effect():
+    plain, module = shot_result(302.4), shot_result(302.4, flags=PIERCED | MODULE)
+    hits = (shot(301.0, target=ENEMY, attacker=RECORDER, points=(point(effect=6), None)),
+            shot(301.1, target=ENEMY, attacker=RECORDER))
+    assert results(*hits + (plain, module)) == [module, plain]
 
 
 def test_the_killing_result_takes_the_last_hit_with_damage():
