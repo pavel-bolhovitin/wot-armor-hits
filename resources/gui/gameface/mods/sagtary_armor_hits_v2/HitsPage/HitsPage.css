@@ -61,13 +61,23 @@ body {
     pointer-events: auto;
 }
 
-/* The left column: the battle selector at its top, the hits panel under it down to the bottom. */
-.hitsPage__left {
+/* The left column: the battle selector at its top, the hits panel under it down to the bottom;
+   the right one: the hit details from its top. */
+.hitsPage__left,
+.hitsPage__right {
     position: absolute;
     top: 0;
     bottom: 0;
-    left: 0;
-    width: 440rem;
     display: flex;
     flex-direction: column;
+}
+
+.hitsPage__left {
+    left: 0;
+    width: 440rem;
+}
+
+.hitsPage__right {
+    right: 0;
+    width: 364rem;
 }

@@ -25,6 +25,7 @@ from __future__ import absolute_import, division, print_function
 from frameworks.wulf import WindowFlags, WindowLayer
 from gui.app_loader.settings import APP_NAME_SPACE
 from gui.impl.gen import R
+from gui.impl.lobby.common.view_wrappers import createBackportTooltipDecorator
 from gui.impl.pub import WindowImpl
 from gui.impl.pub.view_component import ViewComponent
 from gui.lobby_state_machine.states import (LobbyStateDescription, SFViewLobbyState,
@@ -44,6 +45,7 @@ from ..hangar.scene import HangarScene
 from ..texts import NAME
 from .battle_selector import BattleSelectorPresenter
 from .camera_buttons import CameraButtonsPresenter
+from .hit_details import HitDetailsPresenter
 from .hits_page_model import HitsPageModel
 from .hits_panel import HitsPanelPresenter, HitsPanelSession
 from .minimap import MinimapPresenter
@@ -58,7 +60,7 @@ PAGE_ALIAS = 'sagtaryArmorHitsV2Page'
 class HitsPageView(ViewComponent):
     """The page: the battle selector, the hits of the selected battle, the settings menu, the
     overlay select, the camera buttons; the chosen hit and overlay in the 3D scene, the chosen
-    hit on the minimap."""
+    hit on the minimap and in the hit details."""
 
     def __init__(self, repository, settings, items, session, scene, files, atlas):
         super(HitsPageView, self).__init__(R.mods.sagtary_armor_hits_v2.views.HitsPage(),
@@ -68,7 +70,10 @@ class HitsPageView(ViewComponent):
         self._battle = None
         model = self.getViewModel()
         scene_presenter = self._scene_presenter = ScenePresenter(scene)
+        self._scene = scene
         self._minimap = MinimapPresenter(model.minimap, atlas)
+        self._hit_details = HitDetailsPresenter(model.hit_details, scene)
+        self._tooltip_data = error_boundary('HitsPage: a module tooltip', self._module_tooltip)
         hits_panel = self._hits_panel = HitsPanelPresenter(model.hits_panel, session, settings,
                                                            items, self._show_hit)
         selector = self._battle_selector = BattleSelectorPresenter(model.battle_selector,
@@ -100,6 +105,20 @@ class HitsPageView(ViewComponent):
         self._events = tuple((command, error_boundary('HitsPage: ' + name, handler))
                              for command, name, handler in commands)
 
+    @createBackportTooltipDecorator()
+    def createToolTip(self, event):
+        """The client asks for a tooltip of the page: one of its own windows for the module
+        tooltips (getTooltipData), the page's simple ones as they are."""
+        return super(HitsPageView, self).createToolTip(event)
+
+    def getTooltipData(self, event):
+        """The client's name of the tooltip of a module of the hit details."""
+        return self._tooltip_data(event)
+
+    def _module_tooltip(self, event):
+        return self._hit_details.tooltip(int(event.getArgument('vehicle')),
+                                         int(event.getArgument('module')))
+
     def _getEvents(self):
         return self._events
 
@@ -109,6 +128,7 @@ class HitsPageView(ViewComponent):
 
     def _show(self):
         # The overlay after the hit: the hangar puts it on the hit's vehicle with the hit's shot.
+        self._scene.follow_hit_armor(self._hit_details.update)
         self._settings_menu.show()
         self._show_battles()
         self._overlay_select.show()
@@ -127,6 +147,7 @@ class HitsPageView(ViewComponent):
         # The panel's chosen hit (queries.hit_rows.HitRow), None without one.
         self._scene_presenter.show_hit(row)
         self._minimap.show(self._battle, row)
+        self._hit_details.show(row)
 
 
 class HitsPageWindow(WindowImpl):

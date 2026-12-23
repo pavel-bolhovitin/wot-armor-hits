@@ -17,9 +17,7 @@ PENETRATION_UTILS = 'gui.impl.lobby.vehicle_hub.sub_presenters.armor.penetration
 # Its modules of the armor tooltip.
 ARMOR_TOOLTIP = 'gui.impl.lobby.vehicle_hub.sub_presenters.armor.armor_tooltip'
 ARMOR_UTILS = 'gui.impl.lobby.vehicle_hub.sub_presenters.armor.utils'
-MODULES = ('ArenaType', 'Avatar', 'avatar_components',
-           'avatar_components.vehicle_health_broadcast_listener_component',
-           'BattleReplay', 'BigWorld', 'CGF', 'CurrentVehicle', 'Math',
+MODULES = ('ArenaType', 'Avatar', 'BattleReplay', 'BigWorld', 'CGF', 'CurrentVehicle', 'Math',
            'DebugDrawer', 'GUI',
            'OwnVehicleBase', 'PlayerEvents', 'ResMgr', 'Vehicle', 'VehicleEffects',
            'cgf_components', 'cgf_components.armor_inspector_component',
@@ -28,15 +26,19 @@ MODULES = ('ArenaType', 'Avatar', 'avatar_components',
            'gui.Scaleform.framework',
            'gui.Scaleform.framework.entities', 'gui.Scaleform.framework.entities.View',
            'gui.app_loader', 'gui.app_loader.settings', 'gui.battle_control',
-           'gui.battle_control.controllers',
-           'gui.battle_control.controllers.battle_field_ctrl', 'gui.hangar_cameras',
+           'gui.hangar_cameras',
            'gui.hangar_cameras.hangar_camera_common', 'gui.hangar_vehicle_appearance',
+           'gui.battle_control.vehicle_getter', 'gui.Scaleform.genConsts',
+           'gui.Scaleform.genConsts.TOOLTIPS_CONSTANTS', 'gui.shared.gui_items',
+           'gui.shared.gui_items.Vehicle', 'gui.shared.utils', 'gui.shared.utils.functions',
            'gui.impl', 'gui.impl.backport', 'gui.impl.gen',
+           'gui.impl.lobby.common.view_wrappers',
            PENETRATION_UTILS, ARMOR_TOOLTIP, ARMOR_UTILS, 'gui.impl.pub',
            'gui.impl.pub.view_component',
            'gui.lobby_state_machine', 'gui.lobby_state_machine.states', 'gui.shared',
            'gui.shared.events', 'gui.shared.notifications', 'gun_rotation_shared', 'helpers',
-           'helpers.i18n', 'items',
+           'helpers.collisions', 'helpers.i18n', 'helpers_common', 'items', 'items.components',
+           'items.components.component_constants', 'shared_utils', 'shared_utils.vehicle_utils',
            'items.vehicles', 'messenger', 'messenger.proto', 'messenger.proto.events', 'skeletons',
            'skeletons.gui', 'skeletons.gui.app_loader', 'skeletons.gui.battle_session',
            'skeletons.gui.customization', 'skeletons.gui.game_control', 'skeletons.gui.impl',
@@ -74,6 +76,9 @@ CONSUMABLE = 251
 # premium armor piercing shell, MEDIUM a standard armor piercing and a high explosive one.
 GUN_SHELLS = {'011401': (1290, 1546, 1034), '110501': (1290, 1034, 1802),
               '210601': (1290,), '310701': (1034,)}
+# The names of the extras of each vehicle (damage_infos[].extra_index is 167 in records.py).
+EXTRAS = {1: 'leftTrack0Health', 2: 'rightTrack1Health', 3: 'loader2Health', 4: 'wheel3Health',
+          5: 'gunHealth', 6: 'fire', 167: 'engineHealth'}
 # The icons of the battle atlas: {name: (x, y, width, height)}.
 ATLAS = {'%s_%s' % (class_tag, side): (100 * column, 1000 + 50 * row, 40, 50)
          for column, class_tag in enumerate(
@@ -94,6 +99,31 @@ CLIENT_TEXTS = {'#event_boards:summary/result/win': 'Victory',
                 '#item_types:shell/kinds/ARMOR_PIERCING': 'Armor-piercing',
                 '#item_types:shell/kinds/HIGH_EXPLOSIVE': 'High-explosive',
                 '#item_types:shell/kinds/HOLLOW_CHARGE': 'HEAT',
+                '#battle_results:common/tooltip/crits/header': 'Critical damage',
+                '#death_cam:marker/paramName/shellDamageBasic':
+                    'Average Damage {colorTagOpen}(HP){colorTagClose}',
+                '#death_cam:marker/paramName/shellPenetrationEffective':
+                    'Penetration {colorTagOpen}(mm){colorTagClose}',
+                '#death_cam:marker/paramName/shellPenetrationBasic':
+                    'Average Penetration {colorTagOpen}(mm){colorTagClose}',
+                '#death_cam:marker/paramName/damageDistanceModifier':
+                    'Distance Modifier {colorTagOpen}(HP){colorTagClose}',
+                '#death_cam:marker/paramName/armorRelative':
+                    'Armor {colorTagOpen}(mm){colorTagClose}',
+                '#death_cam:marker/paramName/armorNominal':
+                    'Nominal Armor {colorTagOpen}(mm){colorTagClose}',
+                '#death_cam:marker/paramName/shellArmorAngleGain':
+                    'Armor Gain by Slope {colorTagOpen}(mm){colorTagClose}',
+                '#death_cam:marker/paramName/angleRicochet': 'Ricochet Angle',
+                '#death_cam:marker/paramName/is3CaliberRuleApplied': '3-Caliber Rule',
+                '#death_cam:marker/paramName/shellCaliber':
+                    'Caliber {colorTagOpen}(mm){colorTagClose}',
+                '#death_cam:marker/paramName/shootDistance':
+                    'Distance {colorTagOpen}(m){colorTagClose}',
+                '#armor_inspector:armorValues/title/penetration': 'Penetration chance',
+                '#armor_inspector:tooltip/minor/angle/header': 'Hit angle',
+                '#armor_inspector:tooltip/armor/part/hull': 'Hull',
+                '#armor_inspector:tooltip/armor/part/chassis': 'Chassis',
                 '#settings:title': 'Settings',
                 '#settings:game/fieldset/headerMinimap': 'Minimap',
                 '#settings:colorSettings/view/resetBtn': 'Reset',
@@ -314,34 +344,23 @@ class OwnVehicleBase(object):
         pass
 
 
-class VehicleHealthBroadcastListenerComponent(object):
-    def onVehicleHealthChanged(self, vehicleID, newHealth, attackerID, attackReasonID,
-                               attackReasonExtID):
-        self.battle_field.setVehicleHealth(vehicleID, newHealth)
-
-
 class BattleFieldCtrl(object):
     """The health of the vehicles: the largest one until the client is told another."""
 
     def __init__(self, arena):
         self._arena = arena
-        self.invalidateArenaInfo()
+        self._health = {vehicle_id: [info['maxHealth'], info['maxHealth']]
+                        for vehicle_id, info in arena.vehicles.items()}
 
     def getVehicleHealthInfo(self, vehicleID):
-        return self._health.get(vehicleID)
+        # The client keeps the health of the vehicles alive only.
+        return self._health.get(vehicleID) if self._arena.vehicles[vehicleID]['isAlive'] else None
 
     def setVehicleHealth(self, vehicleID, newHealth):
         self._health[vehicleID][0] = newHealth
 
-    def setVehicleVisible(self, vehicleID, health):
-        self._health[vehicleID][0] = health
 
-    def invalidateArenaInfo(self):
-        self._health = {vehicle_id: [info['maxHealth'], info['maxHealth']]
-                        for vehicle_id, info in self._arena.vehicles.items()}
-
-
-class PlayerAvatar(VehicleHealthBroadcastListenerComponent):
+class PlayerAvatar(object):
     def __init__(self, arena, vehicle_id):
         self.id = 5000
         self.arena = arena
@@ -529,6 +548,9 @@ class ViewComponent(object):
     def _onLoading(self, *args, **kwargs):
         pass
 
+    def createToolTip(self, event):
+        return 'simple tooltip'
+
     def load(self):
         """What the client does when the view loads."""
         for command, handler in self._getEvents():
@@ -712,11 +734,23 @@ def _push_message(text, type=None, priority=None):
     sys.modules['gui.SystemMessages'].messages.append((text, type, priority))
 
 
+class ShellParams(str):
+    """penetration_utils.ShellParams, equal to 'shell params <compact descriptor>'."""
+
+    def __new__(cls, shell):
+        params = str.__new__(cls, 'shell params %d' % shell.compactDescr)
+        params.shellCaliber = shell.caliber
+        params.shellCheckCaliberForRicochet = shell.kind in (
+            'ARMOR_PIERCING', 'ARMOR_PIERCING_CR', 'ARMOR_PIERCING_HE')
+        params.useHEShell = False
+        return params
+
+
 def _set_shell_params(shot, spaceID):
     # penetration_utils.setShellParamsFromVehicle: the shot set in the client's list, (its
     # shell's compact descriptor, the space id).
     sys.modules[PENETRATION_UTILS].shell_params.append((shot.shell.compactDescr, spaceID))
-    return 'shell params %d' % shot.shell.compactDescr
+    return ShellParams(shot.shell)
 
 
 class ArmorTooltipWindow(object):
@@ -762,6 +796,52 @@ class Mouse(object):
     def collisions(self, entity):
         """armor utils.getCollisionsAtCursor."""
         return [FixedDict(matInfo=material) for material in self.materials]
+
+
+# The materials of the armor by their names: (part, nominal armor, resulting armor, angle, spaced).
+MATERIALS = {'hull': ('hull', 75.0, 79.4, 19.6, False),
+             'roof': ('hull', 20.0, 60.0, 71.0, False),
+             'track': ('chassis', 20.0, 25.0, 30.0, True)}
+
+
+def _mat_info(entity, part, kind, is_wheeled):
+    # vehicle_utils.getMatinfo: the MaterialInfo of the material's name; None for 'nothing'.
+    if kind not in MATERIALS:
+        return None
+    _, armor, _, _, is_spaced = MATERIALS[kind]
+    return FixedDict(kind=kind, armor=armor, mayRicochet=True, checkCaliberForRicochet=True,
+                     vehicleDamageFactor=0.0 if is_spaced else 1.0)
+
+
+def _materials_at_cursor(vehicleEntity, collisions, shellParams):
+    # armor utils.getMaterialsAtCursor: the material of each collision.
+    return [FixedDict(partName=part, nominalArmor=nominal, resArmor=resulting, viewAngle=angle,
+                      isSpacedArmor=is_spaced, count=1)
+            for part, nominal, resulting, angle, is_spaced in (
+                MATERIALS[collision.matInfo.kind] for collision in collisions
+                if collision.matInfo is not None)]
+
+
+def _backport_tooltips():
+    # view_wrappers.createBackportTooltipDecorator: the window is its data.
+    content = Resource('R').views.common.tooltip_window.backport_tooltip_content
+
+    def decorator(method):
+        def wrapper(self, event):
+            if event.contentID != content.BackportTooltipContent():
+                return method(self, event)
+            return self.getTooltipData(event)
+        return wrapper
+    return decorator
+
+
+def _crew_with_indexes(crew_roles):
+    # vehicle_getter.getCrewMainRolesWithIndexes.
+    names = []
+    for role in (roles[0] for roles in crew_roles):
+        number = sum(name.startswith(role) for name in names) + 1
+        names.append(role if role in ('commander', 'driver') else '%s%d' % (role, number))
+    return names
 
 
 def _player_marks(appearance):
@@ -841,9 +921,14 @@ class HangarCollisions(object):
 
     def __init__(self):
         self.is_loaded = True
+        # What a shell's line meets: (distance, cosine of the angle, material, part).
+        self.met = [(2.5, 1.0, 'hull', 1)]
 
     def hasAttachment(self, part_index):
         return self.is_loaded
+
+    def collideAllWorld(self, start, end):
+        return self.met if self.is_loaded else None
 
     def collideLocal(self, part_index, start, end):
         return (end - start).length / 2.0, (start + end) * 0.5, Vector3(0.0, 0.6, -0.8), 0
@@ -877,7 +962,7 @@ OWN_TYPE_CD = 3329
 
 def hangar_descriptor(type_cd):
     """A hangar vehicle's type descriptor: its type, a gun that turns."""
-    return FixedDict(type=FixedDict(compactDescr=type_cd),
+    return FixedDict(type=FixedDict(compactDescr=type_cd, isWheeledVehicle=False), level=6,
                      gun=FixedDict(staticTurretYaw=None, staticPitch=None))
 
 
@@ -1085,9 +1170,6 @@ def install():
     _install_ui(modules)
     modules['Avatar'].PlayerAvatar = PlayerAvatar
     modules['Vehicle'].Vehicle = Vehicle
-    modules['avatar_components.vehicle_health_broadcast_listener_component'] \
-        .VehicleHealthBroadcastListenerComponent = VehicleHealthBroadcastListenerComponent
-    modules['gui.battle_control.controllers.battle_field_ctrl'].BattleFieldCtrl = BattleFieldCtrl
     modules['OwnVehicleBase'].OwnVehicleBase = OwnVehicleBase
     modules['VehicleEffects'].DamageFromShotDecoder = DamageFromShotDecoder
     modules['DebugDrawer'].DebugDrawer = DebugDrawer
@@ -1148,6 +1230,16 @@ def _install_ui(modules):
     # Taken by name when a module of the mod is imported: they ask the client's mouse.
     modules[ARMOR_UTILS].getCollisionsAtCursor = (
         lambda entity: modules[ARMOR_UTILS].mouse.collisions(entity))
+    modules[ARMOR_UTILS].getMaterialsAtCursor = _materials_at_cursor
+    modules[ARMOR_UTILS].stackMaterials = lambda materials, tier: materials
+    modules[PENETRATION_UTILS].calculatePenetrationInfo = (
+        lambda shell_params, collisions: shell_params and FixedDict(chance=87))
+    modules['helpers.collisions'].SegmentCollisionResultExt = namedtuple(
+        'SegmentCollisionResultExt', 'dist hitAngleCos matInfo compName')
+    modules['shared_utils.vehicle_utils'].getMatinfo = _mat_info
+    modules['items.components.component_constants'] \
+        .MODERN_HE_PIERCING_POWER_REDUCTION_FACTOR_FOR_SHIELDS = 3.0
+    _install_hit_details(modules)
     modules[ARMOR_UTILS].getCursorPositionInPixels = lambda: modules[ARMOR_UTILS].mouse.pixels
     modules['gui'].g_mouseEventHandlers = set()
     messages = modules['gui.SystemMessages']
@@ -1174,6 +1266,30 @@ def _install_ui(modules):
     # Taken by name when a module of the mod is imported: one for all clients.
     shared.g_eventBus = EventBus()
     modules['helpers'].getClientLanguage = lambda: modules['helpers'].client_language
+
+
+def _install_hit_details(modules):
+    # The client's vehicles, shells and tooltips of the page's hit details.
+    modules['gui.impl.lobby.common.view_wrappers'].createBackportTooltipDecorator = (
+        _backport_tooltips)
+    modules['gui.impl.backport'].createTooltipData = lambda **fields: fields
+    modules['gui.Scaleform.genConsts.TOOLTIPS_CONSTANTS'].TOOLTIPS_CONSTANTS = FixedDict(
+        CONTEXT_VEHICLE_MODULE='module', ARMOR_INSPECTOR_SHELL='shell')
+    modules['gui.shared.gui_items.Vehicle'].Vehicle = lambda strCompactDescr: strCompactDescr
+    modules['gui.battle_control.vehicle_getter'].getCrewMainRolesWithIndexes = _crew_with_indexes
+    modules['gui.battle_control.vehicle_getter'].hasTurretRotator = (
+        lambda descriptor: descriptor.has_turret)
+    modules['gui'].TANKMEN_ROLES_ORDER_DICT = {'enum': (
+        'commander', 'gunner1', 'gunner2', 'driver', 'radioman1', 'radioman2', 'loader1',
+        'loader2')}
+    # The cosine of the ricochet angle: 70 degrees, none of a high explosive shell.
+    modules['gui.shared.utils.functions'].getShellImpactParams = (
+        lambda shell_type: (0.0 if shell_type == 'HIGH_EXPLOSIVE' else 0.342, 0.0, 0.0, 0))
+    # The penetration goes down along a straight line from 100 to 500 meters.
+    modules['helpers_common'].computePiercingPowerAtDist = (
+        lambda piercing, distance: piercing[0] + (piercing[1] - piercing[0])
+        * max(0.0, distance - 100.0) / 400.0)
+    modules['helpers'].int2roman = lambda number: ('', 'I', 'II', 'III', 'IV', 'V', 'VI')[number]
 
 
 class Client(object):
@@ -1217,9 +1333,8 @@ class Client(object):
         big_world.callback = self._add_callback
         big_world.cancelCallback = lambda callback_id: self.callbacks.pop(callback_id)
         sys.modules['BattleReplay'].isPlaying = lambda: self.is_replay
-        self.avatar.battle_field = BattleFieldCtrl(self.arena)
         # The controllers of the battle's mode; battleField is None in a mode without it.
-        self.controllers = FixedDict(battleField=self.avatar.battle_field)
+        self.controllers = FixedDict(battleField=BattleFieldCtrl(self.arena))
         session = FixedDict(getArenaDP=lambda: ArenaDataProvider(self.platoons),
                             dynamic=self.controllers)
         self._set_up_lobby(session)
@@ -1344,7 +1459,9 @@ class Client(object):
                             boundingBox=(FixedDict(x=-500.0, y=-400.0),
                                          FixedDict(x=500.0, y=600.0)))}
         types = [FixedDict(name=name, shortUserString=short, compactDescr=type_cd,
-                           vehicle_class=vehicle_class)
+                           vehicle_class=vehicle_class, level=6, isWheeledVehicle=False,
+                           crewRoles=(('commander',), ('driver',), ('gunner', 'radioman'),
+                                      ('loader',), ('loader',)))
                  for type_cd, name, short, vehicle_class in VEHICLE_TYPES]
         by_type_cd = {vehicle_type.compactDescr: vehicle_type for vehicle_type in types}
         by_name = {vehicle_type.name: vehicle_type for vehicle_type in types}
@@ -1371,11 +1488,23 @@ class Client(object):
         def shell(compact_descr):
             kind, is_gold, caliber = SHELLS[compact_descr]
             return FixedDict(kind=SHELL_TYPES_LIST[kind], kindIdx=kind, isGold=is_gold,
-                             caliber=caliber, compactDescr=compact_descr)
+                             caliber=caliber, compactDescr=compact_descr,
+                             type=SHELL_TYPES_LIST[kind], armorDamage=(240.0, 240.0),
+                             iconName='icon_%d' % compact_descr)
 
         def vehicle_descr(compactDescr):
-            shots = [FixedDict(shell=shell(cd)) for cd in GUN_SHELLS[compactDescr.encode('hex')]]
-            return FixedDict(gun=FixedDict(shots=shots))
+            # The vehicle with its modules; the SPG has no turret.
+            shots = [FixedDict(shell=shell(cd), piercingPower=(200.0, 160.0))
+                     for cd in GUN_SHELLS[compactDescr.encode('hex')]]
+            vehicle_type = vehicles.getVehicleType(vehicle_type_cd(compactDescr))
+            has_turret = vehicle_type.vehicle_class != 'SPG'
+            turret = FixedDict(level=5, compactDescr=501)
+            return FixedDict(
+                type=vehicle_type, gun=FixedDict(shots=shots, level=6, compactDescr=601),
+                turret=turret, turrets=[turret], has_turret=has_turret,
+                hull=FixedDict(fakeTurrets={'lobby': () if has_turret else (0,)}),
+                isTrackWithinTrack=False, chassis=FixedDict(),
+                extras={index: FixedDict(name=name) for index, name in EXTRAS.items()})
 
         vehicles.getItemByCompactDescr = shell
         vehicles.VehicleDescr = vehicle_descr

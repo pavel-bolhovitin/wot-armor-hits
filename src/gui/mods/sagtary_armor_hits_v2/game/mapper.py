@@ -93,25 +93,6 @@ def _hit_players_seen(target_id, attacker_id):
     return _players_seen({target_id, attacker_id} - {0})
 
 
-def health_infos():
-    """BattleFieldCtrl.getVehicleHealthInfo of each vehicle of the battle, for the trace.
-
-    result: as the client returns it, [health, max health] or None; None for all in a mode without
-    the controller. entity_health: the health of the vehicle's entity, None without a started one.
-    """
-    controller = dependency.instance(IBattleSessionProvider).dynamic.battleField
-    vehicle_ids = sorted(BigWorld.player().arena.vehicles)
-    entities = {vehicle_id: BigWorld.entities.get(vehicle_id) for vehicle_id in vehicle_ids}
-    return {
-        'result': None if controller is None else to_json({
-            vehicle_id: controller.getVehicleHealthInfo(vehicle_id)
-            for vehicle_id in vehicle_ids}),
-        'entity_health': to_json({
-            vehicle_id: entity.health if entity is not None and entity.isStarted else None
-            for vehicle_id, entity in entities.items()}),
-    }
-
-
 # The snapshot.
 
 def _axes(name, vector):
@@ -152,10 +133,18 @@ def _visible_state(vehicle):
     return state
 
 
-def _minimap_state(position):
+def _last_health(vehicle_id):
+    # The health the client saw last, as its players panel shows it; the full one of a vehicle it
+    # has not seen yet. None of a destroyed one, and of all in a mode without the controller.
+    controller = dependency.instance(IBattleSessionProvider).dynamic.battleField
+    health_info = None if controller is None else controller.getVehicleHealthInfo(vehicle_id)
+    return None if health_info is None else health_info[0]
+
+
+def _minimap_state(vehicle_id, position):
     state = {
         'is_visible': 0,
-        'health': None,
+        'health': _last_health(vehicle_id),
         'turret_rotation_y': None,
         'gun_rotation_x': None,
         'shell_params_switcher': None,
@@ -173,7 +162,7 @@ def _snapshot_vehicles(arena):
         if vehicle is not None and vehicle.isStarted:
             state = _visible_state(vehicle)
         elif vehicle_id in arena.positions:
-            state = _minimap_state(arena.positions[vehicle_id])
+            state = _minimap_state(vehicle_id, arena.positions[vehicle_id])
         else:
             continue
         is_alive = to_json(arena.vehicles[vehicle_id]['isAlive'])

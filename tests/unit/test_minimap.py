@@ -122,6 +122,11 @@ def test_no_health_left_of_the_vehicle_the_hit_destroyed():
     assert vehicle.health_part == 0.0
 
 
+def test_the_last_known_health_of_a_vehicle_the_client_did_not_see():
+    vehicle, = shown(battle(shot(161.5)), dict(seen(ALLY, is_visible=0), health=825))
+    assert (vehicle.gun_yaw, vehicle.health_part) == (None, 0.5)
+
+
 def test_no_health_without_the_largest_one():
     made = battle(shot(161.5))
     made.vehicles = [vehicle._replace(max_health=None) for vehicle in made.vehicles]

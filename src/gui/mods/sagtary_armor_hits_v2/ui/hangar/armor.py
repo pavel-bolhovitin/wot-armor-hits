@@ -25,27 +25,14 @@ from cgf_components.armor_inspector_component import ArmorInspectorComponent
 from gui.impl.lobby.vehicle_hub.sub_presenters.armor.penetration_utils import (
     setShellParamsFromVehicle)
 from helpers import dependency
-from items import vehicles
 from skeletons.gui.shared.utils import IHangarSpace
 
 from ...game.error_boundary import error_boundary
 from ...services.interfaces import Overlay
+from ..vehicle_items import hit_shot
 
 # Seconds from taking an overlay off to putting another one on.
 _SHOW_DELAY = 0.1
-
-
-def _shot(vehicle_descriptor, shell_kind, is_gold):
-    # The first shot of the vehicle's gun with the shell kind (a name of SHELL_TYPES_LIST) and
-    # premium or not (either when None); None when the vehicle or the kind is not known or the gun
-    # has none.
-    if vehicle_descriptor is None or shell_kind is None:
-        return None
-    gun = vehicles.VehicleDescr(compactDescr=vehicle_descriptor.decode('hex')).gun
-    for shot in gun.shots:
-        if shot.shell.kind == shell_kind and is_gold in (None, bool(shot.shell.isGold)):
-            return shot
-    return None
 
 
 class HangarArmor(object):
@@ -113,7 +100,7 @@ class HangarArmor(object):
             return
         had_shot = self._shot is not None
         self._shot_key = key
-        self._shot = _shot(vehicle_descriptor, shell_kind, is_gold)
+        self._shot = hit_shot(vehicle_descriptor, shell_kind, is_gold)
         self._set_shell()
         if self._overlay == Overlay.PENETRATION and (self._shot is not None) != had_shot:
             self._show_again()

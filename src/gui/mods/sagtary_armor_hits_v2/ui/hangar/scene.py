@@ -5,7 +5,8 @@ closes about 0.5 s later, and the main page would show the scene of the page mea
 hangar stays as the main page shows it; while the scene is open its camera is free and still
 (camera.py), it shows the vehicle the page asks for (vehicle.py), at first its own one, the
 armor overlay on it (armor.py), at first none, the armor under the mouse in a tooltip
-(armor_tooltip.py), and the chosen hit on it (shot.py): its way and the camera's view of it.
+(armor_tooltip.py), and the chosen hit on it (shot.py): its way, the camera's view of it, the
+armor its shell met.
 Closing it puts the camera back, takes the overlay, the tooltip and the way off and shows the
 hangar's own vehicle again. What the page asks for while the scene is closed (its view after the
 state was left) changes nothing. The shooter view stays on or off while the client runs.
@@ -29,13 +30,23 @@ class HangarScene(object):
         self._vehicle = HangarVehicle()
         self._armor = HangarArmor()
         self._armor_tooltip = HangarArmorTooltip(self._armor)
-        self._shot = HangarShot(self._camera)
+        self._shot = HangarShot(self._camera, self._armor)
         self._is_open = False
 
     @property
     def is_shooter_view(self):
         """Whether the camera looks along the chosen hit's shell."""
         return self._shot.is_shooter_view
+
+    @property
+    def hit_armor(self):
+        """The armor the chosen hit's shell met (hit_armor.HitArmor); None until it is found."""
+        return self._shot.armor
+
+    def follow_hit_armor(self, on_armor):
+        """Call on_armor() when hit_armor is found, until the scene is closed."""
+        if self._is_open:
+            self._shot.follow_armor(on_armor)
 
     def open(self):
         """Set the camera free and still, follow the vehicle with the armor overlay, its tooltip

@@ -1,0 +1,158 @@
+/* Damaged devices (DamagedDevices.js) in the hit details. */
+.damagedDevices {
+    padding: 8rem 12rem 10rem 12rem;
+}
+
+.damagedDevices__vehicle {
+    display: flex;
+    justify-content: center;
+}
+
+.damagedDevices__column {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+}
+
+.damagedDevices__column .damagedDevices__cell {
+    margin-bottom: 4rem;
+}
+
+.damagedDevices__crew {
+    display: flex;
+    justify-content: center;
+    margin-top: 6rem;
+    padding-top: 10rem;
+    border-top: 1rem solid rgba(255, 255, 255, 0.08);
+}
+
+/* A cell: the damage panel's icon, 37 x 32. */
+.damagedDevices__cell {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    box-sizing: border-box;
+    width: 45rem;
+    height: 40rem;
+    margin: 0 2rem;
+    border: 1rem solid transparent;
+}
+
+.damagedDevices__cell__critical {
+    border-color: #8f5a22;
+}
+
+.damagedDevices__cell__destroyed {
+    border-color: #d04c37;
+}
+
+.damagedDevices__icon {
+    flex-shrink: 0;
+    width: 37rem;
+    height: 32rem;
+    background-repeat: no-repeat;
+    background-size: 37rem 32rem;
+}
+
+.damagedDevices__cell__normal .damagedDevices__icon {
+    opacity: 0.22;
+}
+
+.damagedDevices__crew .damagedDevices__cell__normal .damagedDevices__icon {
+    opacity: 0.3;
+}
+
+/* The vehicle from above: its parts by their places in it, a track or a wheel in the color of its
+   state. */
+.damagedDevices__tank {
+    position: relative;
+    flex-shrink: 0;
+    width: 150rem;
+    height: 172rem;
+}
+
+.damagedDevices__part {
+    position: absolute;
+    top: 32rem;
+    box-sizing: border-box;
+    width: 11rem;
+    height: 124rem;
+    border: 1rem solid rgba(230, 225, 214, 0.38);
+    border-radius: 2rem;
+    background-color: rgba(230, 225, 214, 0.05);
+}
+
+.damagedDevices__part__critical {
+    border-color: #f2a93b;
+    background-color: rgba(242, 169, 59, 0.3);
+}
+
+.damagedDevices__part__destroyed {
+    border-color: #f0503c;
+    background-color: rgba(240, 80, 60, 0.38);
+}
+
+.damagedDevices__part__hull {
+    left: 44rem;
+    top: 38rem;
+    width: 62rem;
+    height: 112rem;
+}
+
+.damagedDevices__part__gun {
+    left: 73rem;
+    top: 4rem;
+    width: 4rem;
+    height: 63rem;
+}
+
+.damagedDevices__part__turret {
+    left: 56rem;
+    top: 66rem;
+    width: 38rem;
+    height: 38rem;
+    border-radius: 19rem;
+    background-color: #17191b;
+}
+
+.damagedDevices__part__trackLeft {
+    left: 27rem;
+    width: 16rem;
+}
+
+.damagedDevices__part__trackRight {
+    left: 107rem;
+    width: 16rem;
+}
+
+.damagedDevices__part__trackLeftMain {
+    left: 19rem;
+}
+
+.damagedDevices__part__trackLeftReserve {
+    left: 32rem;
+}
+
+.damagedDevices__part__trackRightReserve {
+    left: 107rem;
+}
+
+.damagedDevices__part__trackRightMain {
+    left: 120rem;
+}
+
+.damagedDevices__part__wheelLeft,
+.damagedDevices__part__wheelRight {
+    width: 15rem;
+    height: 26rem;
+    border-radius: 4rem;
+}
+
+.damagedDevices__part__wheelLeft {
+    left: 28rem;
+}
+
+.damagedDevices__part__wheelRight {
+    left: 107rem;
+}

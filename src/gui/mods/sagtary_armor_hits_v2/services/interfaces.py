@@ -95,3 +95,8 @@ class VehicleItems(object):
     def shell(self, compact_descr):
         """Return the shell (Shell) of the item (compact descriptor, a number); None when the item
         is not a shell."""
+
+    @abc.abstractmethod
+    def extra_name(self, vehicle_descriptor, extra_index):
+        """Return the client's name ('leftTrack0Health') of the extra of the vehicle (compact
+        descriptor in hex) by its index: a module, a crew member."""

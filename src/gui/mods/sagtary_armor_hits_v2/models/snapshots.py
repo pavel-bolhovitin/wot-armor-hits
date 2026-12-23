@@ -34,7 +34,11 @@ class SnapshotVehicle(Record, namedtuple('SnapshotVehicle', (
         'battle_player_id', 'is_visible', 'is_alive', 'position_x', 'position_y', 'position_z',
         'rotation_x', 'rotation_y', 'rotation_z', 'health', 'turret_rotation_y',
         'gun_rotation_x', 'shell_params_switcher'))):
-    """Where a vehicle was and, when is_visible is 1 (the client has its entity), its state."""
+    """Where a vehicle was and, when is_visible is 1 (the client has its entity), its state.
+
+    health: when is_visible is 0, the last one the client knew, the full one of a vehicle it has
+    not seen yet.
+    """
 
     __slots__ = ()
     NESTED = {'shell_params_switcher': ShellParamsSwitcher}

@@ -63,9 +63,10 @@ def direction(server_time, attacker=ENEMY, damage=240, crits=0, is_blocked=0, re
                         reason)
 
 
-def damage_info(server_time, attacker=ENEMY, code=4):
-    """A module of the recorder's vehicle changed; code: DAMAGE_INFO_CODES index."""
-    return DamageInfo(server_time, RECORDER, 167, code, attacker, 0, 0)
+def damage_info(server_time, attacker=ENEMY, code=4, extra_index=167):
+    """A module of the recorder's vehicle changed; code: DAMAGE_INFO_CODES index;
+    extra_index: client_stubs.EXTRAS."""
+    return DamageInfo(server_time, RECORDER, extra_index, code, attacker, 0, 0)
 
 
 def shot_result(server_time, target=ENEMY, flags=PIERCED):

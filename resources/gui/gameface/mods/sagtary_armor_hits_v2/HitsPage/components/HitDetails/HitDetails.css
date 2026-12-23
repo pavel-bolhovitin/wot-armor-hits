@@ -1,0 +1,109 @@
+/* Hit details (HitDetails.js), as high as they are, up to the bottom of the column; the colors of
+   the hits panel. */
+.hitDetails {
+    display: none;
+    flex-shrink: 1;
+    min-height: 0;
+    background-color: rgba(14, 16, 18, 0.88);
+    border: 1rem solid rgba(255, 255, 255, 0.1);
+    pointer-events: auto;
+}
+
+.hitDetails__visible {
+    display: flex;
+}
+
+/* A section, its left edge in its color when it is marked: the damage, the penetration, the
+   critical damage there is. */
+.hitDetails__section {
+    padding: 5rem 12rem 4rem 9rem;
+    border-left: 3rem solid transparent;
+    border-top: 1rem solid rgba(255, 255, 255, 0.05);
+}
+
+.hitDetails__section__marked {
+    border-left-color: #f0603f;
+    background-color: rgba(230, 225, 214, 0.06);
+}
+
+.hitDetails__section__crits.hitDetails__section__marked {
+    border-left-color: #f2a93b;
+}
+
+.hitDetails__head,
+.hitDetails__title {
+    display: flex;
+    align-items: center;
+}
+
+/* The mod's icons of the sections, 16 x 16, in the style of the damage log's. */
+.hitDetails__icon {
+    flex-shrink: 0;
+    width: 16rem;
+    height: 16rem;
+    background-repeat: no-repeat;
+    background-size: 16rem 16rem;
+}
+
+.hitDetails__icon__penetration {
+    background-image: url(img://gui/maps/sagtary_armor_hits/shot/penetration.png);
+}
+
+.hitDetails__icon__armor {
+    background-image: url(img://gui/maps/sagtary_armor_hits/shot/armor.png);
+}
+
+.hitDetails__icon__angle {
+    background-image: url(img://gui/maps/sagtary_armor_hits/shot/angle.png);
+}
+
+.hitDetails__icon__distance {
+    background-image: url(img://gui/maps/sagtary_armor_hits/shot/distance.png);
+}
+
+/* The values right aligned in one column; the rows' start after the icon. */
+.hitDetails__value,
+.hitDetails__rowValue {
+    flex-shrink: 0;
+    width: 64rem;
+    margin-right: 10rem;
+    text-align: right;
+    white-space: nowrap;
+}
+
+.hitDetails__value {
+    margin-left: 4rem;
+    font-size: 18rem;
+    font-weight: bold;
+    color: var(--color-general-primary);
+}
+
+.hitDetails__title {
+    font-size: 14rem;
+    font-weight: bold;
+    color: var(--color-general-primary);
+}
+
+.hitDetails__shell {
+    margin-left: 8rem;
+}
+
+.hitDetails__row {
+    display: flex;
+    padding: 1rem 0 0 20rem;
+    font-size: 12rem;
+}
+
+.hitDetails__rowValue {
+    color: var(--color-general-secondary);
+}
+
+.hitDetails__rowLabel {
+    min-width: 0;
+    color: var(--color-general-tertiary);
+}
+
+/* A value that is not of the battle but counted now. */
+.hitDetails__counted {
+    border-bottom: 1rem dashed #6a7279;
+}

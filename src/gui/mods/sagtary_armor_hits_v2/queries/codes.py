@@ -23,6 +23,18 @@ PIERCED_HITS = (0, 4, 5, 6)
 # DEVICE_CRITICAL_AT_SHOT, DEVICE_DESTROYED_AT_SHOT, TANKMAN_HIT_AT_SHOT,
 # DEATH_FROM_DEVICE_EXPLOSION_AT_SHOT, DEATH_FROM_SHOT, DEATH_FROM_INACTIVE_CREW_AT_SHOT.
 SHOT_DAMAGE_INFO_CODES = (3, 4, 7, 8, 25, 26)
+# The state the shell left the module or the crew member of the damage info in, by its code: the
+# first four of them; the others have no module.
+CRITICAL = 'critical'
+DESTROYED = 'destroyed'
+DAMAGE_INFO_STATES = {3: CRITICAL, 4: DESTROYED, 7: CRITICAL, 8: DESTROYED}
+
+# VEHICLE_DEVICE_TYPE_NAMES, VEHICLE_TANKMAN_TYPE_NAMES (common/items/vehicles.py): the module
+# kinds and the crew's roles by their bits in the crits mask (hit_directions[].crits). The bit of
+# STUN_PLACEHOLDER is not a module's.
+_DEVICE_KINDS = ('engine', 'ammoBay', 'fuelTank', 'radio', 'track', 'gun', 'turretRotator',
+                 'surveyingDevice', None, 'wheel')
+_TANKMAN_ROLES = ('commander', 'driver', 'radioman', 'gunner', 'loader')
 
 # BATTLE_EVENT_TYPE of battle_events[].event_type.
 TANKING = 5
@@ -46,6 +58,25 @@ LOG_SHELL_TYPES = {0: (0,), 1: (5, 6, 7), 2: (1,), 3: (2,), 4: (3,), 5: (4,)}
 # shells.
 SHELL_SWITCHER_NOT_CHARGED = 1
 SHELL_SWITCHER_CHARGED = 2
+
+
+def _names_of_bits(names, bits):
+    return [name for index, name in enumerate(names) if name is not None and bits >> index & 1]
+
+
+def crits_mask_devices(mask):
+    """The module kinds the crits mask (critsParserGenerator) has as critical."""
+    return _names_of_bits(_DEVICE_KINDS, mask)
+
+
+def crits_mask_destroyed_devices(mask):
+    """The module kinds the crits mask has as destroyed."""
+    return _names_of_bits(_DEVICE_KINDS, mask >> 12)
+
+
+def crits_mask_tankmen(mask):
+    """The crew's roles the crits mask has as knocked out."""
+    return _names_of_bits(_TANKMAN_ROLES, mask >> 24)
 
 
 def event_value(event):

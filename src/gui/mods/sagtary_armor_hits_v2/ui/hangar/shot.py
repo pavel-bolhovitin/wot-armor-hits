@@ -20,6 +20,10 @@ loaded it (onVehicleChanged); the way goes when the hangar starts to change the 
 (onVehicleChangeStarted). The armor's normal at a last ricochet comes from the vehicle's
 collision model, a few frames after the vehicle: it is looked for on each frame, up to
 _NORMAL_FRAMES frames; without it the way out of the ricochet is not drawn.
+
+The armor the shell met (hit_armor.py) needs the collision model too, and the turret as it is on
+the way: it is looked for on each frame the first point stays, up to _ARMOR_FRAMES frames, and the
+follower is told when it is found.
 """
 from __future__ import absolute_import, division, print_function
 
@@ -27,6 +31,7 @@ from helpers import dependency
 from skeletons.gui.shared.utils import IHangarSpace
 
 from ...game.error_boundary import error_boundary
+from .hit_armor import hit_armor
 from .hit_way import (armor_normal, burst_on_vehicle, has_way, hit_way, is_ricochet_out,
                       put_way)
 from .shapes import SceneShapes
@@ -40,13 +45,17 @@ _RISE = 0.35
 _SAME_PLACE = 1e-3
 # The frames to look for the armor's normal at a last ricochet.
 _NORMAL_FRAMES = 60
+# The frames to look for the armor the shell met.
+_ARMOR_FRAMES = 300
 
 
 class HangarShot(object):
-    """Shows the chosen hit on the hangar's vehicle; the camera is HangarCamera."""
+    """Shows the chosen hit on the hangar's vehicle; camera: HangarCamera, overlay: HangarArmor
+    with the hit's shell."""
 
-    def __init__(self, camera):
+    def __init__(self, camera, overlay):
         self._camera = camera
+        self._overlay = overlay
         self._shapes = SceneShapes()
         self.is_shooter_view = False
         # (queries.hit_scene.HitScene, shell kind, the vehicle type it is on) of the chosen hit;
@@ -57,6 +66,11 @@ class HangarShot(object):
         # The armor's normal at a last ricochet, and the frames it was looked for.
         self._normal = None
         self._normal_frames = 0
+        # The armor the shell met (hit_armor.HitArmor), None until it is found, the frames it was
+        # looked for and who is told when it is found.
+        self.armor = None
+        self._armor_frames = 0
+        self._on_armor = None
         # The first point and the direction (hit_way.Way.first) the camera last flew to.
         self._first = None
         self._on_change_started = error_boundary('HangarShot: take the way off', self._take_off)
@@ -76,6 +90,12 @@ class HangarShot(object):
         self._shapes.clear()
         self._hit = None
         self._first = None
+        self.armor = None
+        self._on_armor = None
+
+    def follow_armor(self, on_armor):
+        """Call on_armor() when the armor of a hit is found, until close()."""
+        self._on_armor = on_armor
 
     def show(self, scene, kind, type_cd):
         """Show the hit (queries.hit_scene.HitScene) of the shell kind (a name of
@@ -90,6 +110,8 @@ class HangarShot(object):
             self._burst_point = burst_on_vehicle(scene.burst)
         self._normal = None
         self._normal_frames = 0
+        self.armor = None
+        self._armor_frames = 0
         self._first = None
         self._shapes.clear()
         if hit is None or not has_way(scene, kind):
@@ -136,7 +158,8 @@ class HangarShot(object):
         # The way on the vehicle's nodes as they are now, into the shapes; the camera flies to
         # the first point when it moved.
         scene, kind, _ = self._hit
-        appearance = dependency.instance(IHangarSpace).getVehicleEntity().appearance
+        entity = dependency.instance(IHangarSpace).getVehicleEntity()
+        appearance = entity.appearance
         if (self._normal is None and self._normal_frames < _NORMAL_FRAMES
                 and is_ricochet_out(scene, kind)):
             self._normal_frames += 1
@@ -146,6 +169,13 @@ class HangarShot(object):
         if way.first is not None and _moved(self._first, way.first):
             self._first = way.first
             self._fly(*way.first)
+        elif (way.lead is not None and self.armor is None
+              and self._armor_frames < _ARMOR_FRAMES):
+            self._armor_frames += 1
+            self.armor = hit_armor(entity, way.first[0], way.first[1],
+                                   self._overlay.shell_params)
+            if self.armor is not None and self._on_armor is not None:
+                self._on_armor()
 
     def _looks_along(self):
         # The shooter view of the hit shown: on, and not a burst.

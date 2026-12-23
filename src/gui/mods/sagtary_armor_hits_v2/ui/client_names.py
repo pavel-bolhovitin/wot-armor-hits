@@ -4,10 +4,12 @@ The battles are of this client, so it has them all: a missing one is an error.
 """
 from __future__ import absolute_import, division, print_function
 
+import re
+
 import ArenaType
 import ResMgr
 from gui.impl import backport
-from helpers import i18n
+from helpers import i18n, int2roman
 from items import vehicles
 
 # The map's picture, 100 x 60, by the map's folder.
@@ -41,6 +43,32 @@ _SETTINGS = '#settings:title'
 # The client's texts of the armor page's overlay types: the title of its menu, a type by its id.
 _OVERLAY_TITLE = '#armor_inspector:menu/header'
 _OVERLAY_NAME = '#armor_inspector:menu/%s'
+# The client's texts of the panel of a hit: the battle results' damage and critical damage, the
+# armor tooltip's angle and penetration chance, the death camera's for the others. The death
+# camera's have the unit after them: 'Distance {colorTagOpen}(m){colorTagClose}'.
+_HIT_VALUES = {
+    'damage': '#battle_results:common/tooltip/damage/header',
+    'average_damage': '#death_cam:marker/paramName/shellDamageBasic',
+    'penetration': '#death_cam:marker/paramName/shellPenetrationEffective',
+    'average_penetration': '#death_cam:marker/paramName/shellPenetrationBasic',
+    'distance_modifier': '#death_cam:marker/paramName/damageDistanceModifier',
+    'penetration_chance': '#armor_inspector:armorValues/title/penetration',
+    'armor': '#death_cam:marker/paramName/armorRelative',
+    'nominal_armor': '#death_cam:marker/paramName/armorNominal',
+    'armor_from_angle': '#death_cam:marker/paramName/shellArmorAngleGain',
+    'angle': '#armor_inspector:tooltip/minor/angle/header',
+    'ricochet_angle': '#death_cam:marker/paramName/angleRicochet',
+    'three_caliber_rule': '#death_cam:marker/paramName/is3CaliberRuleApplied',
+    'caliber': '#death_cam:marker/paramName/shellCaliber',
+    'distance': '#death_cam:marker/paramName/shootDistance',
+    'crits': '#battle_results:common/tooltip/crits/header',
+}
+_UNIT = re.compile(r'\s*\{colorTagOpen\}.*?\{colorTagClose\}')
+_ARMOR_PART = '#armor_inspector:tooltip/armor/part/%s'
+# The pictures of a vehicle (160 x 100) and of a nation's flag (160 x 100).
+_VEHICLE_IMAGE = 'img://gui/maps/icons/vehicle/%s.png'
+_FLAG_IMAGE = 'img://gui/maps/icons/flags/160x100/%s.png'
+_SPG = 'SPG'
 # The client's text of a reset (the colour settings' reset button), the camera's reset.
 _RESET = '#settings:colorSettings/view/resetBtn'
 # The client's choices of a question before a delete: delete, cancel.
@@ -124,6 +152,38 @@ def vehicle_class(type_cd):
     """Return the class tag of the vehicle type (intCD): 'lightTank', 'mediumTank', 'heavyTank',
     'AT-SPG', 'SPG'."""
     return vehicles.getVehicleClass(type_cd)
+
+
+def is_spg(type_cd):
+    """Whether the vehicle type (intCD) is an SPG."""
+    return vehicle_class(type_cd) == _SPG
+
+
+def vehicle_tier(type_cd):
+    """Return the tier of the vehicle type (intCD) in Roman numerals."""
+    return int2roman(vehicles.getVehicleType(type_cd).level)
+
+
+def vehicle_image(type_cd):
+    """Return the picture of the vehicle type (intCD); a maps training dummy's is the copied
+    vehicle's."""
+    return _VEHICLE_IMAGE % _original_type(type_cd).name.replace(':', '-')
+
+
+def flag_image(type_cd):
+    """Return the picture of the flag of the nation of the vehicle type (intCD)."""
+    return _FLAG_IMAGE % vehicles.getVehicleType(type_cd).name.split(':')[0]
+
+
+def hit_value_text(value):
+    """Return the client's name of a value of a hit (a key of _HIT_VALUES), without its
+    unit."""
+    return _UNIT.sub('', i18n.makeString(_HIT_VALUES[value]))
+
+
+def armor_part_text(part):
+    """Return the client's name of an armor's part (VehicleArmorTags: 'hull')."""
+    return i18n.makeString(_ARMOR_PART % part)
 
 
 def all_text():

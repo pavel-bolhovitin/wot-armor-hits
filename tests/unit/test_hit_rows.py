@@ -30,7 +30,9 @@ def test_a_hit_on_the_recorder():
         'shell_mode': None, 'other_battle_player_id': ENEMY, 'other_name': 'Enemy',
         'other_vehicle_type_cd': 1297, 'attacker_vehicle_type_cd': 1297,
         'attacker_vehicle_descriptor': MEDIUM, 'target_vehicle_descriptor': HEAVY,
-        'is_friendly_fire': False, 'hit_dir_yaw': None, 'scene': hit.scene}
+        'is_friendly_fire': False, 'hit_dir_yaw': None, 'scene': hit.scene,
+        'details': hit.details}
+    assert hit.details == ('Enemy', 'Recorder', None, ((), ()))
     assert hit.scene.points[0].part_index == 1
 
 

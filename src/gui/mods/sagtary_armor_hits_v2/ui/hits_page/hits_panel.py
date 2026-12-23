@@ -18,15 +18,14 @@ from frameworks.wulf import Array, ViewModel
 from ...queries.hit_filter import (ALL, ALL_HITS, result_counts, shown_rows, side_counts,
                                    stepped, visible_rows, with_result, with_side)
 from ...queries.hit_rows import DEALT, RECEIVED, RESULTS, SIDES, hit_rows
-from ..client_names import (all_text, hit_result_text, shell_name, shell_text, vehicle_class,
-                            vehicle_name)
+from ..client_names import (all_text, hit_result_text, is_spg, shell_name, shell_text,
+                            vehicle_class, vehicle_name)
 from ..texts import text
 from .fields_model import FieldsModel
 
 # The class icons of the client's damage log by the vehicle's class tag.
 _CLASS_ICONS = {'lightTank': 'light', 'mediumTank': 'middle', 'heavyTank': 'heavy',
                 'AT-SPG': 'destroyer', 'SPG': 'art'}
-_SPG = 'SPG'
 _SIDE_TEXTS = {RECEIVED: 'received', DEALT: 'dealt'}
 
 
@@ -126,7 +125,7 @@ def _hit_model(row):
         'shellName': '' if kind is None else shell_name(kind),
         'isGoldShell': bool(row.is_gold_shell),
         'shellMode': row.shell_mode or '',
-        'isSpgShell': attacker_type_cd is not None and vehicle_class(attacker_type_cd) == _SPG,
+        'isSpgShell': attacker_type_cd is not None and is_spg(attacker_type_cd),
         'vehicleClass': '' if other_class is None else _CLASS_ICONS[other_class],
         'vehicleName': '' if other_type_cd is None else vehicle_name(other_type_cd),
         'playerName': row.other_name or '',

@@ -105,6 +105,11 @@ def page_state(client):
 
 
 def open_page(client):
+    """The view model of the page's view."""
+    return opened_view(client).getViewModel()
+
+
+def opened_view(client):
     """The page's view, loaded: the player went to the page, its state was entered."""
     client.initialize_lobby()
     page_state(client)._onEntered(None)
@@ -113,7 +118,7 @@ def open_page(client):
     (_, kwargs), = client.lobby_app.loaded
     view = client.entities_factory.settings[PAGE_ALIAS].clazz(3, **kwargs).content
     view.load()
-    return view.getViewModel()
+    return view
 
 
 def test_the_page_shows_the_saved_battles(app, client, game_folder):
@@ -185,6 +190,25 @@ def test_the_page_shows_the_chosen_hit_on_the_minimap(app, client):
     page.hits_panel.onSideFilter({'id': 'received'})
     page.hits_panel.onResultFilter({'id': 'ricochet'})
     assert (page.hits_panel.fields()['hits'], minimap['vehicles']) == ([], [])
+
+
+def test_the_page_shows_the_details_of_the_chosen_hit(app, client):
+    app.start()
+    client.play_battle()
+    view = opened_view(client)
+    details = view.getViewModel().hit_details.fields()
+    assert details['isVisible']
+    assert [vehicle.fields()['role'] for vehicle in details['vehicles']] == ['Shooter', 'Target']
+    armor = [section for section in details['sections'] if section.fields()['kind'] == 'armor']
+    assert armor[0].fields()['valueText'] == u'\u2014'
+    tooltip = FixedDict(contentID=details['tooltipContentId'],
+                        getArgument={'vehicle': 1.0, 'module': 0.0}.get)
+    assert view.createToolTip(tooltip)['specialAlias'] == 'module'
+    assert view.createToolTip(FixedDict(contentID=0)) == 'simple tooltip'
+    page = view.getViewModel()
+    page.hits_panel.onSideFilter({'id': 'received'})
+    page.hits_panel.onResultFilter({'id': 'ricochet'})
+    assert not page.hit_details.fields()['isVisible']
 
 
 def test_the_page_shows_the_chosen_overlay_on_the_vehicle_of_the_hit(app, client, game_folder):

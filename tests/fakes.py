@@ -5,7 +5,7 @@ import json
 import logging
 from collections import OrderedDict
 
-from client_stubs import GUN_SHELLS, SHELLS
+from client_stubs import EXTRAS, GUN_SHELLS, SHELLS
 from sagtary_armor_hits_v2 import config
 from sagtary_armor_hits_v2.app import make_handlers
 from sagtary_armor_hits_v2.models import events
@@ -52,6 +52,9 @@ class FakeVehicleItems(VehicleItems):
 
     def shell(self, compact_descr):
         return Shell(*SHELLS[compact_descr]) if compact_descr in SHELLS else None
+
+    def extra_name(self, vehicle_descriptor, extra_index):
+        return EXTRAS[extra_index]
 
 
 class FakeSettings(object):

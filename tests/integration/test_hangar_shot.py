@@ -5,9 +5,10 @@ from __future__ import absolute_import, division, print_function
 import math
 
 import pytest
-from client_stubs import Vector3
+from client_stubs import FixedDict, Vector3
 from fakes import HEAVY, MEDIUM
 from sagtary_armor_hits_v2.queries.hit_scene import Burst, HitScene, ScenePoint
+from sagtary_armor_hits_v2.ui.hangar.hit_armor import hit_armor
 from sagtary_armor_hits_v2.ui.hangar.scene import HangarScene
 
 WHITE, RED, BLACK, STEEL = 0xFFFFFFFF, 0xFFC8282D, 0xFF1E1E1E, 0xFF8A8F94
@@ -275,3 +276,86 @@ def test_a_drawing_error_stops_the_drawing(client, scene, caplog, monkeypatch):
     assert client.callbacks == {}
     assert [record.getMessage() for record in caplog.records] == [
         'SceneShapes: draw the frame failed']
+
+
+def test_the_armor_the_shell_met(client, scene):
+    found = []
+    scene.follow_hit_armor(lambda: found.append(scene.hit_armor))
+    scene.set_shot(MEDIUM, 'ARMOR_PIERCING', False)
+    scene.show_shot(hit(HULL_POINT), 'ARMOR_PIERCING')
+    client.hangar_space.vehicle_entity.appearance.collisions.is_loaded = False
+    for _ in range(3):
+        frame(client)
+    assert (scene.hit_armor, found) == (None, [])
+    client.hangar_space.vehicle_entity.appearance.collisions.is_loaded = True
+    frame(client)
+    frame(client)
+    assert found == [((('hull', 1, 75),), 75, 79, 20, 87, False)]
+    # The same hit chosen again keeps it, another one does not.
+    scene.show_shot(hit(HULL_POINT), 'ARMOR_PIERCING')
+    assert scene.hit_armor is not None
+    scene.show_shot(hit(HULL_POINT), 'HOLLOW_CHARGE')
+    assert scene.hit_armor is None
+
+
+def test_the_armor_from_the_point_of_the_hit(client, scene):
+    collisions = client.hangar_space.vehicle_entity.appearance.collisions
+    # A gun far before the hull is not what the shell hit; the hull's plate behind it is.
+    collisions.met = [(0.5, 1.0, 'track', 0), (2.4, 1.0, 'track', 0), (2.6, 1.0, 'hull', 1)]
+    scene.show_shot(hit(HULL_POINT), 'ARMOR_PIERCING')
+    frame(client)
+    frame(client)
+    assert scene.hit_armor == ((('chassis', 1, 20), ('hull', 1, 75)), 95, 104, 30, None, False)
+
+
+def test_no_armor_where_the_shell_met_none(client, scene):
+    collisions = client.hangar_space.vehicle_entity.appearance.collisions
+    scene.show_shot(hit(HULL_POINT), 'ARMOR_PIERCING')
+    for met in ([], [(4.0, 1.0, 'hull', 1)]):
+        collisions.met = met
+        frame(client)
+        frame(client)
+        assert scene.hit_armor is None
+    client.hangar_space.vehicle_entity.appearance.collisions = None
+    frame(client)
+    assert scene.hit_armor is None
+
+
+def test_a_modern_high_explosive_shell_at_a_spaced_armor(client):
+    entity = client.hangar_space.vehicle_entity
+    entity.appearance.collisions.met = [(2.5, 1.0, 'track', 0), (2.6, 1.0, 'hull', 1)]
+    armor = hit_armor(entity, FIRST, Vector3(0.0, 0.0, 1.0), FixedDict(
+        useHEShell=True, shellCheckCaliberForRicochet=False))
+    assert (armor.nominal, armor.effective, armor.chance) == (135, 154, 87)
+
+
+@pytest.mark.parametrize('met, caliber, is_overmatch', [
+    (('roof',), 85.0, True), (('roof',), 60.0, False), (('roof',), 60.1, True),
+    # Spaced armor alone tells nothing of the armor behind it, which the shell can ricochet off.
+    (('track', 'hull'), 85.0, False), (('nothing', 'track', 'hull'), 230.0, True),
+    # The armor behind the first one that is not spaced is not reached.
+    (('roof', 'hull'), 85.0, True)])
+def test_the_three_caliber_rule(client, met, caliber, is_overmatch):
+    entity = client.hangar_space.vehicle_entity
+    entity.appearance.collisions.met = [(2.5 + 0.1 * index, 1.0, kind, 1)
+                                        for index, kind in enumerate(met)]
+    shell_params = FixedDict(useHEShell=False, shellCheckCaliberForRicochet=True,
+                             shellCaliber=caliber)
+    armor = hit_armor(entity, FIRST, Vector3(0.0, 0.0, 1.0), shell_params)
+    assert armor.is_overmatch is is_overmatch
+
+
+def test_no_three_caliber_rule_where_nothing_ricochets(client, monkeypatch):
+    entity = client.hangar_space.vehicle_entity
+    shell_params = FixedDict(useHEShell=False, shellCheckCaliberForRicochet=True,
+                             shellCaliber=500.0)
+    material = FixedDict(kind='hull', armor=75.0, mayRicochet=False,
+                         checkCaliberForRicochet=True, vehicleDamageFactor=1.0)
+    monkeypatch.setattr('sagtary_armor_hits_v2.ui.hangar.hit_armor.getMatinfo',
+                        lambda *args: material)
+    line = (FIRST, Vector3(0.0, 0.0, 1.0), shell_params)
+    assert hit_armor(entity, *line).is_overmatch is False
+    material.mayRicochet = True
+    assert hit_armor(entity, *line).is_overmatch is True
+    material.checkCaliberForRicochet = False
+    assert hit_armor(entity, *line).is_overmatch is False

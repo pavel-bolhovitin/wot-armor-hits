@@ -140,6 +140,25 @@ def test_snapshot(client):
     assert set(ally[6:]) == {None}
 
 
+def test_the_last_health_of_a_vehicle_the_client_does_not_see(client):
+    def health():
+        ally = seen_by_id(shot(client.recorder, client.ENEMY).snapshot.vehicles)[client.ALLY]
+        assert ally.is_visible == 0
+        return ally.health
+    assert health() == 1650
+    client.controllers.battleField.setVehicleHealth(client.ALLY, 700)
+    # Of a vehicle it sees the health is the vehicle's own.
+    client.controllers.battleField.setVehicleHealth(client.RECORDER, 700)
+    assert health() == 700
+    vehicles = seen_by_id(shot(client.recorder, client.ENEMY).snapshot.vehicles)
+    assert vehicles[client.RECORDER].health == 1450
+    client.arena.vehicles[client.ALLY]['isAlive'] = 0
+    assert health() is None
+    client.arena.vehicles[client.ALLY]['isAlive'] = 1
+    client.controllers.battleField = None
+    assert health() is None
+
+
 def test_the_numbers_of_the_client_keep_what_they_carry(client):
     # The places of v2-refactor-plan.md: float32 of the client and the packing of the server.
     client.recorder.position = Vector3(97.82526397705078, 6.281252384185791, 391.36517333984375)

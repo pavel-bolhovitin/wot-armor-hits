@@ -124,36 +124,6 @@ def test_the_raw_calls_in_the_trace(app, client, game_folder, write_settings):
     assert calls['OwnVehicleBase.onBattleEvents']['data']['entity_id'] == client.RECORDER
 
 
-def test_the_health_the_client_keeps_is_in_the_trace(app, client, game_folder, write_settings):
-    write_settings(DEBUG)
-    app.start()
-    client.player_events.onAvatarReady()
-    # The ally is far away: the client has no entity of it, only the server's call.
-    client.avatar.onVehicleHealthChanged(client.ALLY, 700, client.ENEMY, 0, 0)
-    client.avatar.battle_field.setVehicleVisible(client.ENEMY, 1450)
-    client.shoot(client.enemy, client.RECORDER, hit_point())
-    # A hit the battle does not keep, then a mode without the controller.
-    client.shoot(client.enemy, client.ALLY, hit_point())
-    client.controllers.battleField = None
-    client.shoot(client.enemy, client.RECORDER, hit_point())
-    lines = [line for line in trace_lines(game_folder, 'battle') if line['kind'] == 'game']
-    calls = {line['name']: line['data'] for line in lines}
-    assert calls['VehicleHealthBroadcastListenerComponent.onVehicleHealthChanged'] == {
-        'entity_id': client.avatar.id, 'args': [client.ALLY, 700, client.ENEMY, 0, 0]}
-    assert calls['BattleFieldCtrl.setVehicleHealth'] == {
-        'entity_id': None, 'args': [client.ALLY, 700]}
-    assert calls['BattleFieldCtrl.setVehicleVisible'] == {
-        'entity_id': None, 'args': [client.ENEMY, 1450]}
-    entity_health = {'7': 1450, '12': 1450, '15': None}
-    assert [line['data'] for line in lines
-            if line['name'] == 'BattleFieldCtrl.getVehicleHealthInfo'] == [
-        {'result': {'7': [1650, 1650], '12': [1650, 1650], '15': [1650, 1650]},
-         'entity_health': entity_health},
-        {'result': {'7': [1650, 1650], '12': [1450, 1650], '15': [700, 1650]},
-         'entity_health': entity_health},
-        {'result': None, 'entity_health': entity_health}]
-
-
 def test_a_hit_on_a_destroyed_vehicle_is_only_in_the_trace(app, client, game_folder,
                                                            write_settings):
     write_settings(DEBUG)

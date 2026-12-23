@@ -5,6 +5,7 @@ from frameworks.wulf import ViewModel
 
 from .battle_selector import BattleSelectorModel
 from .camera_buttons import CameraButtonsModel
+from .hit_details import HitDetailsModel
 from .hits_panel import HitsPanelModel
 from .minimap import MinimapModel
 from .overlay_select import OverlaySelectModel
@@ -14,11 +15,11 @@ from .settings_menu import SettingsMenuModel
 
 class HitsPageModel(ViewModel):
     """window.model of the page: model.battleSelector, model.hitsPanel, model.settingsMenu,
-    model.scene, model.overlaySelect, model.cameraButtons, model.minimap; the command onClose()
-    of Escape without an open menu."""
+    model.scene, model.overlaySelect, model.cameraButtons, model.minimap,
+    model.hitDetails; the command onClose() of Escape without an open menu."""
 
     def __init__(self):
-        super(HitsPageModel, self).__init__(properties=7, commands=1)
+        super(HitsPageModel, self).__init__(properties=8, commands=1)
 
     @property
     def battle_selector(self):
@@ -55,6 +56,11 @@ class HitsPageModel(ViewModel):
         """The minimap's view model."""
         return self._getViewModel(6)
 
+    @property
+    def hit_details(self):
+        """The hit details' view model."""
+        return self._getViewModel(7)
+
     def _initialize(self):
         super(HitsPageModel, self)._initialize()
         self._addViewModelProperty('battleSelector', BattleSelectorModel())
@@ -64,4 +70,5 @@ class HitsPageModel(ViewModel):
         self._addViewModelProperty('overlaySelect', OverlaySelectModel())
         self._addViewModelProperty('cameraButtons', CameraButtonsModel())
         self._addViewModelProperty('minimap', MinimapModel())
+        self._addViewModelProperty('hitDetails', HitDetailsModel())
         self.onClose = self._addCommand('onClose')

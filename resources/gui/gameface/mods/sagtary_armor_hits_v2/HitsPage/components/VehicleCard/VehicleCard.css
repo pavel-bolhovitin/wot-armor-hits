@@ -1,0 +1,136 @@
+/* A vehicle card (VehicleCard.js) in the hit details. */
+.vehicleCard {
+    padding: 8rem 12rem;
+    border-bottom: 1rem solid rgba(255, 255, 255, 0.08);
+}
+
+/* The role and the player on one line, centered on it: Gameface's baseline alignment puts them
+   apart. */
+.vehicleCard__who {
+    display: flex;
+    align-items: center;
+    height: 16rem;
+    margin-bottom: 6rem;
+    line-height: 16rem;
+}
+
+.vehicleCard__role {
+    flex-shrink: 0;
+    margin-right: 8rem;
+    font-size: 11rem;
+    color: var(--color-general-tertiary);
+}
+
+.vehicleCard__player {
+    min-width: 0;
+    font-size: 13rem;
+    font-weight: bold;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--color-general-primary);
+}
+
+.vehicleCard__body {
+    display: flex;
+    align-items: flex-start;
+}
+
+/* The flag at the left under the vehicle's picture, the tier and the name at the bottom right. */
+.vehicleCard__vehicle {
+    position: relative;
+    flex-shrink: 0;
+    width: 150rem;
+    height: 62rem;
+    overflow: hidden;
+    background-color: #15181b;
+    border: 1rem solid #2b3034;
+}
+
+.vehicleCard__flag,
+.vehicleCard__image {
+    position: absolute;
+    width: 99rem;
+    height: 62rem;
+    background-size: 100% 100%;
+}
+
+.vehicleCard__flag {
+    top: 0;
+    left: 0;
+    opacity: 0.8;
+}
+
+.vehicleCard__image {
+    top: -1rem;
+    left: 26rem;
+}
+
+.vehicleCard__caption {
+    position: absolute;
+    right: 6rem;
+    bottom: 4rem;
+    max-width: 138rem;
+    font-size: 13rem;
+    font-weight: bold;
+    line-height: 15rem;
+    text-align: right;
+    color: var(--color-general-primary);
+    text-shadow: 0 1rem 2rem #000000;
+}
+
+.vehicleCard__name {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.vehicleCard__modules {
+    display: flex;
+    margin-left: 8rem;
+}
+
+/* A module: the client's icon in a square, its tier at the top left as on the armor page. */
+.vehicleCard__module {
+    position: relative;
+    flex-shrink: 0;
+    width: 40rem;
+    height: 40rem;
+    margin-right: 6rem;
+    background-color: #1b1f22;
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: 36rem 36rem;
+    border: 1rem solid #3a4045;
+}
+
+.vehicleCard__module:hover {
+    border-color: #8a8f94;
+}
+
+.vehicleCard__moduleTier {
+    position: absolute;
+    top: 1rem;
+    left: 3rem;
+    font-size: 11rem;
+    font-weight: bold;
+    color: #c9ced3;
+}
+
+.vehicleCard__mode {
+    position: absolute;
+    top: 2rem;
+    right: 2rem;
+    width: 14rem;
+    height: 14rem;
+    background-repeat: no-repeat;
+    background-size: 14rem 14rem;
+}
+
+.vehicleCard__mode__standard {
+    background-image: url(img://gui/maps/sagtary_armor_hits/hits/shell_standard.png);
+}
+
+.vehicleCard__mode__calibrated {
+    background-image: url(img://gui/maps/sagtary_armor_hits/hits/shell_calibrated.png);
+}

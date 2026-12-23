@@ -9,6 +9,7 @@ from ..models.record import Record
 from .codes import (CRIT, HIGH_EXPLOSIVE, LOG_SHELL_TYPES, PIERCED_HITS, RECEIVED_EVENTS,
                     RICOCHETS, SHELL_KINDS, SHELL_SWITCHER_CHARGED, SHELL_SWITCHER_NOT_CHARGED,
                     event_mechanic_shot, event_shell_is_gold, event_shell_type, event_value)
+from .hit_details import hit_details
 from .hit_matching import match_hits, shell_type
 from .hit_scene import hit_scene
 
@@ -41,7 +42,8 @@ class HitRow(Record, namedtuple('HitRow', (
         'hit_index', 'side', 'battle_time', 'result', 'damage', 'crits', 'shell_kind',
         'is_gold_shell', 'shell_mode', 'other_battle_player_id', 'other_name',
         'other_vehicle_type_cd', 'attacker_vehicle_type_cd', 'attacker_vehicle_descriptor',
-        'target_vehicle_descriptor', 'is_friendly_fire', 'hit_dir_yaw', 'scene'))):
+        'target_vehicle_descriptor', 'is_friendly_fire', 'hit_dir_yaw', 'scene',
+        'details'))):
     """A hit as the page shows it: a row of the list, its vehicle in the hangar.
 
     hit_index: its index in battle.hits. battle_time: seconds since the battle began, None when
@@ -53,7 +55,8 @@ class HitRow(Record, namedtuple('HitRow', (
     vehicle hit, None when not known. is_friendly_fire: a hit of a player on its own team without
     damage. hit_dir_yaw: radians of the shell's heading in the world, from the hit indicator of a
     hit on the recorder; None without one. scene: what the 3D scene shows of it
-    (queries.hit_scene.HitScene).
+    (queries.hit_scene.HitScene). details: what the panel of the hit shows besides
+    (queries.hit_details.HitDetails).
     """
 
     __slots__ = ()
@@ -98,7 +101,8 @@ def hit_rows(battle, items):
             hit_dir_yaw=(None if records.hit_direction is None
                          else records.hit_direction.hit_dir_yaw),
             scene=hit_scene(battle, hit, () if attacker_vehicle is None else items.gun_shells(
-                attacker_vehicle.vehicle_descriptor))))
+                attacker_vehicle.vehicle_descriptor)),
+            details=hit_details(battle, hit, records, _descriptor(target_vehicle), items)))
     times = [hit.server_time for hit in battle.hits]
     return sorted(rows, key=lambda row: times[row.hit_index])
 
