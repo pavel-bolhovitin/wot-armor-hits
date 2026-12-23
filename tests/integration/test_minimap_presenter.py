@@ -2,7 +2,7 @@
 from __future__ import absolute_import, division, print_function
 
 import pytest
-from fakes import ALLY, ENEMY, RECORDER, FakeVehicleItems
+from fakes import ALLY, ARENA, ENEMY, RECORDER, FakeVehicleItems
 from records import battle, shot
 from sagtary_armor_hits_v2.models import events
 from sagtary_armor_hits_v2.queries.hit_rows import hit_rows
@@ -36,7 +36,7 @@ def with_snapshot():
         'camera_rotation_x': 0.0, 'camera_rotation_y': 0.0, 'vehicles': [{
             'battle_player_id': player_id, 'is_visible': int(yaw is not None), 'is_alive': 1,
             'position_x': 0.0, 'position_y': 0.0, 'position_z': 100.0, 'rotation_x': None,
-            'rotation_y': yaw, 'rotation_z': None, 'health': None,
+            'rotation_y': yaw, 'rotation_z': None, 'health': None if yaw is None else 825,
             'turret_rotation_y': None if yaw is None else 0.25, 'gun_rotation_x': None,
             'shell_params_switcher': None}
             for player_id, yaw in ((RECORDER, 1.5), (ENEMY, 0.5), (ALLY, None))]}))
@@ -53,7 +53,7 @@ def test_the_map_without_vehicles_when_no_hit_is_chosen(minimap):
     assert fields(minimap) == {
         'title': 'Minimap', 'image': 'img://gui/maps/icons/map/99_poland.png',
         'atlas': 'img://gui/flash/atlases/battleAtlas.dds', 'vehicles': [],
-        'shotLine': NO_LINE}
+        'shotLine': NO_LINE, 'hitKey': ''}
 
 
 def test_the_gameplays_own_map_first(minimap, client):
@@ -76,13 +76,24 @@ def test_the_vehicles_with_their_icons(minimap):
     assert ally == {
         'x': 0.5, 'y': 0.5, 'side': 'ally', 'name': 'T1 Cunningham',
         'iconX': 0, 'iconY': 1000, 'iconWidth': 40,
-        'iconHeight': 50, 'anchorX': 20.0, 'anchorY': 25.0, 'rotation': 0.0,
-        'hasGunYaw': False, 'gunYaw': 0.0}
+        'iconHeight': 50, 'anchorX': 19.5, 'anchorY': 25.0, 'rotation': 0.0,
+        'hasGunYaw': False, 'gunYaw': 0.0, 'hasHealth': False, 'healthPart': 0.0}
     assert (enemy['side'], enemy['name'], enemy['iconX'], enemy['rotation'],
             enemy['gunYaw']) == ('enemy', 'Tiger I', 200, 0.0, 0.75)
-    assert recorder['name'] == ''
+    # The hit took 240 of the recorder's 825.
+    assert (recorder['name'], recorder['healthPart'], enemy['healthPart']) == (
+        '', 585 / 1650, 0.5)
     assert (recorder['side'], recorder['iconX'], recorder['anchorX'], recorder['anchorY'],
             recorder['rotation'], recorder['gunYaw']) == ('recorder', 3883, 94.5, 201.5, 1.5, 1.75)
+
+
+def test_no_health_left_is_not_an_unknown_one(minimap):
+    made = battle(shot(161.5, damage=825))
+    made.snapshots = with_snapshot().snapshots
+    minimap.show(made, first_row(made))
+    ally, _, recorder = fields(minimap)['vehicles']
+    assert [(vehicle['hasHealth'], vehicle['healthPart']) for vehicle in (ally, recorder)] == [
+        (False, 0.0), (True, 0.0)]
 
 
 def test_no_icon_of_a_vehicle_of_an_unknown_class(minimap):
@@ -91,6 +102,15 @@ def test_no_icon_of_a_vehicle_of_an_unknown_class(minimap):
     minimap.show(made, first_row(made))
     ally = fields(minimap)['vehicles'][0]
     assert (ally['side'], ally['iconWidth'], ally['name']) == ('ally', 0, '')
+
+
+def test_the_key_tells_another_hit(minimap):
+    made = battle(shot(161.5), shot(162.5))
+    keys = []
+    for row in hit_rows(made, FakeVehicleItems()) + [first_row(made), None]:
+        minimap.show(made, row)
+        keys.append(fields(minimap)['hitKey'])
+    assert keys == ['%s:0' % ARENA, '%s:1' % ARENA, '%s:0' % ARENA, '']
 
 
 def test_the_line_of_the_shot(minimap):

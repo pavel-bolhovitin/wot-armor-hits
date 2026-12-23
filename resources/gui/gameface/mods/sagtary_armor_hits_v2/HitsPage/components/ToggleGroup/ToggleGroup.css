@@ -1,0 +1,28 @@
+/* A toggle group (ToggleGroup.js): text buttons in a row, no frames; the hover brightens one, the
+   accent's color marks the one that is on. */
+.toggleGroup {
+    display: flex;
+    align-items: stretch;
+    flex-shrink: 0;
+}
+
+.toggleGroup__button {
+    display: flex;
+    align-items: center;
+    padding: 0 7rem;
+    font-size: 13rem;
+    font-weight: bold;
+    white-space: nowrap;
+    color: var(--color-general-secondary);
+    cursor: pointer;
+}
+
+.toggleGroup__button:hover {
+    color: var(--color-general-primary);
+}
+
+.toggleGroup__on,
+.toggleGroup__on:hover {
+    color: #f2c47e;
+    cursor: default;
+}

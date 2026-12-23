@@ -11,7 +11,10 @@ from functools import partial
 
 import BigWorld
 from Avatar import PlayerAvatar
+from avatar_components.vehicle_health_broadcast_listener_component import \
+    VehicleHealthBroadcastListenerComponent
 from chat_shared import SYS_MESSAGE_TYPE
+from gui.battle_control.controllers.battle_field_ctrl import BattleFieldCtrl
 from messenger.proto.events import g_messengerEvents
 from OwnVehicleBase import OwnVehicleBase
 from PlayerEvents import g_playerEvents
@@ -33,6 +36,12 @@ _HOOKS = (
     (PlayerAvatar, 'showOtherVehicleDamagedDevices', mapper.other_vehicle_damaged_devices_shown),
     # A slot of the ammo got another item: this goes past update_vehicleAmmoList.
     (PlayerAvatar, 'resetVehicleAmmo', None),
+    # The health the client keeps of each vehicle, also of one it has no entity of: the server's
+    # own call about it, then all that changes what BattleFieldCtrl.getVehicleHealthInfo returns.
+    (VehicleHealthBroadcastListenerComponent, 'onVehicleHealthChanged', None),
+    (BattleFieldCtrl, 'setVehicleHealth', None),
+    (BattleFieldCtrl, 'setVehicleVisible', None),
+    (BattleFieldCtrl, 'invalidateArenaInfo', None),
 )
 
 
@@ -112,16 +121,24 @@ class GameListeners(object):
             data = {'entity_id': entity_id, 'args': to_json(args)}
             self._trace.debug(name, extra={'server_time': server_time, 'data': data})
 
+    def _trace_health_infos(self, server_time):
+        # What the client's API returns of each vehicle, next to the health of its entity.
+        if self._trace.isEnabledFor(logging.DEBUG):
+            self._trace.debug('BattleFieldCtrl.getVehicleHealthInfo', extra={
+                'server_time': server_time, 'data': mapper.health_infos()})
+
     def _on_method(self, name, to_event, entity, *args, **kwargs):
-        # A hooked method of an entity or of its OwnVehicle component.
+        # A hooked method of an entity, of its OwnVehicle component or of a controller (no id).
         server_time = self._server_time()
         owner = entity.entity if isinstance(entity, OwnVehicleBase) else entity
-        self._trace_call(name, server_time, args, owner.id)
+        self._trace_call(name, server_time, args, getattr(owner, 'id', None))
         if to_event is not None and self._arena_unique_id is not None:
             event = to_event(self._arena_unique_id, server_time, entity, *args, **kwargs)
             # None: a hit the battle does not keep (mapper._is_kept).
             if event is not None:
                 self._bus.handle(event)
+                if isinstance(entity, Vehicle):
+                    self._trace_health_infos(server_time)
 
     def _on_event(self, name, to_event, *args):
         # An event of the client about the battle the player is in.
@@ -137,6 +154,7 @@ class GameListeners(object):
         server_time = self._server_time()
         self._trace_call('onAvatarReady', server_time, ())
         self._bus.handle(mapper.avatar_ready(self._arena_unique_id, server_time))
+        self._trace_health_infos(server_time)
 
     def _on_avatar_left(self):
         arena_unique_id = self._arena_unique_id

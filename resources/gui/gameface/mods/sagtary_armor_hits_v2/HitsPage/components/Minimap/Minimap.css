@@ -22,11 +22,11 @@
     flex-basis: auto;
 }
 
-/* The header: the title at the left, the arrow at the right, down while the map is there. */
+/* The header: the title at the left, the zoom's buttons and the arrow at the right, the arrow down
+   while the map is there. */
 .minimap__header {
     display: flex;
     align-items: center;
-    justify-content: space-between;
     flex-shrink: 0;
     height: 28rem;
     padding: 0 12rem;
@@ -39,8 +39,19 @@
 }
 
 .minimap__title {
+    flex-grow: 1;
     font-size: 14rem;
     color: var(--color-general-secondary);
+}
+
+/* As high as the header, so that a click just off the text does not fold the map. */
+.minimap__zoom {
+    align-self: stretch;
+    margin-right: 8rem;
+}
+
+.minimap__folded .minimap__zoom {
+    display: none;
 }
 
 .minimap__arrow {
@@ -53,7 +64,7 @@
     transform: rotate(-180deg);
 }
 
-/* The room under the header, the map's square in its middle. */
+/* The room under the header, the map's view in its middle. */
 .minimap__room {
     display: flex;
     align-items: center;
@@ -68,11 +79,25 @@
     display: none;
 }
 
-/* The map: the client's picture over the whole square, its side set by Minimap.js. */
-.minimap__square {
+/* The square the map is seen through, its side set by Minimap.js; zoomed, the mouse drags the map:
+   the scene's cursors (SceneInput.css). */
+.minimap__view {
     position: relative;
     flex-shrink: 0;
     overflow: hidden;
+}
+
+.minimap__view__zoomed {
+    cursor: grab;
+}
+
+.minimap__view__dragged {
+    cursor: all-scroll;
+}
+
+/* The map: the client's picture over the whole of it, its side and place set by Minimap.js. */
+.minimap__map {
+    position: absolute;
     background-repeat: no-repeat;
     background-size: 100% 100%;
 }
@@ -80,24 +105,36 @@
 /* A mark on the map: its place, size, scale and turn are set by Minimap.js. */
 .minimap__mark {
     position: absolute;
+    transform-origin: 0 0;
     background-repeat: no-repeat;
 }
 
-/* The gun's heading: a corner in the color of the vehicle's side. */
+/* The gun's heading: a corner in the color of the vehicle's side, the white picture its mask. */
+.minimap__corner {
+    mask-image: url(img://gui/maps/sagtary_armor_hits/minimap/turret_player.png);
+    mask-repeat: no-repeat;
+    mask-size: 100% 100%;
+}
+
+/* Of a vehicle with a health's ring: from the ring's edge on, brighter. */
+.minimap__corner__ring {
+    mask-image: url(img://gui/maps/sagtary_armor_hits/minimap/gun_corner.png);
+}
+
 .minimap__corner__recorder {
-    background-image: url(img://gui/maps/sagtary_armor_hits/minimap/turret_player.png);
+    background-color: rgb(255, 255, 255);
 }
 
 .minimap__corner__squadman {
-    background-image: url(img://gui/maps/sagtary_armor_hits/minimap/turret_squadman.png);
+    background-color: rgb(255, 185, 100);
 }
 
 .minimap__corner__ally {
-    background-image: url(img://gui/maps/sagtary_armor_hits/minimap/turret_ally.png);
+    background-color: rgb(123, 236, 55);
 }
 
 .minimap__corner__enemy {
-    background-image: url(img://gui/maps/sagtary_armor_hits/minimap/turret_enemy.png);
+    background-color: rgb(245, 8, 0);
 }
 
 /* The shot's line from its start, turned about it by Minimap.js: green by the recorder, red on the
@@ -125,6 +162,56 @@
     background: linear-gradient(to right, rgb(245, 40, 26), rgba(245, 40, 26, 0));
 }
 
+/* The health's ring, its size and place set by Minimap.js: a dark disc under the icon with the
+   ring's track and a shadow round it, the same picture for all sides. */
+.minimap__ring {
+    position: absolute;
+    background: url(img://gui/maps/sagtary_armor_hits/minimap/health_back.png) no-repeat center;
+    background-size: 100% 100%;
+}
+
+/* The health left on the track, --minimap-health of it, in the color of the side; the white
+   picture of the ring is its mask. */
+.minimap__health {
+    width: 100%;
+    height: 100%;
+    mask-image: url(img://gui/maps/sagtary_armor_hits/minimap/health_ring.png);
+    mask-repeat: no-repeat;
+    mask-size: 100% 100%;
+}
+
+.minimap__health__recorder {
+    background-image: conic-gradient(
+        rgb(255, 255, 255) 0%,
+        rgb(255, 255, 255) var(--minimap-health),
+        transparent var(--minimap-health)
+    );
+}
+
+.minimap__health__squadman {
+    background-image: conic-gradient(
+        rgb(255, 185, 100) 0%,
+        rgb(255, 185, 100) var(--minimap-health),
+        transparent var(--minimap-health)
+    );
+}
+
+.minimap__health__ally {
+    background-image: conic-gradient(
+        rgb(123, 236, 55) 0%,
+        rgb(123, 236, 55) var(--minimap-health),
+        transparent var(--minimap-health)
+    );
+}
+
+.minimap__health__enemy {
+    background-image: conic-gradient(
+        rgb(245, 40, 26) 0%,
+        rgb(245, 40, 26) var(--minimap-health),
+        transparent var(--minimap-health)
+    );
+}
+
 /* A vehicle of an unknown class: a square, its middle on the vehicle's place, in the client's
    color of the side (gui_colors.xml). */
 .minimap__plain {
@@ -147,17 +234,17 @@
     background-color: rgb(245, 8, 0);
 }
 
-/* The vehicle's name, its middle at the height of the vehicle's place, in the color of the side on
-   a dark plate, readable on any map and over the names under it; the enemies' red is lighter than their
-   icons', the client's one is too dark for small text. */
+/* The vehicle's name, its middle at the height of the vehicle's place, in the color of the
+   side's health ring with a soft dark shadow round the letters: readable on any map without a
+   plate. */
 .minimap__name {
     position: absolute;
     height: 12rem;
     margin-top: -6rem;
     padding: 0 2rem;
-    background-color: rgba(14, 16, 18, 0.7);
     font-size: 11rem;
     line-height: 12rem;
+    text-shadow: 0 0 2rem #000, 0 0 3rem #000, 0 1rem 2rem #000;
     white-space: nowrap;
 }
 
@@ -170,5 +257,5 @@
 }
 
 .minimap__name__enemy {
-    color: rgb(255, 96, 84);
+    color: rgb(245, 40, 26);
 }

@@ -17,7 +17,9 @@ PENETRATION_UTILS = 'gui.impl.lobby.vehicle_hub.sub_presenters.armor.penetration
 # Its modules of the armor tooltip.
 ARMOR_TOOLTIP = 'gui.impl.lobby.vehicle_hub.sub_presenters.armor.armor_tooltip'
 ARMOR_UTILS = 'gui.impl.lobby.vehicle_hub.sub_presenters.armor.utils'
-MODULES = ('ArenaType', 'Avatar', 'BattleReplay', 'BigWorld', 'CGF', 'CurrentVehicle', 'Math',
+MODULES = ('ArenaType', 'Avatar', 'avatar_components',
+           'avatar_components.vehicle_health_broadcast_listener_component',
+           'BattleReplay', 'BigWorld', 'CGF', 'CurrentVehicle', 'Math',
            'DebugDrawer', 'GUI',
            'OwnVehicleBase', 'PlayerEvents', 'ResMgr', 'Vehicle', 'VehicleEffects',
            'cgf_components', 'cgf_components.armor_inspector_component',
@@ -25,7 +27,9 @@ MODULES = ('ArenaType', 'Avatar', 'BattleReplay', 'BigWorld', 'CGF', 'CurrentVeh
            'frameworks', 'frameworks.wulf', 'gui', 'gui.SystemMessages', 'gui.Scaleform',
            'gui.Scaleform.framework',
            'gui.Scaleform.framework.entities', 'gui.Scaleform.framework.entities.View',
-           'gui.app_loader', 'gui.app_loader.settings', 'gui.hangar_cameras',
+           'gui.app_loader', 'gui.app_loader.settings', 'gui.battle_control',
+           'gui.battle_control.controllers',
+           'gui.battle_control.controllers.battle_field_ctrl', 'gui.hangar_cameras',
            'gui.hangar_cameras.hangar_camera_common', 'gui.hangar_vehicle_appearance',
            'gui.impl', 'gui.impl.backport', 'gui.impl.gen',
            PENETRATION_UTILS, ARMOR_TOOLTIP, ARMOR_UTILS, 'gui.impl.pub',
@@ -310,7 +314,34 @@ class OwnVehicleBase(object):
         pass
 
 
-class PlayerAvatar(object):
+class VehicleHealthBroadcastListenerComponent(object):
+    def onVehicleHealthChanged(self, vehicleID, newHealth, attackerID, attackReasonID,
+                               attackReasonExtID):
+        self.battle_field.setVehicleHealth(vehicleID, newHealth)
+
+
+class BattleFieldCtrl(object):
+    """The health of the vehicles: the largest one until the client is told another."""
+
+    def __init__(self, arena):
+        self._arena = arena
+        self.invalidateArenaInfo()
+
+    def getVehicleHealthInfo(self, vehicleID):
+        return self._health.get(vehicleID)
+
+    def setVehicleHealth(self, vehicleID, newHealth):
+        self._health[vehicleID][0] = newHealth
+
+    def setVehicleVisible(self, vehicleID, health):
+        self._health[vehicleID][0] = health
+
+    def invalidateArenaInfo(self):
+        self._health = {vehicle_id: [info['maxHealth'], info['maxHealth']]
+                        for vehicle_id, info in self._arena.vehicles.items()}
+
+
+class PlayerAvatar(VehicleHealthBroadcastListenerComponent):
     def __init__(self, arena, vehicle_id):
         self.id = 5000
         self.arena = arena
@@ -1054,6 +1085,9 @@ def install():
     _install_ui(modules)
     modules['Avatar'].PlayerAvatar = PlayerAvatar
     modules['Vehicle'].Vehicle = Vehicle
+    modules['avatar_components.vehicle_health_broadcast_listener_component'] \
+        .VehicleHealthBroadcastListenerComponent = VehicleHealthBroadcastListenerComponent
+    modules['gui.battle_control.controllers.battle_field_ctrl'].BattleFieldCtrl = BattleFieldCtrl
     modules['OwnVehicleBase'].OwnVehicleBase = OwnVehicleBase
     modules['VehicleEffects'].DamageFromShotDecoder = DamageFromShotDecoder
     modules['DebugDrawer'].DebugDrawer = DebugDrawer
@@ -1183,7 +1217,11 @@ class Client(object):
         big_world.callback = self._add_callback
         big_world.cancelCallback = lambda callback_id: self.callbacks.pop(callback_id)
         sys.modules['BattleReplay'].isPlaying = lambda: self.is_replay
-        session = FixedDict(getArenaDP=lambda: ArenaDataProvider(self.platoons))
+        self.avatar.battle_field = BattleFieldCtrl(self.arena)
+        # The controllers of the battle's mode; battleField is None in a mode without it.
+        self.controllers = FixedDict(battleField=self.avatar.battle_field)
+        session = FixedDict(getArenaDP=lambda: ArenaDataProvider(self.platoons),
+                            dynamic=self.controllers)
         self._set_up_lobby(session)
         self.player_events = sys.modules['PlayerEvents'].g_playerEvents
         for name in ('onAvatarReady', 'onRoundFinished', 'onAvatarBecomeNonPlayer',

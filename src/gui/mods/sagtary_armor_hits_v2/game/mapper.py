@@ -93,6 +93,25 @@ def _hit_players_seen(target_id, attacker_id):
     return _players_seen({target_id, attacker_id} - {0})
 
 
+def health_infos():
+    """BattleFieldCtrl.getVehicleHealthInfo of each vehicle of the battle, for the trace.
+
+    result: as the client returns it, [health, max health] or None; None for all in a mode without
+    the controller. entity_health: the health of the vehicle's entity, None without a started one.
+    """
+    controller = dependency.instance(IBattleSessionProvider).dynamic.battleField
+    vehicle_ids = sorted(BigWorld.player().arena.vehicles)
+    entities = {vehicle_id: BigWorld.entities.get(vehicle_id) for vehicle_id in vehicle_ids}
+    return {
+        'result': None if controller is None else to_json({
+            vehicle_id: controller.getVehicleHealthInfo(vehicle_id)
+            for vehicle_id in vehicle_ids}),
+        'entity_health': to_json({
+            vehicle_id: entity.health if entity is not None and entity.isStarted else None
+            for vehicle_id, entity in entities.items()}),
+    }
+
+
 # The snapshot.
 
 def _axes(name, vector):
