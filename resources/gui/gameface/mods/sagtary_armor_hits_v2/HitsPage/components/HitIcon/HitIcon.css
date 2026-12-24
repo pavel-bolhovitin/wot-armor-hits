@@ -10,8 +10,10 @@
 }
 
 /* The results' icons, copied into the mod: the damage log's red and green damage, its yellow
-   critical and its shield of a blocked hit, cut out of the atlas; the mod's ricochet and no
-   damage, drawn in their style. */
+   critical, its shield of a blocked hit and its green kill, cut out of the atlas; the kill in the
+   colors of the red damage; the mod's ricochet and no damage, drawn in their style. */
+.hitIcon__kill__received,
+.hitIcon__kill__dealt,
 .hitIcon__damage__received,
 .hitIcon__damage__dealt,
 .hitIcon__critical__received,
@@ -32,6 +34,14 @@
 
 .hitIcon__damage__dealt {
     background-image: url(img://gui/maps/sagtary_armor_hits/hits/damage_dealt.png);
+}
+
+.hitIcon__kill__received {
+    background-image: url(img://gui/maps/sagtary_armor_hits/hits/kill_received.png);
+}
+
+.hitIcon__kill__dealt {
+    background-image: url(img://gui/maps/sagtary_armor_hits/hits/kill_dealt.png);
 }
 
 .hitIcon__critical__received,

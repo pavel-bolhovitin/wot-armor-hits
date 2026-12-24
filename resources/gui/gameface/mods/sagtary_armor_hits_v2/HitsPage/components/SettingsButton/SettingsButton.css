@@ -1,5 +1,5 @@
 /* Settings button right of the battle selector (SettingsButton.js), in the middle of its card's
-   height: the icon alone, dim, bright on hover and while the menu is open. */
+   height: the icon alone, a little dim, bright on hover and while the menu is open. */
 .settingsButton {
     position: absolute;
     top: 16rem;
@@ -11,13 +11,13 @@
     cursor: pointer;
 }
 
-/* Lucide's settings-2 (two sliders), the mod's copy drawn at 48 x 48 for 24rem. */
+/* Lucide's settings-2 (two sliders), white with a soft dark shadow to be seen on snow too: the
+   mod's copy of 60 x 60 for 30rem, the icon 24rem of it, the shadow round it. */
 .settingsButton__icon {
-    width: 24rem;
-    height: 24rem;
-    margin: 3rem;
-    background: url(img://gui/maps/sagtary_armor_hits/settings.png) no-repeat center/contain;
-    opacity: 0.8;
+    width: 30rem;
+    height: 30rem;
+    background: url(img://gui/maps/sagtary_armor_hits/settings_v2.png) no-repeat center/contain;
+    opacity: 0.9;
 }
 
 .settingsButton:hover .settingsButton__icon,

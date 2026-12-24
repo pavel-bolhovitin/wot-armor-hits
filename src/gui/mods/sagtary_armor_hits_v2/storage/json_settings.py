@@ -8,14 +8,15 @@ from ..services.interfaces import Overlay, Saving
 
 
 class JsonSettings(object):
-    """The settings: debug, show_button_in_mods_menu, show_friendly_fire, battle_modes ({group of
-    modes: Saving}), armor_overlay (Overlay)."""
+    """The settings: debug, show_button_in_mods_menu, show_battle_timer_time, show_friendly_fire,
+    battle_modes ({group of modes: Saving}), armor_overlay (Overlay)."""
 
     def __init__(self, path, defaults):
         self._path = path
         self._defaults = defaults
         self.debug = defaults['debug']
         self.show_button_in_mods_menu = defaults['show_button_in_mods_menu']
+        self.show_battle_timer_time = defaults['show_battle_timer_time']
         self.show_friendly_fire = defaults['show_friendly_fire']
         self.battle_modes = dict(defaults['battle_modes'])
         self.armor_overlay = defaults['armor_overlay']
@@ -31,6 +32,7 @@ class JsonSettings(object):
                 data = json.load(settings_file)
         debug = self._flag(data, 'debug')
         in_mods_menu = self._flag(data, 'show_button_in_mods_menu')
+        timer_time = self._flag(data, 'show_battle_timer_time')
         friendly_fire = self._flag(data, 'show_friendly_fire')
         battle_modes = dict(self._defaults['battle_modes'], **data.get('battle_modes', {}))
         for group, saving in battle_modes.items():
@@ -43,6 +45,7 @@ class JsonSettings(object):
                 self._path, armor_overlay, ', '.join(Overlay.ALL)))
         self.debug = debug
         self.show_button_in_mods_menu = in_mods_menu
+        self.show_battle_timer_time = timer_time
         self.show_friendly_fire = friendly_fire
         self.battle_modes = battle_modes
         self.armor_overlay = armor_overlay
@@ -58,6 +61,7 @@ class JsonSettings(object):
     def to_dict(self):
         """Return the settings as JSON data."""
         return {'debug': self.debug, 'show_button_in_mods_menu': self.show_button_in_mods_menu,
+                'show_battle_timer_time': self.show_battle_timer_time,
                 'show_friendly_fire': self.show_friendly_fire, 'battle_modes': self.battle_modes,
                 'armor_overlay': self.armor_overlay}
 

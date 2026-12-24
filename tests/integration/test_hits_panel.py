@@ -10,6 +10,7 @@ from sagtary_armor_hits_v2.ui.vehicle_items import ClientVehicleItems
 
 
 class Settings(object):
+    show_battle_timer_time = False
     show_friendly_fire = False
 
 
@@ -63,10 +64,10 @@ def test_the_hits_of_the_battle_in_time_order(panel):
         True, 'All hits', 0)
     assert values['hasShellModes'] is True
     assert values['hits'][0] == {
-        'side': 'received', 'time': '3:01', 'result': 'damage', 'damage': 240,
-        'hasCrits': False, 'shellText': 'HEAT', 'shellName': 'HEAT', 'isGoldShell': True,
-        'shellMode': '', 'isSpgShell': False, 'vehicleClass': 'heavy', 'vehicleName': 'Tiger I',
-        'playerName': 'Enemy'}
+        'side': 'received', 'time': '3:01', 'result': 'damage', 'isKill': False,
+        'damage': 240, 'hasCrits': False, 'shellText': 'HEAT', 'shellName': 'HEAT',
+        'isGoldShell': True, 'shellMode': '', 'isSpgShell': False, 'vehicleClass': 'heavy',
+        'vehicleName': 'Tiger I', 'playerName': 'Enemy'}
     assert [(hit['side'], hit['time'], hit['shellText'], hit['shellMode'])
             for hit in values['hits'][1:]] == [
         ('dealt', '3:02', 'HEAT', 'calibrated'), ('received', '3:15', 'HE', ''),
@@ -147,6 +148,13 @@ def test_the_friendly_fire_by_the_setting(panel, settings):
     values = fields(panel)
     assert [each['playerName'] for each in values['hits']] == ['Ally', 'Artillery']
     assert (values['selectedHit'], values['hits'][0]['result']) == (0, 'no_damage')
+
+
+def test_the_time_of_the_battle_timer_by_the_setting(panel, settings):
+    panel.show(Mod().handle(*whole_battle()))
+    settings.show_battle_timer_time = True
+    panel.show_settings()
+    assert [hit['time'] for hit in fields(panel)['hits']] == ['11:58', '11:57', '11:45', '11:45']
 
 
 def test_a_hit_of_a_player_not_known(panel):

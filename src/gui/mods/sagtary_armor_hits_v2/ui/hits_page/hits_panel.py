@@ -1,12 +1,14 @@
 """The hits panel under the battle selector: the hits of the selected battle, on the recorder and
 by the recorder, in one list in time order, those that pass the filter.
 
-The filter (queries/hit_filter.py) chooses the sides and the results; it is kept while the client
-runs (HitsPanelSession): the page opened again and another battle show the same. The friendly
-fire (a hit on an ally without damage) is left out unless the setting show_friendly_fire shows
-it. A click on a hit chooses it, the arrows step through the hits shown; the chosen hit stays
-chosen while the filter shows it, else the first one shown is. The page shows the chosen hit in
-the 3D scene too (on_chosen).
+The filter (queries/hit_filter.py) chooses the sides and the results; it is kept while the
+client runs (HitsPanelSession): the page opened again and another battle show the same. The
+friendly fire (a hit on an ally without damage) is left out unless the setting
+show_friendly_fire shows it. The time of a hit is the time since the battle began or, with the
+setting show_battle_timer_time, the time left, as the battle timer showed it. A click on a hit
+chooses it, the arrows step through the hits shown; the chosen hit stays chosen while the
+filter shows it, else the first one shown is. The page shows the chosen hit in the 3D scene too
+(on_chosen).
 
 The texts are the client's (ui/client_names.py) but the sides' names and the label of all hits
 (ui/texts.py). Its script and style: components/HitsPanel/ of the page, with its parts.
@@ -32,18 +34,19 @@ _SIDE_TEXTS = {RECEIVED: 'received', DEALT: 'dealt'}
 class HitModel(FieldsModel):
     """View model of a hit of the list.
 
-    side: queries.hit_rows.SIDES. time: in the battle, 'm:ss'. result: queries.hit_rows.RESULTS.
-    damage: 0 without damage. shellText: the shell kind as the damage log shows it, shellName in
-    full. shellMode: 'standard', 'calibrated', '' when not known. isSpgShell: an SPG's shell, its
-    plate inverted like in the client's damage log. vehicleClass: the class icon ('light',
-    'middle', 'heavy', 'destroyer', 'art'), vehicleName and playerName: of the other player than
-    the recorder; '' when not known.
+    side: queries.hit_rows.SIDES. time: 'm:ss', since the battle began or left, by
+    the setting; '' when not known. result: queries.hit_rows.RESULTS.
+    isKill: the hit destroyed its target. damage: 0 without damage. shellText: the shell
+    kind as the damage log shows it, shellName in full. shellMode: 'standard', 'calibrated', ''
+    when not known. isSpgShell: an SPG's shell, its plate inverted like in the client's damage
+    log. vehicleClass: the class icon ('light', 'middle', 'heavy', 'destroyer', 'art'),
+    vehicleName and playerName: of the other player than the recorder; '' when not known.
     """
 
-    FIELDS = (('side', ''), ('time', ''), ('result', ''), ('damage', 0), ('hasCrits', False),
-              ('shellText', ''), ('shellName', ''), ('isGoldShell', False), ('shellMode', ''),
-              ('isSpgShell', False), ('vehicleClass', ''), ('vehicleName', ''),
-              ('playerName', ''))
+    FIELDS = (('side', ''), ('time', ''), ('result', ''), ('isKill', False), ('damage', 0),
+              ('hasCrits', False), ('shellText', ''), ('shellName', ''),
+              ('isGoldShell', False), ('shellMode', ''), ('isSpgShell', False),
+              ('vehicleClass', ''), ('vehicleName', ''), ('playerName', ''))
 
 
 class HitFilterItemModel(FieldsModel):
@@ -109,7 +112,7 @@ def _time(seconds):
     return '%d:%02d' % (seconds // 60, seconds % 60)
 
 
-def _hit_model(row):
+def _hit_model(row, is_timer_time):
     kind = row.shell_kind
     other_type_cd = row.other_vehicle_type_cd
     attacker_type_cd = row.attacker_vehicle_type_cd
@@ -117,8 +120,9 @@ def _hit_model(row):
     model = HitModel()
     model.set_fields({
         'side': row.side,
-        'time': _time(row.battle_time),
+        'time': _time(row.time_left if is_timer_time else row.battle_time),
         'result': row.result,
+        'isKill': row.is_kill,
         'damage': row.damage,
         'hasCrits': row.has_crits,
         'shellText': '' if kind is None else shell_text(kind),
@@ -153,7 +157,7 @@ def _filter_items(items, chosen, labels, counts):
 class HitsPanelPresenter(object):
     """Shows the hits of the selected battle in the panel's model and answers its commands.
 
-    session: HitsPanelSession. settings: show_friendly_fire. items:
+    session: HitsPanelSession. settings: show_friendly_fire, show_battle_timer_time. items:
     services.interfaces.VehicleItems. on_chosen(row): called with the chosen hit
     (queries.hit_rows.HitRow, None without one) each time the panel is shown.
     """
@@ -228,7 +232,7 @@ class HitsPanelPresenter(object):
                                 side_counts(visible, hit_filter)),
             results=_filter_items(RESULTS, hit_filter.results, result_labels,
                                   result_counts(visible, hit_filter)),
-            hits=[_hit_model(row) for row in shown],
+            hits=[_hit_model(row, self._settings.show_battle_timer_time) for row in shown],
             selected_hit=keys.index(self._chosen) if keys else -1,
             has_shell_modes=any(row.shell_mode for row in visible))
         self._on_chosen(chosen)

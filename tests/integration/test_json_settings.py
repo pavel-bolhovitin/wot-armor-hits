@@ -36,7 +36,7 @@ def test_the_file_over_the_defaults(settings, path):
 
 @pytest.mark.parametrize('text', [
     '{"debug": true', '{"debug": 1}', '{"show_button_in_mods_menu": "no"}',
-    '{"show_friendly_fire": 0}',
+    '{"show_friendly_fire": 0}', '{"show_battle_timer_time": 1}',
     '{"battle_modes": {"random": "flie"}}', '{"armor_overlay": "thickness"}'])
 def test_a_wrong_file_is_an_error_and_the_old_settings_stay(settings, path, text):
     path.write('{"battle_modes": {"random": "file"}}')

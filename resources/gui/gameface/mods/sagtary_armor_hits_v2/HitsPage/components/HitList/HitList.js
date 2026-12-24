@@ -37,7 +37,8 @@ function hitCells(hit, isSelected, hasShellModes) {
         time,
         // No damage when the hit took none.
         damage: cell(hit.damage ? String(hit.damage) : ""),
-        result: cell(undefined, hitIcon(hit.result, side)),
+        // The hit that destroyed its target has the icon of a kill in place of its result's.
+        result: cell(undefined, hitIcon(hit.isKill ? "kill" : hit.result, side)),
         critical: cell(undefined, critical),
         shell: cell(undefined, shell),
         class: cell(undefined, classIcon(hit.vehicleClass)),

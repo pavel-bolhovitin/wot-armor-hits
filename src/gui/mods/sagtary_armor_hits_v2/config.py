@@ -13,6 +13,9 @@ MORE_BATTLES = 25
 TRACE_BATTLES_KEPT = 20
 
 DEFAULT_SETTINGS = {
+    # The time of a hit in the hits list: what the battle timer showed, the time left; off: the
+    # time since the battle began.
+    'show_battle_timer_time': False,
     # Write the trace: every call of the client, event and decision of the mod.
     'debug': False,
     # The button that opens the page: an entry of the mods list of ModsList API when it is

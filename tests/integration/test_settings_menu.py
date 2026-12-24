@@ -69,6 +69,8 @@ def test_the_menu(menu):
         'modPageLike': 'The like button is there too.', 'openModPage': 'Open mod page',
         'modPageSite': 'wgmods.net'}
     assert shown['items'] == [
+        {'key': 'show_battle_timer_time', 'label': 'Hit time as on the battle timer',
+         'note': 'on: time left in the battle, off: time since its start', 'isOn': False},
         {'key': 'show_friendly_fire', 'label': 'Show friendly fire', 'note': '', 'isOn': False},
         {'key': 'show_button_in_mods_menu', 'label': 'Show the button in the mods menu',
          'note': 'game restart required', 'isOn': True},
@@ -87,20 +89,22 @@ def test_the_menu_in_the_clients_language(menu, client):
     client.language = 'ru'
     menu.show()
     shown = fields(menu)
-    assert (shown['texts']['saveBattle'], shown['items'][1]['note'], shown['groups'][3]['label'],
+    assert (shown['texts']['saveBattle'], shown['items'][2]['note'], shown['groups'][3]['label'],
             shown['savings'][2]['label']) == (
         u'Сохранить бой на диск', u'требуется перезапуск игры', u'Развлекательные', u'На диск')
 
 
 def test_a_click_turns_the_setting_over_and_writes_the_file(menu, path, calls):
     menu.show()
-    for key in ('show_friendly_fire', 'show_button_in_mods_menu', 'debug'):
+    for key in ('show_battle_timer_time', 'show_friendly_fire',
+                'show_button_in_mods_menu', 'debug'):
         menu.toggle({'key': key})
-    assert [item['isOn'] for item in fields(menu)['items']] == [True, False, True]
+    assert [item['isOn'] for item in fields(menu)['items']] == [True, True, False, True]
     saved = json.loads(path.read())
+    assert saved['show_battle_timer_time'] is True
     assert (saved['show_friendly_fire'], saved['show_button_in_mods_menu'], saved['debug']) == (
         True, False, True)
-    assert calls == ['changed'] * 3
+    assert calls == ['changed'] * 4
 
 
 def test_a_setting_not_of_the_menu_is_an_error(menu, calls):

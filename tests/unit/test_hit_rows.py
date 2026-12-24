@@ -2,9 +2,9 @@
 from __future__ import absolute_import, division, print_function
 
 from fakes import ALLY, ENEMY, HEAVY, LIGHT, MEDIUM, RECORDER, FakeVehicleItems
-from records import (CRIT, HOLLOW_CHARGE, LOG_ARMOR_PIERCING, LOG_HE_MODERN, MODULE, PIERCED,
-                     RECEIVED_DAMAGE, ammo, battle, direction, event, explosion, point, shot,
-                     shot_result, snapshot)
+from records import (CRIT, HOLLOW_CHARGE, KILLED, LOG_ARMOR_PIERCING, LOG_HE_MODERN, MODULE,
+                     PIERCED, RECEIVED_DAMAGE, ammo, battle, damage_info, direction, event,
+                     explosion, point, shot, shot_result, snapshot)
 from sagtary_armor_hits_v2.models.battle import Vehicle
 from sagtary_armor_hits_v2.queries.hit_rows import (BLOCKED, CALIBRATED, DAMAGE, DEALT,
                                                     NO_DAMAGE, RECEIVED, RICOCHET, STANDARD,
@@ -25,8 +25,9 @@ def row(*records, **fields):
 def test_a_hit_on_the_recorder():
     hit = row(shot(161.5))
     assert hit._asdict() == {
-        'hit_index': 0, 'side': RECEIVED, 'battle_time': 61.5, 'result': DAMAGE, 'damage': 240,
-        'crits': None, 'has_crits': False, 'shell_kind': 'ARMOR_PIERCING', 'is_gold_shell': False,
+        'hit_index': 0, 'side': RECEIVED, 'battle_time': 61.5, 'time_left': None,
+        'result': DAMAGE, 'is_kill': False, 'damage': 240, 'crits': None,
+        'has_crits': False, 'shell_kind': 'ARMOR_PIERCING', 'is_gold_shell': False,
         'shell_mode': None, 'other_battle_player_id': ENEMY, 'other_name': 'Enemy',
         'other_vehicle_type_cd': 1297, 'attacker_vehicle_type_cd': 1297,
         'attacker_vehicle_descriptor': MEDIUM, 'target_vehicle_descriptor': HEAVY,
@@ -55,6 +56,17 @@ def test_no_time_before_the_battle_and_without_its_start():
     assert row(shot(90.0), start_server_time=None).battle_time is None
 
 
+def test_the_time_left_on_the_battle_timer():
+    def left(server_time, **fields):
+        return row(shot(server_time), **fields).time_left
+    assert left(280.0, time_limit=900.0) == 720.0
+    # Before the start and after the time ran out.
+    assert left(90.0, time_limit=900.0) == 900.0
+    assert left(1001.0, time_limit=900.0) == 0.0
+    assert left(280.0) is None
+    assert left(280.0, time_limit=900.0, start_server_time=None) is None
+
+
 def test_the_result_of_a_hit_without_damage_by_its_last_point():
     def result(points):
         return row(shot(161.5, damage=0, points=points)).result
@@ -64,6 +76,21 @@ def test_the_result_of_a_hit_without_damage_by_its_last_point():
     assert result((point(effect=3),)) == BLOCKED
     assert result((None,)) == BLOCKED
     assert row(explosion(161.5, damage=0)).result == BLOCKED
+
+
+def test_the_hit_that_destroyed_the_recorder_by_its_damage_info():
+    for code in (8, 25, 26):
+        assert row(shot(161.5), damage_info(161.5, code=code)).is_kill
+    # A module destroyed, the vehicle not.
+    assert not row(shot(161.5), damage_info(161.5, code=4)).is_kill
+
+
+def test_the_hit_that_destroyed_an_enemy_by_the_shots_result():
+    first, last = rows(
+        shot(161.5, target=ENEMY, attacker=RECORDER), shot_result(161.5),
+        shot(169.0, target=ENEMY, attacker=RECORDER), shot_result(169.0, flags=PIERCED | KILLED))
+    assert (first.is_kill, last.is_kill) == (False, True)
+    assert last.result == DAMAGE
 
 
 def test_the_shells_heading_by_the_direction_of_the_hit():

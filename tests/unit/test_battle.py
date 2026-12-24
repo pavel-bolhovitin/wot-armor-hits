@@ -64,6 +64,7 @@ def test_start_and_end():
     assert battle.start_server_time == 120.0
     assert battle.started_at == 1765012320.0
     assert battle.end_server_time == 545.3
+    assert battle.time_limit == 900.0
 
 
 def test_the_start_is_in_milliseconds():

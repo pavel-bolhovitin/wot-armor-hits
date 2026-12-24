@@ -15,6 +15,7 @@ from sagtary_armor_hits_v2.models.events import EVENTS
 BATTLES = config.BATTLES_DIR
 TRACES = config.TRACE_DIR
 SAVED = {'debug': False, 'show_button_in_mods_menu': True, 'show_friendly_fire': False,
+         'show_battle_timer_time': False,
          'battle_modes': dict.fromkeys(config.DEFAULT_SETTINGS['battle_modes'], 'file'),
          'armor_overlay': 'penetration'}
 DEBUG = dict(SAVED, debug=True)

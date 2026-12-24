@@ -303,7 +303,7 @@ def test_the_page_turns_a_setting_over(app, client, game_folder):
     page.settings_menu.onToggle({'key': 'show_friendly_fire'})
     settings = json.loads(game_folder.join(config.SETTINGS_PATH).read())
     assert settings['show_friendly_fire'] is True
-    assert page.settings_menu.fields()['items'][0].fields()['isOn'] is True
+    assert page.settings_menu.fields()['items'][1].fields()['isOn'] is True
     page.settings_menu.onSaving({'group': 'random', 'saving': 'off'})
     settings = json.loads(game_folder.join(config.SETTINGS_PATH).read())
     assert settings['battle_modes']['random'] == 'off'

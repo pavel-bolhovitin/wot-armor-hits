@@ -115,7 +115,7 @@ class VehicleDeath(Record, namedtuple('VehicleDeath', (
 
 # The fields of the file's "battle" object.
 _BATTLE_FIELDS = ('arena_unique_id', 'arena_type_id', 'arena_gui_type', 'is_replay', 'started_at',
-                  'start_server_time', 'end_server_time', 'team_result')
+                  'start_server_time', 'end_server_time', 'time_limit', 'team_result')
 
 
 def _table(record_class):
@@ -174,7 +174,7 @@ class Battle(object):
 
     def __init__(self, client_version, client_realm, arena_unique_id, arena_type_id,
                  arena_gui_type, is_replay, started_at=None, start_server_time=None,
-                 end_server_time=None, team_result=None):
+                 end_server_time=None, time_limit=None, team_result=None):
         self.client_version = client_version
         self.client_realm = client_realm
         self.arena_unique_id = arena_unique_id
@@ -184,6 +184,8 @@ class Battle(object):
         self.started_at = started_at
         self.start_server_time = start_server_time
         self.end_server_time = end_server_time
+        # The seconds the battle is given, the battle timer's at the start.
+        self.time_limit = time_limit
         self.team_result = team_result
         for name, (empty, _) in _COLLECTIONS:
             setattr(self, name, empty())
@@ -247,10 +249,11 @@ class Battle(object):
         return None
 
     def change_period(self, period, period_end_time, period_length, server_time, wall_time):
-        """Take the battle's start or end from the arena's period that began."""
+        """Take the battle's start and time limit or its end from the arena's period that began."""
         period_start = round(period_end_time - period_length, 3)
         if period == PERIOD_BATTLE:
             self.start_server_time = period_start
+            self.time_limit = period_length
             self.started_at = round(wall_time - (server_time - period_start), 3)
         elif period == PERIOD_AFTER_BATTLE:
             self.end_server_time = period_start

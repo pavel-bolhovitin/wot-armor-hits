@@ -1,8 +1,8 @@
 """The settings menu right of the battle selector, from top to bottom:
 
 - the title, the client's;
-- the settings on or off: a click turns one over (show_button_in_mods_menu with a note: it takes
-  effect after a restart);
+- the settings on or off: a click turns one over (show_battle_timer_time with a note on
+  the two times of a hit, show_button_in_mods_menu with one: it takes effect after a restart);
 - how the battles of each group of modes are kept (services.interfaces.Saving), chosen in a list
   of the group's row;
 - the actions on the battle files: save the selected battle to its file (none without a selected
@@ -29,8 +29,8 @@ from ..texts import MOD_PAGE_SITE, MOD_PAGE_URL, NAME, text
 from .fields_model import FieldsModel
 
 # The settings on or off, in the menu's order: (the setting's field and text, its note's text).
-_FLAGS = (('show_friendly_fire', None), ('show_button_in_mods_menu', 'restart_required'),
-          ('debug', None))
+_FLAGS = (('show_battle_timer_time', 'battle_timer_time_note'), ('show_friendly_fire', None),
+          ('show_button_in_mods_menu', 'restart_required'), ('debug', None))
 # The groups of modes in the menu's order: the keys of battle_modes (game/battle_modes.py).
 _GROUPS = ('random', 'competitive', 'training', 'fun', 'other')
 

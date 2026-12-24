@@ -33,6 +33,8 @@ MODULE_DAMAGED_HITS = (5, 6)
 # DEVICE_CRITICAL_AT_SHOT, DEVICE_DESTROYED_AT_SHOT, TANKMAN_HIT_AT_SHOT,
 # DEATH_FROM_DEVICE_EXPLOSION_AT_SHOT, DEATH_FROM_SHOT, DEATH_FROM_INACTIVE_CREW_AT_SHOT.
 SHOT_DAMAGE_INFO_CODES = (3, 4, 7, 8, 25, 26)
+# The last three of them: the shell destroyed the vehicle.
+SHOT_DEATH_INFO_CODES = (8, 25, 26)
 # The state the shell left the module or the crew member of the damage info in, by its code: the
 # first four of them; the others have no module.
 CRITICAL = 'critical'

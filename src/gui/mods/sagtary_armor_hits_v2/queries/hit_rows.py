@@ -8,7 +8,8 @@ from ..models.hits import SHOT
 from ..models.record import Record
 from .codes import (HIGH_EXPLOSIVE, LOG_SHELL_TYPES, PIERCED_HITS, RECEIVED_EVENTS, RICOCHETS,
                     SHELL_KINDS, SHELL_SWITCHER_CHARGED, SHELL_SWITCHER_NOT_CHARGED,
-                    event_mechanic_shot, event_shell_is_gold, event_shell_type)
+                    SHOT_DEATH_INFO_CODES, VEHICLE_KILLED, event_mechanic_shot,
+                    event_shell_is_gold, event_shell_type)
 from .hit_details import hit_details
 from .hit_matching import match_hits, shell_type
 from .hit_scene import hit_scene
@@ -39,16 +40,18 @@ _ANY_LOG_SHELL_TYPE = tuple(sorted(set(sum(LOG_SHELL_TYPES.values(), ()))))
 
 
 class HitRow(Record, namedtuple('HitRow', (
-        'hit_index', 'side', 'battle_time', 'result', 'damage', 'crits', 'has_crits',
-        'shell_kind', 'is_gold_shell', 'shell_mode', 'other_battle_player_id', 'other_name',
-        'other_vehicle_type_cd', 'attacker_vehicle_type_cd', 'attacker_vehicle_descriptor',
-        'target_vehicle_descriptor', 'is_friendly_fire', 'hit_dir_yaw', 'scene',
-        'details'))):
+        'hit_index', 'side', 'battle_time', 'time_left', 'result', 'is_kill', 'damage', 'crits',
+        'has_crits', 'shell_kind', 'is_gold_shell', 'shell_mode', 'other_battle_player_id',
+        'other_name', 'other_vehicle_type_cd', 'attacker_vehicle_type_cd',
+        'attacker_vehicle_descriptor', 'target_vehicle_descriptor', 'is_friendly_fire',
+        'hit_dir_yaw', 'scene', 'details'))):
     """A hit as the page shows it: a row of the list, its vehicle in the hangar.
 
     hit_index: its index in battle.hits. battle_time: seconds since the battle began, None when
-    the start is not known. crits: how many modules and crew it damaged, None when not known.
-    has_crits: whether it damaged some, also when not known how many.
+    the start is not known. time_left: seconds left on the battle timer, None when the start or
+    the battle's time limit is not known. is_kill: whether it destroyed its target. crits: how many
+    modules and crew it damaged, None when not known. has_crits: whether it damaged some, also
+    when not known how many.
     shell_kind: a name of SHELL_TYPES_LIST, None when not known. is_gold_shell: None when not
     known. shell_mode: STANDARD, CALIBRATED or None. other: the player that is not the recorder,
     its vehicle type (intCD) None when not known. attacker_vehicle_descriptor,
@@ -88,7 +91,9 @@ def hit_rows(battle, items):
             hit_index=index,
             side=side,
             battle_time=_battle_time(battle, hit),
+            time_left=_time_left(battle, hit),
             result=_result(hit),
+            is_kill=_is_kill(side, records),
             damage=hit.damage,
             crits=crits,
             has_crits=bool(crits) if dealt is None else dealt.has_any,
@@ -135,6 +140,13 @@ def _battle_time(battle, hit):
     return max(0.0, hit.server_time - battle.start_server_time)
 
 
+def _time_left(battle, hit):
+    if battle.start_server_time is None or battle.time_limit is None:
+        return None
+    left = battle.start_server_time + battle.time_limit - hit.server_time
+    return min(battle.time_limit, max(0.0, left))
+
+
 def _points(hit):
     # The points the client decoded.
     return [] if hit.kind != SHOT else [point for point in hit.hit_points if point is not None]
@@ -152,6 +164,15 @@ def _result(hit):
     if effect in PIERCED_HITS:
         return NO_DAMAGE
     return BLOCKED
+
+
+def _is_kill(side, records):
+    # A hit on the recorder by the damage info of its death, a hit by the recorder by the flags of
+    # the shot's result.
+    if side == RECEIVED:
+        return any(info.damage_index in SHOT_DEATH_INFO_CODES for info in records.damage_infos)
+    return (records.shot_result is not None
+            and records.shot_result.hit_flags & VEHICLE_KILLED != 0)
 
 
 def _received_crits(records):
