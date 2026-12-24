@@ -164,7 +164,8 @@ class HangarShot(object):
                 and is_ricochet_out(scene, kind)):
             self._normal_frames += 1
             self._normal = armor_normal(appearance.collisions, scene, kind)
-        way = hit_way(scene, kind, appearance.compoundModel, self._normal, self._burst_point)
+        way = hit_way(scene, kind, appearance.compoundModel, self._normal, self._burst_point,
+                      dependency.instance(IHangarSpace).spaceID)
         put_way(shapes, way, kind, scene.caliber, self._looks_along())
         if way.first is not None and _moved(self._first, way.first):
             self._first = way.first

@@ -182,23 +182,51 @@ def test_a_high_explosive_shell_only_to_its_first_point(client, scene):
     assert cylinders(shapes, BLACK)
 
 
+def burst_ball(client):
+    ball, = [shape for shape in frame(client) if shape.kind == 'sphere']
+    return ball.set['position']
+
+
 def test_a_burst_near_the_vehicle(client, scene):
+    # It burst 1 m over the target's tracks, a slope there: here it is on the hangar's ground.
     burst = Burst((11.0, 1.0, 20.0), (10.0, 0.0, 20.0), (0.0, 0.0, 0.0))
+    client.ground_height = -0.3
     scene.show_shot(hit(burst=burst, caliber=200.0), 'HIGH_EXPLOSIVE')
     shapes = frame(client)
+    middle = Vector3(1.0, -0.18, 0.0)
     ball, = [shape for shape in shapes if shape.kind == 'sphere']
-    assert close(ball.set['position'], (1.0, 1.0, 0.0)) and close(ball.set['scale'], [0.15] * 3)
-    # Dashed 1 m up from the ball's middle, a dash at the top.
-    dashes = cylinders(shapes, WHITE, 0.009)
-    assert len(dashes) == 5 and close(dashes[0].set['endPoints'][0], (1.0, 2.0, 0.0))
-    # The shell upright over it, its black tip down, 8 cm from the line.
+    assert close(ball.set['position'], middle) and close(ball.set['scale'], [0.15] * 3)
+    assert set(client.ground_searches) == {(client.hangar_space.spaceID, 128)}
+    # The ring and the rays, none of them under the ground.
+    lines = [shape.set['endPoints'] for shape in cylinders(shapes, WHITE, 0.009)]
+    ring, rays = lines[:40], lines[40:]
+    assert all(abs((start - middle).length - 0.42) < 1e-6 for start, _ in ring)
+    assert [round((end - middle).length, 6) for _, end in rays] == [0.8, 0.62] * 6
+    assert all(end.y > start.y > -0.3 for start, end in rays)
+    # The shell upright close over it, its black tip down.
     tip, = cylinders(shapes, BLACK)
-    assert close(tip.set['endPoints'][1], (1.0, 2.08, 0.0))
+    assert close(tip.set['endPoints'][1], (1.0, -0.03, 0.0))
     band, = cylinders(shapes, ORANGE)
-    assert band.set['endPoints'][0].y > band.set['endPoints'][1].y > 2.08
+    assert band.set['endPoints'][0].y > band.set['endPoints'][1].y > -0.03
     assert abs(band.set['radius'] - 0.49 * 0.2) < 1e-9
     flight, = flights(client)
     assert flight['yaw'] == pytest.approx(-math.pi / 2 + 0.6)
+    assert flight['pitch'] == pytest.approx(-0.35)
+
+
+def test_a_burst_without_the_hangars_ground(client, scene):
+    burst = Burst((11.0, 1.0, 20.0), (10.0, 0.0, 20.0), (0.0, 0.0, 0.0))
+    client.ground_height = None
+    scene.show_shot(hit(burst=burst), 'HIGH_EXPLOSIVE')
+    assert close(burst_ball(client), (1.0, 0.12, 0.0))
+
+
+def test_a_burst_under_the_vehicle(client, scene):
+    burst = Burst((10.0, 0.4, 20.0), (10.0, 0.0, 20.0), (0.0, 0.0, 0.0))
+    scene.show_shot(hit(burst=burst), 'HIGH_EXPLOSIVE')
+    assert close(burst_ball(client), (0.0, 0.12, 0.0))
+    # The camera looks from its side, not from under it.
+    assert flights(client)[0]['pitch'] == pytest.approx(-0.35)
 
 
 def test_no_shooter_view_of_a_burst(client, scene):

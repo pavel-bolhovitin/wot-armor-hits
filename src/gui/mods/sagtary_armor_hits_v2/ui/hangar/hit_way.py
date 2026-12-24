@@ -13,17 +13,22 @@ part's armor, the shell's direction is along that way:
 - after a pierce, nothing;
 - a high explosive shell bursts at its first point: its other points are what the burst hit,
   so only the lead;
-- a burst near the vehicle: where it burst, put on the chassis as it was on the target's. The
-  server does not tell where the shell came from.
+- a burst near the vehicle: where it burst, put on the chassis as it was on the target's, then
+  on the hangar's ground under or over that place, as the battle's ground is not the hangar's.
+  The server does not tell where the shell came from.
 
 The look (put_way): white, the lead solid, the links and the way out dashed. At the lead's start
 the shell's model (shell_model.py), its tip _GAP meters before it; in the shooter view the
-sight instead. A burst is a ball, a dashed line _BURST_LINE meters up from its middle, the shell's
-model over it, upright, its tip down, with the same gap; in the shooter view too: without the
-shell's way there is nothing to look along.
+sight instead. A burst is a ball _BURST_RISE meters over the ground, a ring and rays round it and
+the shell's model upright close over it, its tip down, also where the vehicle is in its place; no
+line up from it, which would look like a shell falling from above. In the shooter view too:
+without the shell's way there is nothing to look along.
 """
 from __future__ import absolute_import, division, print_function
 
+import math
+
+import BigWorld
 import Math
 
 from ...queries.codes import RICOCHETS
@@ -40,12 +45,26 @@ _HIGH_EXPLOSIVE = 'HIGH_EXPLOSIVE'
 # Meters: the lead before the first point, the way out after a ricochet.
 _LEAD = 2.5
 _RICOCHET = 1.5
-# Meters: the way's radius, a gap between the shell's tip and the way; a burst's ball's diameter,
-# its line up from the ball's middle.
+# Meters: the way's radius, a gap between the shell's tip and the way.
 _RADIUS = 0.009
 _GAP = 0.08
+# Meters: a burst's ball's diameter, its middle over the ground, the shell's tip over the middle,
+# the ring's radius.
 _BURST = 0.15
-_BURST_LINE = 1.0
+_BURST_RISE = 0.12
+_BURST_SHELL = 0.15
+_BURST_RING = 0.42
+# A burst's rays, in turn low and steep: (the rise for 1 meter aside, the end from the middle in
+# meters); their number and their start from the middle in meters.
+_BURST_RAYS = ((0.15, 0.8), (0.75, 0.62))
+_BURST_RAY_COUNT = 12
+_BURST_RAY_START = 0.17
+# Meters over and under the chassis the hangar's ground is looked for.
+_GROUND_OVER = 2.0
+_GROUND_UNDER = 5.0
+# wg_collideSegment: skip what the client's own search of the static scene skips
+# (AimingSystems.__collideStaticOnly).
+_SKIP_FLAGS = 128
 _WHITE = 0xFFFFFFFF
 
 
@@ -54,8 +73,8 @@ class Way(object):
 
     lead: (start, first point) or None. links, out: [(start, end)] of dashed pieces. first: the
     first point and the shell's direction there (a unit vector), or for a burst the point where
-    it burst and the direction to the vehicle; None without them. burst: the point where it
-    burst or None.
+    it burst and the direction to the vehicle; None without them. burst: the middle of the
+    burst's ball or None.
     """
 
     __slots__ = ('lead', 'links', 'out', 'first', 'burst')
@@ -116,14 +135,14 @@ def burst_on_vehicle(burst):
     return matrix.applyPoint(Math.Vector3(*burst.center))
 
 
-def hit_way(scene, kind, compound_model, normal, burst_point):
+def hit_way(scene, kind, compound_model, normal, burst_point, space_id):
     """Return the Way of the hit (queries.hit_scene.HitScene) of the shell kind (a name of
     SHELL_TYPES_LIST, None when not known) by the vehicle's nodes as they are now; normal: the
     armor's normal at a last ricochet (armor_normal) or None; burst_point: burst_on_vehicle of
-    its burst, None without one."""
+    its burst, None without one; space_id: the hangar's space."""
     way = Way()
     if burst_point is not None:
-        _put_burst(way, compound_model, burst_point)
+        _put_burst(way, compound_model, burst_point, space_id)
         return way
     points = []
     for point in _way_points(scene, kind):
@@ -164,11 +183,19 @@ def put_way(shapes, way, kind, caliber, is_shooter_view):
     for start, end in way.links + way.out:
         shapes.dashed(start, end, _RADIUS, _WHITE)
     if way.burst is not None:
-        down = Math.Vector3(0.0, -1.0, 0.0)
-        top = way.burst - down * _BURST_LINE
-        shapes.sphere(way.burst, _BURST, _WHITE)
-        shapes.dashed(top, way.burst, _RADIUS, _WHITE)
-        put_shell(shapes, top - down * _GAP, down, caliber, _HIGH_EXPLOSIVE)
+        _draw_burst(shapes, way.burst, caliber)
+
+
+def _draw_burst(shapes, middle, caliber):
+    up = Math.Vector3(0.0, 1.0, 0.0)
+    shapes.sphere(middle, _BURST, _WHITE)
+    shapes.ring(middle, up, _BURST_RING, _RADIUS, _WHITE)
+    for index in range(_BURST_RAY_COUNT):
+        rise, end = _BURST_RAYS[index % len(_BURST_RAYS)]
+        angle = 2.0 * math.pi * index / _BURST_RAY_COUNT
+        ray = unit(Math.Vector3(math.cos(angle), rise, math.sin(angle)))
+        shapes.tube(middle + ray * _BURST_RAY_START, middle + ray * end, _RADIUS, _WHITE)
+    put_shell(shapes, middle + up * _BURST_SHELL, up * -1.0, caliber, _HIGH_EXPLOSIVE)
 
 
 def _way_points(scene, kind):
@@ -176,10 +203,21 @@ def _way_points(scene, kind):
     return scene.points[:1] if kind == _HIGH_EXPLOSIVE else scene.points
 
 
-def _put_burst(way, compound_model, burst_point):
+def _ground_height(space_id, point, chassis_height):
+    # The height of the hangar's ground at the point; the chassis' where there is none.
+    met = BigWorld.wg_collideSegment(
+        space_id, Math.Vector3(point.x, chassis_height + _GROUND_OVER, point.z),
+        Math.Vector3(point.x, chassis_height - _GROUND_UNDER, point.z), _SKIP_FLAGS)
+    return chassis_height if met is None else met.closestPoint.y
+
+
+def _put_burst(way, compound_model, burst_point, space_id):
     chassis = part_matrix(compound_model, 0)
-    centre = chassis.applyPoint(burst_point)
-    to_vehicle = chassis.translation - centre
+    place, vehicle = chassis.applyPoint(burst_point), chassis.translation
+    height = _ground_height(space_id, place, vehicle.y) + _BURST_RISE
+    centre = Math.Vector3(place.x, height, place.z)
+    # Level: under the vehicle it would be up, and the camera would look along it.
+    to_vehicle = Math.Vector3(vehicle.x - place.x, 0.0, vehicle.z - place.z)
     if to_vehicle.length < 1e-3:
         to_vehicle = chassis.applyVector(Math.Vector3(0.0, 0.0, 1.0))
     way.burst = centre

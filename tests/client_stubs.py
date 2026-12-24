@@ -1330,6 +1330,10 @@ class Client(object):
         big_world.camera = lambda: self.camera
         # The engine's callbacks waiting: {id: (seconds, function)}.
         self.callbacks = {}
+        # The height of the hangar's ground, None without it; it tells the space and the flags.
+        self.ground_height = 0.0
+        self.ground_searches = []
+        big_world.wg_collideSegment = self._collide_segment
         # The debug drawer's shapes drawn (DebugShape), in order.
         self.drawn = sys.modules['DebugDrawer'].drawn = []
         big_world.callback = self._add_callback
@@ -1347,6 +1351,12 @@ class Client(object):
         messenger_events = sys.modules['messenger.proto.events'].g_messengerEvents
         self.service_channel = messenger_events.serviceChannel
         self.service_channel.onChatMessageReceived = Event()
+
+    def _collide_segment(self, space_id, start, end, skip_flags):
+        self.ground_searches.append((space_id, skip_flags))
+        if self.ground_height is None or not end.y <= self.ground_height <= start.y:
+            return None
+        return FixedDict(closestPoint=Vector3(start.x, self.ground_height, start.z))
 
     def _add_callback(self, seconds, function):
         callback_id = max(self.callbacks or [0]) + 1
