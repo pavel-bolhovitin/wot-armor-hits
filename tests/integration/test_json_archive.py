@@ -82,7 +82,16 @@ def test_the_deleted_battles_are_gone(archive):
 
 
 def test_no_folder_no_battles(tmpdir):
-    assert JsonBattleArchive(str(tmpdir.join('none')), '2.0.0').load_newest(50) == []
+    archive = JsonBattleArchive(str(tmpdir.join('none')), '2.0.0')
+    assert (archive.load_newest(50), archive.count()) == ([], 0)
+
+
+def test_the_battles_without_those_of_the_ids(archive):
+    for arena_unique_id in (1, 2, 3):
+        archive.save(started(arena_unique_id, 1765000000 + arena_unique_id))
+    assert (archive.count(), archive.count({3, 9})) == (3, 2)
+    battle, = archive.load_newest(1, {3, 9})
+    assert battle.arena_unique_id == 2
 
 
 def test_only_the_battle_files(tmpdir):

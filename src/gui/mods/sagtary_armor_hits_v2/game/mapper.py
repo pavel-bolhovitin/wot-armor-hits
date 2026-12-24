@@ -402,6 +402,21 @@ def shot_results_shown(arena_unique_id, server_time, avatar, results):
     })
 
 
+def vehicle_destroyed(arena_unique_id, server_time, vehicle, newHealth, oldHealth, attackerID,
+                      attackReasonID, attackReasonExtID):
+    """Vehicle.onHealthChanged; None but for a vehicle the recorder destroyed."""
+    if newHealth > 0 or attackerID != BigWorld.player().playerVehicleID:
+        return None
+    return events.VehicleDestroyed.from_dict({
+        'arena_unique_id': arena_unique_id,
+        'server_time': server_time,
+        'battle_player_id': vehicle.id,
+        'health': newHealth,
+        'attacker_battle_player_id': attackerID,
+        'attack_reason_id': attackReasonID,
+    })
+
+
 def other_vehicle_damaged_devices_shown(arena_unique_id, server_time, avatar, vehicleID,
                                         damagedExtras, destroyedExtras):
     """PlayerAvatar.showOtherVehicleDamagedDevices."""

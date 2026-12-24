@@ -160,6 +160,14 @@ class OtherVehicleDamagedDevicesShown(Record, _event(
     __slots__ = ()
 
 
+class VehicleDestroyed(Record, _event(
+        'VehicleDestroyed', 'battle_player_id', 'health', 'attacker_battle_player_id',
+        'attack_reason_id')):
+    """The player destroyed a vehicle (Vehicle.onHealthChanged)."""
+
+    __slots__ = ()
+
+
 class RoundFinished(Record, _event('RoundFinished', 'winner_team', 'reason')):
     """The battle finished; winner_team 0 is a draw."""
 
@@ -181,4 +189,5 @@ class BattleResultsReceived(Record, _event('BattleResultsReceived', 'is_winner')
 EVENTS = {event.__name__: event for event in (
     AvatarReady, ArenaPeriodChanged, PlayersChanged, ShotDamageShown, ExplosionDamageShown,
     BattleEventsReceived, HitDirectionShown, AmmoChanged, DamageInfoChanged, ShotResultsShown,
-    OtherVehicleDamagedDevicesShown, RoundFinished, AvatarLeft, BattleResultsReceived)}
+    OtherVehicleDamagedDevicesShown, VehicleDestroyed, RoundFinished, AvatarLeft,
+    BattleResultsReceived)}

@@ -138,6 +138,23 @@ def test_the_page_shows_the_battles_of_the_session(app, client):
     assert battle.fields()['resultText'] == 'Victory'
 
 
+def test_the_page_shows_more_battles(app, client, game_folder):
+    archive = JsonBattleArchive(str(game_folder.join(config.BATTLES_DIR)), '2.0.0')
+    for index in range(config.BATTLES_IN_MEMORY + 2):
+        saved = Mod().handle(*whole_battle())
+        saved.arena_unique_id = 100 + index
+        archive.save(saved)
+        game_folder.join(config.BATTLES_DIR, 'battle_%d.json' % (100 + index)).setmtime(index)
+    app.start()
+    selector = open_page(client).battle_selector
+    assert (len(selector.fields()['battles']), selector.fields()['moreText']) == (
+        config.BATTLES_IN_MEMORY, 'Show More (2)')
+    selector.onShowMore()
+    ids = [battle.fields()['id'] for battle in selector.fields()['battles']]
+    assert (len(ids), ids[-2:], selector.fields()['moreText']) == (
+        config.BATTLES_IN_MEMORY + 2, ['101', '100'], '')
+
+
 def test_the_page_shows_the_hits_of_the_selected_battle(app, client, game_folder):
     saved = Mod().handle(*whole_battle())
     saved.arena_unique_id = 42

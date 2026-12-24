@@ -102,6 +102,17 @@ class OtherVehicleDamagedDevices(Record, namedtuple('OtherVehicleDamagedDevices'
     __slots__ = ()
 
 
+class VehicleDeath(Record, namedtuple('VehicleDeath', (
+        'server_time', 'battle_player_id', 'health', 'attacker_battle_player_id',
+        'attack_reason_id'))):
+    """A vehicle the recorder destroyed. health: 0 or a code below it that tells what destroyed
+    the vehicle (SPECIAL_VEHICLE_HEALTH)."""
+
+    __slots__ = ()
+    TYPES = {'server_time': FLOAT, 'battle_player_id': 'i', 'health': 'i',
+             'attacker_battle_player_id': 'i', 'attack_reason_id': 'i'}
+
+
 # The fields of the file's "battle" object.
 _BATTLE_FIELDS = ('arena_unique_id', 'arena_type_id', 'arena_gui_type', 'is_replay', 'started_at',
                   'start_server_time', 'end_server_time', 'team_result')
@@ -130,7 +141,10 @@ _COLLECTIONS = (
     ('damage_infos', _table(DamageInfo)),
     ('shot_results', _table(ShotResult)),
     ('other_vehicle_damaged_devices', _list(OtherVehicleDamagedDevices.from_dict)),
+    ('vehicle_deaths', _table(VehicleDeath)),
 )
+# The collections the file has only when they are not empty.
+_OPTIONAL_COLLECTIONS = ('vehicle_deaths',)
 
 
 def _collection_to_dict(collection):
@@ -302,6 +316,11 @@ class Battle(object):
         self.other_vehicle_damaged_devices.append(OtherVehicleDamagedDevices(
             server_time, target_battle_player_id, damaged_extras, destroyed_extras))
 
+    def add_vehicle_death(self, vehicle_death):
+        """Add the VehicleDeath when the recorder destroyed the vehicle."""
+        if self._is_recorder(vehicle_death.attacker_battle_player_id):
+            self.vehicle_deaths.append(vehicle_death)
+
     def to_dict(self):
         """Return the battle as JSON data, the content of its file."""
         data = OrderedDict()
@@ -309,7 +328,9 @@ class Battle(object):
         data['client_realm'] = self.client_realm
         data['battle'] = OrderedDict((name, getattr(self, name)) for name in _BATTLE_FIELDS)
         for name, _ in _COLLECTIONS:
-            data[name] = _collection_to_dict(getattr(self, name))
+            collection = getattr(self, name)
+            if len(collection) or name not in _OPTIONAL_COLLECTIONS:
+                data[name] = _collection_to_dict(collection)
         return data
 
     @classmethod
@@ -317,7 +338,8 @@ class Battle(object):
         """Make the battle from its JSON data."""
         battle = cls(data['client_version'], data['client_realm'], **data['battle'])
         for name, (_, from_dict) in _COLLECTIONS:
-            setattr(battle, name, from_dict(data[name]))
+            if name in data or name not in _OPTIONAL_COLLECTIONS:
+                setattr(battle, name, from_dict(data[name]))
         return battle
 
     def __eq__(self, other):

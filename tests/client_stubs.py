@@ -102,6 +102,7 @@ CLIENT_TEXTS = {'#event_boards:summary/result/win': 'Victory',
                 '#battle_results:common/tooltip/crits/header': 'Critical damage',
                 '#item_types:gun/name': 'Gun',
                 '#ingame_gui:efficiencyRibbons/zoneFire': 'Fire',
+                '#death_cam:marker/paramName/deathReason/detonation': 'Ammo Rack Exploded!',
                 '#death_cam:marker/paramName/shellDamageBasic':
                     'Average Damage {colorTagOpen}(HP){colorTagClose}',
                 '#death_cam:marker/paramName/shellPenetrationEffective':
@@ -127,6 +128,7 @@ CLIENT_TEXTS = {'#event_boards:summary/result/win': 'Victory',
                 '#armor_inspector:tooltip/armor/part/hull': 'Hull',
                 '#armor_inspector:tooltip/armor/part/chassis': 'Chassis',
                 '#settings:title': 'Settings',
+                '#clans:clanInvitesWindow/table/showMore': 'Show More',
                 '#settings:game/fieldset/headerMinimap': 'Minimap',
                 '#settings:colorSettings/view/resetBtn': 'Reset',
                 '#armor_inspector:menu/header': 'Overlay type',
@@ -327,6 +329,10 @@ class Vehicle(object):
 
     def showDamageFromExplosion(self, *args):
         self.calls.append(('showDamageFromExplosion', args))
+
+    def onHealthChanged(self, newHealth, oldHealth, attackerID, attackReasonID,
+                        attackReasonExtID):
+        self.health = newHealth
 
 
 class OwnVehicleBase(object):
@@ -1586,6 +1592,8 @@ class Client(object):
         self.avatar.showShotResults(Array(FixedDict(
             vehicleID=self.ENEMY, hitFlags=1048848, gunInstallationIndex=0)))
         self.avatar.showOtherVehicleDamagedDevices(self.ENEMY, Array(64, 66), Array())
+        self.enemy.onHealthChanged(1210, 1450, self.RECORDER, 0, 0)
+        self.enemy.onHealthChanged(-13, 1210, self.RECORDER, 0, 0)
         self.server_time = 315.08
         self.explode(self.recorder, self.ENEMY)
         self.platoons[self.ALLY] = 2

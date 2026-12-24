@@ -118,6 +118,16 @@ def test_a_shot_result_on_a_destroyed_vehicle_is_left_out(client, hit_flags, kep
     assert [result.hit_flags for result in event.results] == kept
 
 
+def test_only_a_vehicle_the_recorder_destroyed_is_an_event(client):
+    def changed(health, attacker_id):
+        return mapper.vehicle_destroyed(1, 301.5, client.enemy, health, 240, attacker_id, 0, 0)
+
+    assert changed(-13, client.RECORDER) == (1, 301.5, client.ENEMY, -13, client.RECORDER, 0)
+    assert changed(0, client.RECORDER).health == 0
+    assert changed(10, client.RECORDER) is None
+    assert changed(-13, client.ALLY) is None
+
+
 def test_snapshot(client):
     client.recorder.dynamicComponents['shellParamsSwitcherController'] = FixedDict(
         status=FixedDict(state=1, endTime=0.0),

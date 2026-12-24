@@ -1,6 +1,6 @@
 """The battle selector: the card of the selected battle, and the list of the battles under it,
 the newest first, a row for each day. A battle chosen in the list is the selected one: the page
-shows its hits.
+shows its hits. At the list's end a button reads older battles from the files while there are any.
 
 The card and a battle of the list show the map, the result when it is known, the recorder's
 vehicle (the first it had, and how many more) and the time. The texts are the client's
@@ -11,7 +11,8 @@ from __future__ import absolute_import, division, print_function
 
 from frameworks.wulf import Array, ViewModel
 
-from ..client_names import day, map_image, map_name, result_text, time_of_day, vehicle_name
+from ..client_names import (day, map_image, map_name, result_text, show_more_text, time_of_day,
+                            vehicle_name)
 from ..texts import text
 from .fields_model import FieldsModel
 
@@ -24,13 +25,14 @@ class BattleModel(FieldsModel):
 
 
 class BattleSelectorModel(ViewModel):
-    """View model of the selector: the battles, the selected one's id, the text without battles;
-    the command onSelect({id}) of a battle chosen in the list."""
+    """View model of the selector: the battles, the selected one's id, the text without battles,
+    the text of the button for more battles, '' without it; the commands onSelect({id}) of a
+    battle chosen in the list, onShowMore() of the button."""
 
     def __init__(self):
-        super(BattleSelectorModel, self).__init__(properties=3, commands=1)
+        super(BattleSelectorModel, self).__init__(properties=4, commands=2)
 
-    def set_battles(self, battles, empty_title):
+    def set_battles(self, battles, empty_title, more_text):
         """Put the battles (BattleModel) in place of those shown."""
         with self.transaction():
             items = self._getArray(0)
@@ -39,6 +41,7 @@ class BattleSelectorModel(ViewModel):
                 items.addViewModel(battle)
             items.invalidate()
             self._setString(2, empty_title)
+            self._setString(3, more_text)
 
     def set_selected_id(self, selected_id):
         """Select the battle of the id; '' for none."""
@@ -49,7 +52,9 @@ class BattleSelectorModel(ViewModel):
         self._addArrayProperty('battles', Array())
         self._addStringProperty('selectedId', '')
         self._addStringProperty('emptyTitle', '')
+        self._addStringProperty('moreText', '')
         self.onSelect = self._addCommand('onSelect')
+        self.onShowMore = self._addCommand('onShowMore')
 
 
 def _vehicle_name(type_cds):
@@ -86,11 +91,16 @@ class BattleSelectorPresenter(object):
         self._model = model
         self._on_selected = on_selected
 
-    def show(self, battles):
+    def show(self, battles, more_count):
         """Show the battles (queries.battle_list.BattleListItem), the newest first; select the
-        newest."""
-        self._model.set_battles([_battle_model(battle) for battle in battles], text('no_battles'))
+        newest. more_count: how many the button for more battles would add, 0 without it."""
+        self.update(battles, more_count)
         self._select(battles[0].arena_unique_id if battles else None)
+
+    def update(self, battles, more_count):
+        """Show the battles as show() does, the selected one stays."""
+        self._model.set_battles([_battle_model(battle) for battle in battles], text('no_battles'),
+                                show_more_text(more_count) if more_count else '')
 
     def select(self, args):
         """The command onSelect({id}): the battle of the id is chosen in the list."""

@@ -19,6 +19,12 @@ class InMemoryBattleRepository(BattleRepository):
         while len(self._battles) > self._limit:
             self._battles.popitem(last=False)
 
+    def expand(self, count, older):
+        self._limit += count
+        battles = OrderedDict((battle.arena_unique_id, battle) for battle in older)
+        battles.update(self._battles)
+        self._battles = battles
+
     def has(self, arena_unique_id):
         return arena_unique_id in self._battles
 

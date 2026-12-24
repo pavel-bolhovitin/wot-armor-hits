@@ -4,7 +4,8 @@ from __future__ import absolute_import, division, print_function
 from fakes import ALLY, ARENA, ENEMY, HEAVY, LIGHT, MEDIUM, RECORDER
 from sagtary_armor_hits_v2.models import events
 from sagtary_armor_hits_v2.models.battle import (Battle, BattleEvent, DamageInfo, HitDirection,
-                                                 Player, ShotResult, Vehicle, VehicleAmmo)
+                                                 Player, ShotResult, Vehicle, VehicleAmmo,
+                                                 VehicleDeath)
 from sagtary_armor_hits_v2.models.hits import EXPLOSION, SHOT, ExplosionHit, HitPoint, ShotHit
 
 # Hit flags of a shot result (VEHICLE_HIT_FLAGS): a pierced hit with damage, a blocked one, a
@@ -24,7 +25,8 @@ TANKING, CRIT, DAMAGE, RECEIVED_CRIT, RECEIVED_DAMAGE = 5, 6, 7, 9, 10
 
 _COLLECTIONS = {ShotHit: 'hits', ExplosionHit: 'hits', HitDirection: 'hit_directions',
                 DamageInfo: 'damage_infos', ShotResult: 'shot_results',
-                VehicleAmmo: 'vehicle_ammo', BattleEvent: 'battle_events'}
+                VehicleAmmo: 'vehicle_ammo', BattleEvent: 'battle_events',
+                VehicleDeath: 'vehicle_deaths'}
 
 
 def battle(*records, **fields):
@@ -76,6 +78,11 @@ def shot_result(server_time, target=ENEMY, flags=PIERCED):
     return ShotResult(server_time, target, flags, 0)
 
 
+def death(server_time, health, target=ENEMY):
+    """The recorder destroyed the target; health: 0 or a code (SPECIAL_VEHICLE_HEALTH)."""
+    return VehicleDeath(server_time, target, health, RECORDER, 0)
+
+
 def ammo(server_time, quantity, compact_descr=1290):
     """A slot of the recorder's ammo: how many shells (or consumables) of the item are left."""
     return VehicleAmmo(server_time, RECORDER, compact_descr, quantity, 1, 0, 0.0, -1, 0)
@@ -95,7 +102,7 @@ def event(server_time, event_type, target=ENEMY, value=240, count=1, shell_type=
 
 
 def snapshot(made, server_time, battle_player_id=ENEMY, last_calibrated_shot=None,
-             has_switcher=True):
+             has_switcher=True, health=1000):
     """Add a snapshot of the moment with the player's vehicle and its shell params switcher."""
     switcher = None
     if has_switcher:
@@ -103,9 +110,10 @@ def snapshot(made, server_time, battle_player_id=ENEMY, last_calibrated_shot=Non
                     'public_status': {'is_active': 1,
                                       'last_active_shot_timestamp': last_calibrated_shot or 0.0}}
     vehicle = {
-        'battle_player_id': battle_player_id, 'is_visible': 1, 'is_alive': 1,
+        'battle_player_id': battle_player_id, 'is_visible': 1,
+        'is_alive': int(health > 0),
         'position_x': 1.0, 'position_y': 2.0, 'position_z': 3.0, 'rotation_x': 0.0,
-        'rotation_y': 0.0, 'rotation_z': 0.0, 'health': 1000, 'turret_rotation_y': 0.0,
+        'rotation_y': 0.0, 'rotation_z': 0.0, 'health': health, 'turret_rotation_y': 0.0,
         'gun_rotation_x': 0.0, 'shell_params_switcher': switcher}
     made.add_snapshot(server_time, events.SnapshotSeen.from_dict(
         {'camera_rotation_x': 0.1, 'camera_rotation_y': 1.5, 'vehicles': [vehicle]}))

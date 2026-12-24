@@ -1,8 +1,10 @@
 """The critical damage of a hit by the recorder."""
 from __future__ import absolute_import, division, print_function
 
+import pytest
 from fakes import ENEMY, RECORDER, FakeVehicleItems
-from records import (CRIT, FIRE, GUN, MODULE, PIERCED, TRACK, battle, event, shot, shot_result)
+from records import (CRIT, FIRE, GUN, KILLED, MODULE, PIERCED, TRACK, battle, death, event, shot,
+                     shot_result)
 from sagtary_armor_hits_v2.queries.hit_rows import hit_rows
 
 
@@ -58,3 +60,18 @@ def test_an_event_of_two_hits_with_more():
     hits = two(TRACK, MODULE, 3)
     assert hits == [(None, ('chassis',), 0, False), (None, (), None, False)]
     assert [hit.has_any for hit in hits] == [True, True]
+
+
+def test_a_destroyed_ammo_rack_is_one_of_the_number():
+    kill = dealt(161.5, KILLED | TRACK) + (death(161.6, -29),)
+    assert crits(*kill + (event(162.0, CRIT, value=2),)) == [(2, ('chassis', 'ammoBay'), 0, False)]
+    assert crits(*dealt(161.5, KILLED) + (death(161.6, -13),)) == [(None, ('ammoBay',), 0, False)]
+
+
+@pytest.mark.parametrize('health, is_destroyed', [
+    (-5, True), (-13, True), (-29, True),
+    # Destroyed, crushed, the fuel tank exploded.
+    (0, False), (-2, False), (-3, False)])
+def test_the_health_that_tells_of_the_ammo_rack(health, is_destroyed):
+    hit, = crits(*dealt(161.5, KILLED) + (death(161.6, health),))
+    assert hit.kinds == (('ammoBay',) if is_destroyed else ())

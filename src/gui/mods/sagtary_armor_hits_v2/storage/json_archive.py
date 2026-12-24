@@ -12,7 +12,7 @@ from ..services.interfaces import BattleArchive
 # Grows only once a release: .claude/rules/battle-file-format.md.
 FORMAT_VERSION = 1
 # The name of a battle's file; other files of the folder are not battles.
-_FILE_NAME = re.compile(r'^battle_\d+\.json$')
+_FILE_NAME = re.compile(r'^battle_(\d+)\.json$')
 
 
 def _start_time(battle):
@@ -49,15 +49,22 @@ class JsonBattleArchive(BattleArchive):
             if _FILE_NAME.match(name):
                 os.remove(os.path.join(self._folder, name))
 
-    def load_newest(self, count):
+    def count(self, except_ids=()):
+        return len(self._paths(except_ids))
+
+    def load_newest(self, count, except_ids=()):
         """The files saved last by their time; no folder, no battles. A file of another format
         or a broken one is a ValueError."""
-        if not os.path.isdir(self._folder):
-            return []
-        paths = sorted((os.path.join(self._folder, name) for name in os.listdir(self._folder)
-                        if _FILE_NAME.match(name)), key=os.path.getmtime)
+        paths = sorted(self._paths(except_ids), key=os.path.getmtime)
         return sorted((self._read(path) for path in paths[max(0, len(paths) - count):]),
                       key=_start_time)
+
+    def _paths(self, except_ids):
+        if not os.path.isdir(self._folder):
+            return []
+        matches = [_FILE_NAME.match(name) for name in os.listdir(self._folder)]
+        return [os.path.join(self._folder, match.group()) for match in matches
+                if match and int(match.group(1)) not in except_ids]
 
     @staticmethod
     def _read(path):

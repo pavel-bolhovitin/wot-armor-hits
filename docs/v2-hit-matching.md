@@ -4,7 +4,7 @@
 
 У каждого списка основное правило и запасное, с окном по времени шире. Запасное идёт после того, как основное прошло по всем записям списка: только для записей, которым основное хита не нашло, и только среди незанятых хитов. В записях боёв оно почти не срабатывает и нужно на случай, если время записей и хитов когда-нибудь разойдётся сильнее. Расширить окно основного правила вместо этого нельзя: под очередью запись тогда берёт соседний хит, и следующие записи уже не сходятся.
 
-Списки разбираются по порядку: `hit_directions`, `damage_infos`, `shot_results`, `vehicle_ammo`, `battle_events`. Событиям нужны хиты `hit_directions` и `shot_results`. `other_vehicle_damaged_devices` к хитам не привязаны.
+Списки разбираются по порядку: `hit_directions`, `damage_infos`, `shot_results`, `vehicle_ammo`, `battle_events`. Событиям нужны хиты `hit_directions` и `shot_results`. `vehicle_deaths` разбираются последними, им нужны `shot_results`. `other_vehicle_damaged_devices` к хитам не привязаны.
 
 Проверено на записях v1 (470 боёв, 2026-10-28 — 2026-12-18) и на 11 боях v2 (2026-12-17, 2026-12-18), среди них бой с автоматом (LPT-67 Šelma).
 
@@ -206,3 +206,37 @@ battle_events[].details >> 16 & 255 == 0    у 6, 9
 - Мои события, у пары которых хитов нет: в `hits` совсем — цель клиент не видел (363 `DAMAGE`, 138 `CRIT`, 1 `DAMAGE` в v2), или в окне (68 `DAMAGE`, 23 `CRIT`).
 - Хиты в окне есть, набора нет: 8 `DAMAGE`, 2 `CRIT`.
 - Хитов стрелка по рекордеру в `hits` нет: 3 `RECEIVED_DAMAGE`, 1 `RECEIVED_CRIT`.
+
+## `vehicle_deaths`
+
+Здоровье цели после смерти — для хита рекордера, который её уничтожил:
+
+```text
+shot_results[].hit_flags & VEHICLE_KILLED != 0    у записи хита
+```
+
+1. Основное правило — наименьшее `vehicle_deaths[].health` среди записей:
+
+   ```text
+   vehicle_deaths[].battle_player_id == hits[].target_battle_player_id
+   abs(vehicle_deaths[].server_time − hits[].server_time) <= 1.5
+   ```
+
+2. Запасное — `health` цели в первом снапшоте после хита, где она видна, если она там уничтожена:
+
+   ```text
+   snapshots[].server_time > hits[].server_time
+   snapshots[].vehicles[].battle_player_id == hits[].target_battle_player_id
+   snapshots[].vehicles[].is_visible == 1
+   ```
+
+3. Нет и такого — здоровье после смерти неизвестно.
+
+Боеукладка уничтожена (`SPECIAL_VEHICLE_HEALTH.IS_AMMO_BAY_DESTROYED` клиента; -5 — выгорела, -13 — взорвалась, -29 — взорвалась и сорвала башню):
+
+```text
+health < 0
+health | -5 == -5
+```
+
+В 137 боях v2 (2026-12-24, `vehicle_deaths` в них ещё нет) правило 2 нашло взрыв боеукладки у одного хита рекордера. Правило 1 на записях боёв не проверено.

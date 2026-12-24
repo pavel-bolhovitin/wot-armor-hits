@@ -59,7 +59,7 @@ def test_a_battle_in_its_file(app, client, game_folder, write_settings, caplog):
     assert data['battle']['start_server_time'] == 120.0
     assert len(data['snapshots']['server_time']) == 3
     for records in ('battle_events', 'hit_directions', 'vehicle_ammo', 'damage_infos',
-                    'shot_results'):
+                    'shot_results', 'vehicle_deaths'):
         assert len(data[records]['server_time']) == 1, records
     assert len(data['other_vehicle_damaged_devices']) == 1
     assert data['players']['platoon'] == [0, 1, 2]

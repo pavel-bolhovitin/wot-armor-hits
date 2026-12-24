@@ -4,7 +4,8 @@ from __future__ import absolute_import, division, print_function
 from fakes import ALLY, ENEMY, RECORDER, FakeVehicleItems
 from records import (BLOCKED_FLAGS, CRIT, DAMAGE, FIRE, HIGH_EXPLOSIVE, KILLED, MODULE, PIERCED,
                      RECEIVED_CRIT, RECEIVED_DAMAGE, SPLASH, TANKING, TRACK, ammo, battle,
-                     damage_info, direction, event, explosion, point, shot, shot_result)
+                     damage_info, death, direction, event, explosion, point, shot, shot_result,
+                     snapshot)
 from sagtary_armor_hits_v2.queries.hit_matching import match_hits, shell_type
 
 
@@ -222,3 +223,27 @@ def test_the_shell_kind_of_a_hit():
     assert shell_type(shot(1.0, points=(None, point(shell_type=HIGH_EXPLOSIVE)))) == 1
     assert shell_type(shot(1.0, points=(None,))) is None
     assert shell_type(explosion(1.0)) is None
+
+
+def death_health(flags, *deaths, **later):
+    """The death_health of a hit at 301.0; later: {health of the target in a snapshot: time}."""
+    made = battle(shot(301.0, target=ENEMY, attacker=RECORDER),
+                  shot_result(301.0, flags=PIERCED | flags), *deaths)
+    snapshot(made, 301.0)
+    for player_id, time, health in later.get('snapshots', ()):
+        snapshot(made, time, battle_player_id=player_id, health=health)
+    hit, = match_hits(made, FakeVehicleItems())
+    return hit.death_health
+
+
+def test_a_killing_hit_has_the_health_of_its_target_after_it():
+    assert death_health(KILLED, death(301.1, 0), death(301.2, -13)) == -13
+    assert death_health(KILLED, death(301.1, -13, target=ALLY)) is None
+    assert death_health(KILLED, death(303.0, -13)) is None
+    assert death_health(0, death(301.1, -13)) is None
+
+
+def test_a_killing_hit_without_a_death_has_the_health_of_the_next_snapshot():
+    assert death_health(KILLED, snapshots=[(ALLY, 302.0, 900), (ENEMY, 303.0, -29)]) == -29
+    # The player came back to the battle: a later death is not of this hit.
+    assert death_health(KILLED, snapshots=[(ENEMY, 302.0, 900), (ENEMY, 303.0, -29)]) is None

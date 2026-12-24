@@ -40,6 +40,11 @@ class BattleRepository(object):
         """Add the battle, in place of one with the same id."""
 
     @abc.abstractmethod
+    def expand(self, count, older):
+        """Make room for count more battles and put the older ones, not here yet, before those
+        here."""
+
+    @abc.abstractmethod
     def has(self, arena_unique_id):
         """Tell whether the battle is here."""
 
@@ -70,8 +75,13 @@ class BattleArchive(object):
         """Delete the files of all the battles."""
 
     @abc.abstractmethod
-    def load_newest(self, count):
-        """Return the battles of the count files saved last, the battle started first first."""
+    def count(self, except_ids=()):
+        """Return how many battles have a file, without those of the ids."""
+
+    @abc.abstractmethod
+    def load_newest(self, count, except_ids=()):
+        """Return the battles of the count files saved last, without those of the ids, the battle
+        started first first."""
 
 
 class Shell(Record, namedtuple('Shell', ('kind', 'is_gold', 'caliber'))):

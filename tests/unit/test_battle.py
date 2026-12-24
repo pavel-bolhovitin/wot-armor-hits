@@ -122,6 +122,21 @@ def test_the_data_of_the_ally_the_dead_recorder_watches_are_not_kept():
     assert len(battle.hit_directions) == len(battle.damage_infos) == 0
 
 
+def test_only_the_vehicles_the_recorder_destroyed_are_kept():
+    arena = avatar_ready().arena_unique_id
+    battle = Mod().handle(avatar_ready(),
+                          events.VehicleDestroyed(arena, 400.0, ENEMY, -13, RECORDER, 0),
+                          events.VehicleDestroyed(arena, 401.0, RECORDER, 0, ENEMY, 0))
+    assert list(battle.vehicle_deaths) == [(400.0, ENEMY, -13, RECORDER, 0)]
+
+
+def test_a_battle_without_destroyed_vehicles_has_no_list_of_them():
+    battle = Mod().handle(avatar_ready())
+    data = json.loads(json.dumps(battle.to_dict()))
+    assert 'vehicle_deaths' not in data
+    assert Battle.from_dict(data) == battle
+
+
 def test_json_form():
     battle = Mod().handle(*whole_battle())
     data = json.loads(json.dumps(battle.to_dict()))

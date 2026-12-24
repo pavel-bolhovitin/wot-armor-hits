@@ -42,7 +42,8 @@ def archive():
 @pytest.fixture
 def menu(client, path, calls, repository, archive):
     settings = JsonSettings(str(path), config.DEFAULT_SETTINGS)
-    return SettingsMenuPresenter(SettingsMenuModel(), settings, BattleFiles(repository, archive),
+    return SettingsMenuPresenter(SettingsMenuModel(), settings,
+                                 BattleFiles(repository, archive, 25),
                                  lambda: calls.append('changed'), lambda: calls.append('deleted'))
 
 

@@ -231,3 +231,23 @@
     font-size: 14rem;
     line-height: 17rem;
 }
+
+/* The button at the list's end: older battles; text alone, lighter on hover. */
+.battleSelector__more {
+    margin-top: 4rem;
+    padding: 10rem 12rem;
+    font-size: 14rem;
+    line-height: 17rem;
+    text-align: center;
+    color: var(--color-general-secondary);
+    border-top: 1rem solid rgba(255, 255, 255, 0.1);
+    cursor: pointer;
+}
+
+.battleSelector__more:hover {
+    color: var(--color-general-primary);
+}
+
+.battleSelector__moreOff {
+    display: none;
+}

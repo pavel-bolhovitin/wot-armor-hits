@@ -66,6 +66,7 @@ class HitsPageView(ViewComponent):
         super(HitsPageView, self).__init__(R.mods.sagtary_armor_hits_v2.views.HitsPage(),
                                            HitsPageModel)
         self._repository = repository
+        self._files = files
         # The selected battle, None without one.
         self._battle = None
         model = self.getViewModel()
@@ -85,6 +86,7 @@ class HitsPageView(ViewComponent):
         camera = self._camera_buttons = CameraButtonsPresenter(model.camera_buttons, scene)
         commands = (
             (model.battle_selector.onSelect, 'select a battle', selector.select),
+            (model.battle_selector.onShowMore, 'show more battles', self._show_more_battles),
             (model.hits_panel.onSideFilter, 'filter the sides', hits_panel.filter_side),
             (model.hits_panel.onResultFilter, 'filter the results', hits_panel.filter_result),
             (model.hits_panel.onHit, 'choose a hit', hits_panel.choose),
@@ -135,7 +137,13 @@ class HitsPageView(ViewComponent):
         self._camera_buttons.show()
 
     def _show_battles(self):
-        self._battle_selector.show(battle_list(self._repository.all()))
+        self._battle_selector.show(battle_list(self._repository.all()), self._files.count_more())
+
+    def _show_more_battles(self, args=None):
+        # The command onShowMore(): the selected battle and its hit stay.
+        self._files.load_more()
+        self._battle_selector.update(battle_list(self._repository.all()),
+                                     self._files.count_more())
 
     def _show_battle(self, arena_unique_id):
         self._battle = (None if arena_unique_id is None
@@ -201,9 +209,9 @@ class HitsPage(object):
     """Puts the page into the client and opens it; the page shows the repository's battles.
 
     settings: the settings the page shows and changes (storage.json_settings.JsonSettings). items:
-    services.interfaces.VehicleItems. files: services.saved_battles.BattleFiles, the settings
-    menu's actions on the battle files. What the page keeps while the client runs (its filter, the
-    3D hangar's state, the battle atlas) is made here, once.
+    services.interfaces.VehicleItems. files: services.saved_battles.BattleFiles, the battle
+    list's and the settings menu's actions on the battle files. What the page keeps while the
+    client runs (its filter, the 3D hangar's state, the battle atlas) is made here, once.
     """
 
     def __init__(self, repository, settings, items, files):

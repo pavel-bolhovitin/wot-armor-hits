@@ -1,6 +1,6 @@
 """Which records of the recorder's lists belong to which hit, by the rules of
 docs/v2-hit-matching.md: hit_directions, damage_infos, shot_results, vehicle_ammo, battle_events,
-in this order.
+in this order, then the vehicle_deaths of the hits that destroyed their targets.
 
 Each list has its main rule and a fallback one with a wider window of time. The fallback goes
 after the main one has gone over all records of the list: only for the records left without a
@@ -28,10 +28,11 @@ _EVENT_FALLBACK_WINDOW = (-1.5, 7.5)
 
 
 class HitRecords(Record, namedtuple('HitRecords', (
-        'hit_direction', 'damage_infos', 'shot_result', 'shot', 'battle_events'))):
+        'hit_direction', 'damage_infos', 'shot_result', 'shot', 'battle_events',
+        'death_health'))):
     """The records of a hit: its HitDirection, its DamageInfo records, its ShotResult, the
-    VehicleAmmo record of its shot, its BattleEvent records (one of a type at most). None or ()
-    without one."""
+    VehicleAmmo record of its shot, its BattleEvent records (one of a type at most), the
+    health of its target after the hit destroyed it. None or () without one."""
 
     __slots__ = ()
 
@@ -58,7 +59,28 @@ def match_hits(battle, items):
         damage_infos=tuple(infos_of.get(index, ())),
         shot_result=_record(results, result_of.get(index)),
         shot=shot_of.get(index),
-        battle_events=tuple(events_of.get(index, ()))) for index in range(len(hits))]
+        battle_events=tuple(events_of.get(index, ())),
+        death_health=_death_health(battle, hits[index], _record(results, result_of.get(index))))
+            for index in range(len(hits))]
+
+
+def _death_health(battle, hit, result):
+    # Of a hit by the recorder that destroyed its target: the lowest health of the death's records,
+    # else the one in the next snapshot that sees the target.
+    if result is None or not result.hit_flags & VEHICLE_KILLED:
+        return None
+    target = hit.target_battle_player_id
+    healths = [death.health for death in battle.vehicle_deaths
+               if death.battle_player_id == target
+               and abs(death.server_time - hit.server_time) <= _FALLBACK_SECONDS]
+    if healths:
+        return min(healths)
+    for snapshot in battle.snapshots:
+        if snapshot.server_time > hit.server_time:
+            for vehicle in snapshot.vehicles:
+                if vehicle.battle_player_id == target and vehicle.is_visible:
+                    return None if vehicle.is_alive else vehicle.health
+    return None
 
 
 def _record(records, index):

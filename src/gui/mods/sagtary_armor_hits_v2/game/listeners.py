@@ -31,6 +31,7 @@ _HOOKS = (
     (OwnVehicleBase, 'update_vehicleDamageInfoList', mapper.damage_info_changed),
     (PlayerAvatar, 'showShotResults', mapper.shot_results_shown),
     (PlayerAvatar, 'showOtherVehicleDamagedDevices', mapper.other_vehicle_damaged_devices_shown),
+    (Vehicle, 'onHealthChanged', mapper.vehicle_destroyed),
     # A slot of the ammo got another item: this goes past update_vehicleAmmoList.
     (PlayerAvatar, 'resetVehicleAmmo', None),
 )
@@ -119,7 +120,7 @@ class GameListeners(object):
         self._trace_call(name, server_time, args, owner.id)
         if to_event is not None and self._arena_unique_id is not None:
             event = to_event(self._arena_unique_id, server_time, entity, *args, **kwargs)
-            # None: a hit the battle does not keep (mapper._is_kept).
+            # None: what the battle does not keep (mapper._is_kept, mapper.vehicle_destroyed).
             if event is not None:
                 self._bus.handle(event)
 

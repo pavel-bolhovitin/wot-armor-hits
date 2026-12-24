@@ -1,7 +1,8 @@
 // Battle selector (window.model.battleSelector): the card of the selected battle; a click on it
 // opens the list of the battles under it, the newest first, a row for each day; a click on the
 // card again, elsewhere or Escape closes it. A click on a battle of the list selects it
-// (onSelect) and closes the list.
+// (onSelect) and closes the list. The button at the list's end adds older battles (onShowMore):
+// the list stays open where it is scrolled to.
 // Without battles the card shows only the empty title. The list is a scroll view.
 // Its styles are in BattleSelector.css.
 import { element, setImage, withChildren } from "../../common/dom.js";
@@ -59,10 +60,9 @@ function listItem(battle, isSelected, onPick) {
     return item;
 }
 
-// The battles come newest first: a day row starts each day.
-function listNodes(battles, selected, onPick) {
+// The battles come newest first: a day row starts each day; day is the one the list ends with.
+function listNodes(battles, day, selected, onPick) {
     const nodes = [];
-    let day = null;
     battles.forEach((battle) => {
         if (battle.day !== day) {
             day = battle.day;
@@ -77,9 +77,12 @@ function listNodes(battles, selected, onPick) {
 // drawing.
 export function mountBattleSelector(parent) {
     const card = element("div", "battleSelector__card");
-    const items = element("div", "battleSelector__items");
+    const items = element("div");
+    const more = element("div", "battleSelector__more");
     const list = withChildren(element("div", "battleSelector__list scrollView"), [
-        withChildren(element("div", "scrollView__content"), [items]),
+        withChildren(element("div", "scrollView__content"), [
+            withChildren(element("div", "battleSelector__items"), [items, more]),
+        ]),
     ]);
     const root = withChildren(element("div", "battleSelector battleSelector__empty"), [card, list]);
     parent.appendChild(root);
@@ -99,23 +102,45 @@ export function mountBattleSelector(parent) {
         }
     });
     closeOnEscape(isOpen, () => setOpen(false));
+    more.addEventListener("click", () => window.model.battleSelector.onShowMore());
+
+    const pick = (id) => {
+        setOpen(false);
+        window.model.battleSelector.onSelect({ id });
+    };
+    // The list drawn: the selected battle's id, the battles' ids, the last one's day.
+    let drawn = { selectedId: "", ids: [], day: null };
+
+    // Older battles are added after those drawn, which stay: the list keeps its scroll.
+    function drawList(battles, selected) {
+        const ids = battles.map((battle) => battle.id);
+        const isLonger = drawn.selectedId === selected.id && drawn.ids.length > 0
+            && drawn.ids.every((id, index) => id === ids[index]);
+        if (!isLonger) {
+            items.textContent = "";
+            drawn = { selectedId: selected.id, ids: [], day: null };
+        }
+        withChildren(items, listNodes(battles.slice(drawn.ids.length), drawn.day, selected, pick));
+        drawn.ids = ids;
+        drawn.day = battles[battles.length - 1].day;
+    }
 
     function draw(model) {
         const battles = arrayItems(model.battles);
         const selected = battles.find((battle) => battle.id === model.selectedId);
         root.classList.toggle("battleSelector__empty", !selected);
         card.textContent = "";
-        items.textContent = "";
+        more.textContent = model.moreText;
+        more.classList.toggle("battleSelector__moreOff", !model.moreText);
         if (!selected) {
             setOpen(false);
+            items.textContent = "";
+            drawn = { selectedId: "", ids: [], day: null };
             card.appendChild(element("div", "battleSelector__emptyTitle", model.emptyTitle));
             return;
         }
         withChildren(card, cardNodes(selected));
-        withChildren(items, listNodes(battles, selected, (id) => {
-            setOpen(false);
-            window.model.battleSelector.onSelect({ id });
-        }));
+        drawList(battles, selected);
     }
 
     return {

@@ -40,6 +40,8 @@ _HIT_RESULTS = {
 _SHELL_TEXT = '#ingame_gui:damageLog/shellType/%s'
 _SHELL_NAME = '#item_types:shell/kinds/%s'
 _SETTINGS = '#settings:title'
+# The client's 'Show more' of a long list (the clan invitations').
+_SHOW_MORE = '#clans:clanInvitesWindow/table/showMore'
 # The client's texts of the armor page's overlay types: the title of its menu, a type by its id.
 _OVERLAY_TITLE = '#armor_inspector:menu/header'
 _OVERLAY_NAME = '#armor_inspector:menu/%s'
@@ -64,6 +66,7 @@ _HIT_VALUES = {
     'crits': '#battle_results:common/tooltip/crits/header',
     'gun': '#item_types:gun/name',
     'fire': '#ingame_gui:efficiencyRibbons/zoneFire',
+    'ammo_bay_destroyed': '#death_cam:marker/paramName/deathReason/detonation',
 }
 _UNIT = re.compile(r'\s*\{colorTagOpen\}.*?\{colorTagClose\}')
 _ARMOR_PART = '#armor_inspector:tooltip/armor/part/%s'
@@ -215,6 +218,11 @@ def shell_name(shell_kind):
     """Return the shell kind (a name of SHELL_TYPES_LIST) in full; '' when the client has
     none."""
     return _text_if_any(_SHELL_NAME % shell_kind)
+
+
+def show_more_text(count):
+    """Return 'Show More (25)', the text of the button that shows count more of a list."""
+    return '%s (%d)' % (i18n.makeString(_SHOW_MORE), count)
 
 
 def settings_title():

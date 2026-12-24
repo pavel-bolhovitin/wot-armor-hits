@@ -38,8 +38,13 @@ class FakeArchive(BattleArchive):
     def load(self, arena_unique_id):
         return Battle.from_dict(json.loads(self.files[arena_unique_id]))
 
-    def load_newest(self, count):
-        texts = list(self.files.values())[max(0, len(self.files) - count):]
+    def count(self, except_ids=()):
+        return len(set(self.files) - set(except_ids))
+
+    def load_newest(self, count, except_ids=()):
+        texts = [text for arena_unique_id, text in self.files.items()
+                 if arena_unique_id not in except_ids]
+        texts = texts[max(0, len(texts) - count):]
         return sorted((Battle.from_dict(json.loads(text)) for text in texts),
                       key=lambda battle: battle.started_at or 0)
 
@@ -164,6 +169,7 @@ def whole_battle():
         shot(302.4, target=ENEMY, attacker=RECORDER),
         events.ShotResultsShown(ARENA, 302.4, (events.ShotResultSeen(ENEMY, 1048848, 0),)),
         events.OtherVehicleDamagedDevicesShown(ARENA, 302.9, ENEMY, (64, 66), ()),
+        events.VehicleDestroyed(ARENA, 302.9, ENEMY, -13, RECORDER, 0),
         explosion(315.0),
         explosion(315.0, target=ENEMY, attacker=RECORDER),
         players_changed(320.0, PLAYERS[0]._replace(platoon=2), *PLAYERS[1:]),

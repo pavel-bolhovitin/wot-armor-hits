@@ -20,6 +20,9 @@ GUN_DAMAGED = 4096 | 262144
 # A module damaged: these and DEVICE_DAMAGED_BY_PROJECTILE, DEVICE_DAMAGED_BY_EXPLOSION.
 MODULE_DAMAGED = 1024 | 65536 | CHASSIS_DAMAGED | GUN_DAMAGED
 
+# SPECIAL_VEHICLE_HEALTH: the health of a destroyed vehicle whose ammo rack was destroyed.
+_AMMO_BAY_DESTROYED = -5
+
 # VEHICLE_HIT_EFFECT of hit_points[].hit_effect_code: RICOCHETS, PIERCED_HITS; CRITICAL_HIT and
 # ARMOR_PIERCED_DEVICE_DAMAGED of a shell that damaged a module.
 RICOCHETS = (1, 2)
@@ -69,6 +72,12 @@ SHELL_SWITCHER_CHARGED = 2
 
 def _names_of_bits(names, bits):
     return [name for index, name in enumerate(names) if name is not None and bits >> index & 1]
+
+
+def is_ammo_bay_destroyed(health):
+    """Whether the health of a destroyed vehicle tells that its ammo rack was destroyed: burnt
+    out (-5), exploded (-13), exploded with the turret torn off (-29)."""
+    return health < 0 and health | _AMMO_BAY_DESTROYED == _AMMO_BAY_DESTROYED
 
 
 def crits_mask_devices(mask):

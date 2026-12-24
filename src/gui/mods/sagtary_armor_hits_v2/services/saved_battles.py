@@ -12,17 +12,30 @@ def load_saved_battles(repository, archive, count, decisions):
 
 
 class BattleFiles(object):
-    """The player's actions on the battle files: save a battle of memory to its file, delete all
-    the battles, in memory and on disk (the files are read at the start, so a battle left on disk
-    would come back)."""
+    """The player's actions on the battle files: save a battle of memory to its file, read more
+    of them into memory, delete all the battles, in memory and on disk (the files are read at the
+    start, so a battle left on disk would come back).
 
-    def __init__(self, repository, archive):
+    more: how many battles a load_more lets into memory and reads.
+    """
+
+    def __init__(self, repository, archive, more):
         self._repository = repository
         self._archive = archive
+        self._more = more
 
     def save(self, arena_unique_id):
         """Write the battle of memory to its file; return the file's full path."""
         return self._archive.save(self._repository.get(arena_unique_id))
+
+    def count_more(self):
+        """Return how many battles the next load_more reads, 0 when all are in memory."""
+        return min(self._more, self._archive.count(self._ids()))
+
+    def load_more(self):
+        """Let more battles into memory and read the newest files that are not there."""
+        older = self._archive.load_newest(self._more, self._ids())
+        self._repository.expand(self._more, older)
 
     def has_battles(self):
         """Tell whether memory has a battle."""
@@ -33,3 +46,6 @@ class BattleFiles(object):
         self._archive.delete_all()
         for battle in self._repository.all():
             self._repository.remove(battle.arena_unique_id)
+
+    def _ids(self):
+        return {battle.arena_unique_id for battle in self._repository.all()}

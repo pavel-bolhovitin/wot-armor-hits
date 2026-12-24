@@ -25,7 +25,7 @@ from gui.impl.gen import R
 from gui.shared.utils.functions import getShellImpactParams
 from helpers_common import computePiercingPowerAtDist
 
-from ...queries.dealt_crits import GUN
+from ...queries.dealt_crits import AMMO_BAY, GUN
 from ..client_names import armor_part_text, hit_value_text, is_spg, shell_text
 from ..texts import text
 from ..vehicle_items import hit_shot, vehicle
@@ -37,7 +37,7 @@ _HIGH_EXPLOSIVE = 'HIGH_EXPLOSIVE'
 # A value that is not known.
 _NONE = u'—'
 # The icons of what a hit by the recorder damaged: the modules with a white glow, as the client
-# does not tell whether they are critical or destroyed.
+# does not tell whether they are critical or destroyed, but the ammo rack that blew up.
 _DEALT_ICON = 'img://gui/maps/sagtary_armor_hits/modules/%s.png'
 
 
@@ -220,6 +220,9 @@ def _crits(row):
 
 
 def _dealt_module(row, kind):
+    if kind == AMMO_BAY:
+        # The one module known to be destroyed: the damage panel's icon of the state.
+        return _dealt_row(hit_value_text('ammo_bay_destroyed'), 'ammoBay_red')
     if kind == GUN:
         return _dealt_row(hit_value_text('gun'), 'gun_white')
     descriptor = row.target_vehicle_descriptor

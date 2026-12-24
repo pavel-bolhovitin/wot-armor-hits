@@ -7,8 +7,8 @@ import sys
 import pytest
 from client_stubs import FixedDict
 from fakes import ENEMY, HEAVY, LIGHT, MEDIUM, RECORDER, SPG, FakeVehicleItems
-from records import (CRIT, FIRE, GUN, MODULE, PIERCED, TRACK, battle, damage_info, direction,
-                     event, explosion, point, shot, shot_result)
+from records import (CRIT, FIRE, GUN, KILLED, MODULE, PIERCED, TRACK, battle, damage_info, death,
+                     direction, event, explosion, point, shot, shot_result)
 from sagtary_armor_hits_v2.models import events
 from sagtary_armor_hits_v2.models.battle import Vehicle
 from sagtary_armor_hits_v2.queries.hit_rows import hit_rows
@@ -188,6 +188,12 @@ def test_the_critical_damage_without_its_number(details):
 
 def test_a_fire_without_critical_damage(details):
     assert dealt_crits(details, FIRE) == ('0', [('fire.png', 'Fire', 0)], True)
+
+
+def test_an_exploded_ammo_rack(details):
+    assert dealt_crits(details, KILLED | MODULE, death(161.6, -13),
+                       event(162.0, CRIT, value=2)) == (
+        '2', [('ammoBay_red.png', 'Ammo Rack Exploded!', 0), ('', 'Module or crew', 1)], True)
 
 
 def test_the_wheels_of_a_wheeled_target(details, monkeypatch):

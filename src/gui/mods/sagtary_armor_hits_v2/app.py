@@ -41,6 +41,7 @@ def make_handlers(repository, archive, settings, group_of, decisions):
         events.ShotResultsShown: handlers.handle_shot_results_shown,
         events.OtherVehicleDamagedDevicesShown:
             handlers.handle_other_vehicle_damaged_devices_shown,
+        events.VehicleDestroyed: handlers.handle_vehicle_destroyed,
         events.RoundFinished: handlers.handle_round_finished,
     }
     bound = {event: partial(handler, repository=repository)
@@ -73,7 +74,7 @@ class App(object):
         self._listeners = GameListeners(GameHooks(), bus, logging.getLogger(_TRACE + '.game'),
                                         self._before_battle)
         self._page = HitsPage(repository, self._settings, ClientVehicleItems(),
-                              BattleFiles(repository, archive))
+                              BattleFiles(repository, archive, config.MORE_BATTLES))
         self._lobby_button = LobbyButton(GameHooks(),
                                          error_boundary('open the page', self._page.open))
 

@@ -24,7 +24,7 @@ def presenter(client, selected):
 @pytest.fixture
 def show(presenter):
     def show(*battles):
-        presenter.show(list(battles))
+        presenter.show(list(battles), 0)
         fields = presenter._model.fields()
         fields['battles'] = [battle.fields() for battle in fields['battles']]
         return fields
@@ -32,7 +32,8 @@ def show(presenter):
 
 
 def test_no_battles(show, selected):
-    assert show() == {'battles': [], 'selectedId': '', 'emptyTitle': 'No battles yet'}
+    assert show() == {'battles': [], 'selectedId': '', 'emptyTitle': 'No battles yet',
+                      'moreText': ''}
     assert selected == [None]
 
 
@@ -72,4 +73,16 @@ def test_a_battle_chosen_in_the_list_is_selected(show, presenter, selected):
     show(BATTLE, BATTLE._replace(arena_unique_id=42))
     presenter.select({'id': '42'})
     assert presenter._model.fields()['selectedId'] == '42'
+    assert selected == [3112245891209364, 42]
+
+
+def test_more_battles_keep_the_selected_one(show, presenter, selected):
+    older = BATTLE._replace(arena_unique_id=42)
+    show(BATTLE, older)
+    presenter.select({'id': '42'})
+    presenter.update([BATTLE, older, BATTLE._replace(arena_unique_id=41)], 25)
+    fields = presenter._model.fields()
+    assert [battle.fields()['id'] for battle in fields['battles']] == [
+        '3112245891209364', '42', '41']
+    assert (fields['selectedId'], fields['moreText']) == ('42', 'Show More (25)')
     assert selected == [3112245891209364, 42]

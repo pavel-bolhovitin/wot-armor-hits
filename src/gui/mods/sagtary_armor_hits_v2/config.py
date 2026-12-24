@@ -5,8 +5,10 @@ SETTINGS_PATH = 'mods/sagtary_armor_hits_v2/settings.json'
 BATTLES_DIR = 'mods/sagtary_armor_hits_v2/battles'
 TRACE_DIR = 'logs/sagtary_armor_hits_v2'
 
-# The most battles in memory: a new one over the limit puts the oldest one out.
+# The most battles in memory at the start: a new one over the limit puts the oldest one out.
 BATTLES_IN_MEMORY = 50
+# How many more the battle list's button lets in and reads from the files, until the game closes.
+MORE_BATTLES = 25
 # The most trace files on disk: a new one over the limit deletes the oldest one.
 TRACE_BATTLES_KEPT = 20
 

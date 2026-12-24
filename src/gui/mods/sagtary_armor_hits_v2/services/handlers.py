@@ -4,7 +4,7 @@ decisions is the logger of what the mod decided; its lines are only in the trace
 """
 from __future__ import absolute_import, division, print_function
 
-from ..models.battle import Battle, HitDirection
+from ..models.battle import Battle, HitDirection, VehicleDeath
 from ..models.hits import EXPLOSION, SHOT, ExplosionHit, ShotHit
 from .interfaces import Saving
 
@@ -134,6 +134,16 @@ def handle_other_vehicle_damaged_devices_shown(event, repository):
     repository.get(event.arena_unique_id).add_other_vehicle_damaged_devices(
         event.server_time, event.target_battle_player_id, event.damaged_extras,
         event.destroyed_extras)
+
+
+def handle_vehicle_destroyed(event, repository):
+    """Add the vehicle the player destroyed."""
+    repository.get(event.arena_unique_id).add_vehicle_death(VehicleDeath(
+        server_time=event.server_time,
+        battle_player_id=event.battle_player_id,
+        health=event.health,
+        attacker_battle_player_id=event.attacker_battle_player_id,
+        attack_reason_id=event.attack_reason_id))
 
 
 def handle_round_finished(event, repository):
