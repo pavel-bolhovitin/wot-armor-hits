@@ -159,12 +159,11 @@ class HangarShot(object):
         # the first point when it moved.
         scene, kind, _ = self._hit
         entity = dependency.instance(IHangarSpace).getVehicleEntity()
-        appearance = entity.appearance
         if (self._normal is None and self._normal_frames < _NORMAL_FRAMES
                 and is_ricochet_out(scene, kind)):
             self._normal_frames += 1
-            self._normal = armor_normal(appearance.collisions, scene, kind)
-        way = hit_way(scene, kind, appearance.compoundModel, self._normal, self._burst_point,
+            self._normal = armor_normal(entity.appearance.collisions, scene, kind)
+        way = hit_way(scene, kind, entity, self._normal, self._burst_point,
                       dependency.instance(IHangarSpace).spaceID)
         put_way(shapes, way, kind, scene.caliber, self._looks_along())
         if way.first is not None and _moved(self._first, way.first):

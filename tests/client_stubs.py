@@ -938,6 +938,10 @@ class HangarCollisions(object):
     def collideAllWorld(self, start, end):
         return self.met if self.is_loaded else None
 
+    def getPartTransform(self, part_index):
+        # A wheel 1 m to the side of the chassis, 2 m before it, turned back to front.
+        return turned(math.pi, 0.0, (1.0, 0.0, 2.0))
+
     def collideLocal(self, part_index, start, end):
         return (end - start).length / 2.0, (start + end) * 0.5, Vector3(0.0, 0.6, -0.8), 0
 
@@ -969,9 +973,10 @@ OWN_TYPE_CD = 3329
 
 
 def hangar_descriptor(type_cd):
-    """A hangar vehicle's type descriptor: its type, a gun that turns."""
+    """A hangar vehicle's type descriptor: its type, a gun that turns, two pairs of tracks."""
     return FixedDict(type=FixedDict(compactDescr=type_cd, isWheeledVehicle=False), level=6,
-                     gun=FixedDict(staticTurretYaw=None, staticPitch=None))
+                     gun=FixedDict(staticTurretYaw=None, staticPitch=None),
+                     chassis=FixedDict(trackPairs=[None, None]))
 
 
 class HangarVehicleEntity(object):

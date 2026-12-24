@@ -1,9 +1,12 @@
 """The way of a hit's shell on the hangar's vehicle and how it looks in the scene.
 
-The way (hit_way) from the hit's points (queries.hit_scene.HitScene) on the vehicle's chassis,
-hull, turret and gun, by the parts' nodes as they are now (the nodes the client puts its hit
-effects of a part on, the part's space). A point is the middle of the shell's way through the
-part's armor, the shell's direction is along that way:
+The way (hit_way) from the hit's points (queries.hit_scene.HitScene) on the vehicle's parts as
+they are now (part_matrix): the chassis, the hull, the turret and the gun by the nodes the
+client puts its hit effects of a part on, the second pair of tracks by the chassis' node, a
+wheel by its place in the collision model, which the client loads some frames after the vehicle
+(until then its point has no place), and the chassis' axes: a wheel's points are along them in
+the battle, but the hangar's collision model has the wheels turned another way. A point is the
+middle of the shell's way through the part's armor, the shell's direction is along that way:
 
 - the lead: _LEAD meters before the first point, along the direction there;
 - the links: on to the next point after a ricochet or a spaced armor's pierce
@@ -87,19 +90,29 @@ class Way(object):
         self.burst = None
 
 
-def part_matrix(compound_model, part_index):
-    """Return the world matrix of the node of the vehicle's part (its space), None for a part
-    other than the chassis, the hull, the turret and the gun."""
-    if not 0 <= part_index < len(_PART_NODES):
+def part_matrix(entity, part_index):
+    """Return the world matrix of the part (its space) of the hangar's vehicle entity; None for a
+    wheel the collision model does not have (yet) and for a part the vehicle does not have."""
+    node = entity.appearance.compoundModel.node
+    if part_index < 0:
+        collisions = entity.appearance.collisions
+        if collisions is None or not collisions.hasAttachment(part_index):
+            return None
+        wheel = Math.Matrix(node(_PART_NODES[0]))
+        wheel.translation = Math.Matrix(collisions.getPartTransform(part_index)).translation
+        return wheel
+    # The pairs of tracks after the first one (the chassis) are the parts after the gun
+    # (model_assembler.trackPairIdxToCollisionIdx).
+    more_tracks = max(0, len(entity.typeDescriptor.chassis.trackPairs or ()) - 1)
+    if part_index >= len(_PART_NODES) + more_tracks:
         return None
-    return Math.Matrix(compound_model.node(_PART_NODES[part_index]))
+    return Math.Matrix(node(_PART_NODES[part_index if part_index < len(_PART_NODES) else 0]))
 
 
 def has_way(scene, kind):
     """Whether the hit (queries.hit_scene.HitScene) of the shell kind has a way to draw: a
-    point on the chassis, the hull, the turret or the gun, or a burst."""
-    return scene.burst is not None or any(
-        0 <= point.part_index < len(_PART_NODES) for point in _way_points(scene, kind))
+    point or a burst."""
+    return scene.burst is not None or bool(_way_points(scene, kind))
 
 
 def is_ricochet_out(scene, kind):
@@ -111,9 +124,11 @@ def is_ricochet_out(scene, kind):
 
 def armor_normal(collisions, scene, kind):
     """Return the armor's normal at the last point of the hit's way in its part's space, from the
-    vehicle's collision model; None while the model does not have the point."""
+    vehicle's collision model; None while the model does not have the point and for a wheel, which
+    the model has turned another way."""
     point = _way_points(scene, kind)[-1]
-    if collisions is None or not collisions.hasAttachment(point.part_index):
+    if (point.part_index < 0 or collisions is None
+            or not collisions.hasAttachment(point.part_index)):
         return None
     start, end = Math.Vector3(*point.start), Math.Vector3(*point.end)
     distance, _, normal, _ = collisions.collideLocal(point.part_index, start, end)
@@ -135,19 +150,19 @@ def burst_on_vehicle(burst):
     return matrix.applyPoint(Math.Vector3(*burst.center))
 
 
-def hit_way(scene, kind, compound_model, normal, burst_point, space_id):
+def hit_way(scene, kind, entity, normal, burst_point, space_id):
     """Return the Way of the hit (queries.hit_scene.HitScene) of the shell kind (a name of
-    SHELL_TYPES_LIST, None when not known) by the vehicle's nodes as they are now; normal: the
+    SHELL_TYPES_LIST, None when not known) on the hangar's vehicle entity as it is now; normal: the
     armor's normal at a last ricochet (armor_normal) or None; burst_point: burst_on_vehicle of
     its burst, None without one; space_id: the hangar's space."""
     way = Way()
     if burst_point is not None:
-        _put_burst(way, compound_model, burst_point, space_id)
+        _put_burst(way, entity, burst_point, space_id)
         return way
     points = []
     for point in _way_points(scene, kind):
         start, end = Math.Vector3(*point.start), Math.Vector3(*point.end)
-        matrix = part_matrix(compound_model, point.part_index)
+        matrix = part_matrix(entity, point.part_index)
         if matrix is None or (end - start).length < 1e-6:
             continue
         points.append((point, matrix, matrix.applyPoint((start + end) * 0.5),
@@ -211,8 +226,8 @@ def _ground_height(space_id, point, chassis_height):
     return chassis_height if met is None else met.closestPoint.y
 
 
-def _put_burst(way, compound_model, burst_point, space_id):
-    chassis = part_matrix(compound_model, 0)
+def _put_burst(way, entity, burst_point, space_id):
+    chassis = part_matrix(entity, 0)
     place, vehicle = chassis.applyPoint(burst_point), chassis.translation
     height = _ground_height(space_id, place, vehicle.y) + _BURST_RISE
     centre = Math.Vector3(place.x, height, place.z)

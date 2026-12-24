@@ -17,9 +17,11 @@ import { vehicleCard } from "../VehicleCard/VehicleCard.js";
 // The sections with the damage log's icons (components/HitIcon/); the others have the mod's own.
 const LOG_ICONS = { damage: "damage", crits: "critical" };
 
-function sectionIcon(kind) {
-    return LOG_ICONS[kind]
-        ? hitIcon(LOG_ICONS[kind], "received")
+// The damage of a hit that destroyed its target has the icon of a kill.
+function sectionIcon(kind, isKill) {
+    const logIcon = kind === "damage" && isKill ? "kill" : LOG_ICONS[kind];
+    return logIcon
+        ? hitIcon(logIcon, "received")
         : element("div", `hitDetails__icon hitDetails__icon__${kind}`);
 }
 
@@ -50,7 +52,7 @@ function sectionNode(section, model) {
         title.appendChild(shellPlate(model.shellText, model.isGoldShell, model.isSpgShell, "hitDetails__shell"));
     }
     const head = withChildren(element("div", "hitDetails__head"), [
-        sectionIcon(section.kind),
+        sectionIcon(section.kind, model.isKill),
         valueCell("hitDetails__value", section),
         title,
     ]);

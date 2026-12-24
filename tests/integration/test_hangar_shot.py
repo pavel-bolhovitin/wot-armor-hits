@@ -248,10 +248,32 @@ def test_a_caliber_not_known_is_a_middle_one(client, scene):
     assert abs(band.set['radius'] - 0.47 * 0.17) < 1e-9
 
 
+def test_a_hit_on_a_wheel_along_the_chassis(client, scene):
+    collisions = client.hangar_space.vehicle_entity.appearance.collisions
+    collisions.is_loaded = False
+    scene.show_shot(hit(HULL_POINT._replace(part_index=-2)), 'ARMOR_PIERCING_CR')
+    assert frame(client) == []
+    collisions.is_loaded = True
+    lead = cylinders(frame(client), WHITE, 0.009)[0].set['endPoints']
+    assert close(lead[0], (1.0, 1.0, -1.4)) and close(lead[1], (1.0, 1.0, 1.1))
+    assert close(flights(client)[-1]['targetPos'], (1.0, 1.0, 1.1))
+    # A ricochet off it: the way out is not known.
+    scene.show_shot(hit(HULL_POINT._replace(part_index=-2, hit_effect_code=1)), 'ARMOR_PIERCING')
+    assert len(cylinders(frame(client), WHITE, 0.009)) == 1
+
+
+def test_a_hit_on_the_second_pair_of_tracks(client, scene):
+    scene.show_shot(hit(HULL_POINT._replace(part_index=4)), 'ARMOR_PIERCING')
+    assert close(cylinders(frame(client), WHITE, 0.009)[0].set['endPoints'][1], FIRST)
+    # The vehicle has two pairs only.
+    scene.show_shot(hit(HULL_POINT._replace(part_index=5)), 'ARMOR_PIERCING')
+    assert frame(client) == []
+
+
 def test_a_hit_without_a_way(client, scene):
     scene.show_shot(hit(HULL_POINT), 'ARMOR_PIERCING')
     frame(client)
-    scene.show_shot(hit(ScenePoint(-2, (0.0, 0.0, 0.0), (0.0, 0.0, 0.2), 3)), 'ARMOR_PIERCING')
+    scene.show_shot(hit(), 'ARMOR_PIERCING')
     assert frame(client) == []
     assert client.camera_system.moves[-1] == {'reset': 0.5}
 

@@ -61,15 +61,17 @@ class SectionModel(FieldsModel):
 class HitDetailsModel(FieldsModel):
     """View model of the hit details, shown with a chosen hit.
 
-    shellText, isGoldShell, isSpgShell: the shell's plate, as in the hits list. vehicles: the
-    cards of the attacker and the target (VehicleCardModel). sections: SectionModel. devices,
-    tankParts: DeviceModel, TankPartModel of the last section, none when nothing was damaged.
+    isKill: the hit destroyed its target, the damage has the icon of a kill. shellText,
+    isGoldShell, isSpgShell: the shell's plate, as in the hits list. vehicles: the cards of the
+    attacker and the target (VehicleCardModel). sections: SectionModel. devices, tankParts:
+    DeviceModel, TankPartModel of the last section, none when nothing was damaged.
     tooltipContentId, tooltipDecoratorId: the client's tooltip window of a card's module, which
     the page asks for with {vehicle, module}, their indexes.
     """
 
-    FIELDS = (('isVisible', False), ('shellText', ''), ('isGoldShell', False),
-              ('isSpgShell', False), ('tooltipContentId', 0), ('tooltipDecoratorId', 0))
+    FIELDS = (('isVisible', False), ('isKill', False), ('shellText', ''),
+              ('isGoldShell', False), ('isSpgShell', False), ('tooltipContentId', 0),
+              ('tooltipDecoratorId', 0))
     ARRAYS = ('vehicles', 'sections', 'devices', 'tankParts')
 
 
@@ -115,6 +117,7 @@ class HitDetailsPresenter(object):
         with self._model.transaction():
             self._model.set_fields({
                 'isVisible': True,
+                'isKill': row.is_kill,
                 'shellText': '' if row.shell_kind is None else shell_text(row.shell_kind),
                 'isGoldShell': bool(row.is_gold_shell),
                 'isSpgShell': (row.attacker_vehicle_type_cd is not None

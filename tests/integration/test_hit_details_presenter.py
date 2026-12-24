@@ -70,6 +70,14 @@ def test_hidden_without_a_hit(details):
     assert not details._model.fields()['isVisible']
 
 
+def test_the_hit_that_destroyed_its_target_is_a_kill(details):
+    dealt = shot(161.5, target=ENEMY, attacker=RECORDER)
+    assert shown(details, battle(dealt, shot_result(161.5, flags=PIERCED | KILLED)))['isKill']
+    assert shown(details, battle(shot(161.5), damage_info(161.5, code=25)))['isKill']
+    # Another hit after it takes the icon off.
+    assert not shown(details, battle(dealt, shot_result(161.5)))['isKill']
+
+
 def test_the_cards_of_the_two_vehicles(details):
     fields = shown(details, battle(shot(161.5)))
     assert (fields['isVisible'], fields['shellText'], fields['isGoldShell'],
