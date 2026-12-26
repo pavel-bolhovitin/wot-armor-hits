@@ -141,7 +141,7 @@ def test_snapshot(client):
     recorder, ally = vehicles[client.RECORDER], vehicles[client.ALLY]
     assert (recorder.is_visible, recorder.is_alive, recorder.health) == (1, 1, 1450)
     assert recorder[3:9] == (102.4, 8.1, -33.0, 0.02, 1.571, 0.0)
-    # The example of v2-refactor-plan.md.
+    # The example of docs/battle-file.md.
     assert recorder.turret_rotation_y == pytest.approx(0.368, abs=1e-3)
     assert recorder.gun_rotation_x == pytest.approx(-0.047, abs=1e-3)
     assert recorder.shell_params_switcher == ((1, 0.0), (True, 301.4))
@@ -170,7 +170,7 @@ def test_the_last_health_of_a_vehicle_the_client_does_not_see(client):
 
 
 def test_the_numbers_of_the_client_keep_what_they_carry(client):
-    # The places of v2-refactor-plan.md: float32 of the client and the packing of the server.
+    # The places of docs/battle-file.md: float32 of the client and the packing of the server.
     client.recorder.position = Vector3(97.82526397705078, 6.281252384185791, 391.36517333984375)
     client.recorder.pitch, client.recorder.yaw, client.recorder.roll = (
         -0.009213339537382126, 1.4143317937850952, -7.166978548411862e-07)

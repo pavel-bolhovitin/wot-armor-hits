@@ -1,5 +1,4 @@
-# -*- coding: utf-8 -*-
-"""Who imports whom: the table of v2-refactor-plan.md, "Правило зависимостей"."""
+"""Who imports whom; docs/architecture.md, "Who imports what", has the same table in short."""
 from __future__ import absolute_import, division, print_function
 
 import ast

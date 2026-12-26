@@ -1,4 +1,4 @@
-"""The records of each hit, by the rules of docs/v2-hit-matching.md."""
+"""The records of each hit, by the rules of docs/hit-matching.md."""
 from __future__ import absolute_import, division, print_function
 
 from fakes import ALLY, ENEMY, RECORDER, FakeVehicleItems

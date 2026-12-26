@@ -1,5 +1,5 @@
 """Which records of the recorder's lists belong to which hit, by the rules of
-docs/v2-hit-matching.md: hit_directions, damage_infos, shot_results, vehicle_ammo, battle_events,
+docs/hit-matching.md: hit_directions, damage_infos, shot_results, vehicle_ammo, battle_events,
 in this order, then the vehicle_deaths of the hits that destroyed their targets.
 
 Each list has its main rule and a fallback one with a wider window of time. The fallback goes

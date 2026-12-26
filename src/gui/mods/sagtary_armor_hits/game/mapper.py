@@ -21,7 +21,7 @@ from ..models import events
 from .serialize import to_json, to_rounded, to_time
 
 # Decimal places of the numbers in the battle file: below them the client's float32 or the
-# server's packing carries nothing (v2-refactor-plan.md).
+# server's packing carries nothing (docs/battle-file.md).
 _METERS = 4  # positions, the center of an explosion, the ends of a hit point
 _RADIANS = 5  # the rotation of a vehicle and of the camera, hit_dir_yaw
 _GUN_RADIANS = 4  # the turret and the gun: 10 and 6 bits of gunAnglesPacked

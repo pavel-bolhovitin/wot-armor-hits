@@ -15,8 +15,8 @@ NOTIFY_CURSOR_OVER_3DSCENE.
   parallax (the camera follows the cursor a little) are off, as the client turns them off for
   its ammunition setup (FORCE_DISABLE_IDLE_PARALAX_MOVEMENT; the client counts the turnings off).
 
-The camera system sets all that again when it sets a camera up (onCameraSwitched), and version
-1 found the pitch limits set again when the vehicle changes (onVehicleChanged): so it is set again
+The camera system sets all that again when it sets a camera up (onCameraSwitched), and
+sets the pitch limits when the vehicle changes (onVehicleChanged): so it is set again
 then. The camera system's own camera (one a hangar space) is the engine's current one while the
 system does not fly between two cameras (isCameraSwitching).
 

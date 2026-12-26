@@ -229,7 +229,7 @@ hit_flags & ATTACK_IS_EXTERNAL_EXPLOSION == 0 и hit_flags & (RICOCHET | PIERCED
 3. `queries/battle_hits.py`: создание хитов, урон, результат, снаряд.
 4. Список хитов и правая панель.
 5. Миникарта: круг прорисовки, линия, кольцо.
-6. Правила сопоставления — в `docs/v2-hit-matching.md`; `docs/architecture.md`, `docs/v2-in-game-tests.md`, формат в `v2-refactor-plan.md`.
+6. Правила сопоставления — в `docs/hit-matching.md`; `docs/architecture.md`, `docs/in-game-tests.md`, формат в `docs/battle-file.md`.
 7. Пересчёт старых боёв, сборка и установка.
 
 **Тесты:** каждый из 8 паттернов; три случая «не показываем»; созданный хит не попадает в `to_dict()`; у обычных хитов строки и детали те же, что до правки, на всех сохранённых боях.

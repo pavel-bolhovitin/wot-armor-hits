@@ -13,8 +13,8 @@ body:
     id: version
     attributes:
       label: Mod version
-      description: From the file name, for example sagtary.armor_hits_1.0.0.wotmod.
-      placeholder: 1.0.0
+      description: From the file name, for example sagtary.armor_hits_2.0.0.wotmod.
+      placeholder: 2.0.0
   - type: textarea
     id: log
     attributes:
@@ -25,5 +25,5 @@ body:
     attributes:
       label: Battle file
       description: >-
-        For a problem with the hits of a battle: select the battle, click Save battle in the mod's settings and drag
-        its file hits_<number>.json from mods/sagtary_armor_hits/hits/ in the game folder here.
+        For a problem with the hits of a battle: select the battle, click Save battle to disk in the mod's settings
+        and drag its file battle_<number>.json from mods/sagtary_armor_hits/battles/ in the game folder here.

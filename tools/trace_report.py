@@ -1,4 +1,4 @@
-"""What is in traces of the mod, and the checks of step 5 of v2-refactor-plan.md.
+"""What is in traces of the mod.
 
     .venv\\Scripts\\python.exe tools\\trace_report.py <trace.jsonl> [<trace.jsonl> ...]
 """

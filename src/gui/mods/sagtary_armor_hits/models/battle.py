@@ -1,8 +1,7 @@
-# -*- coding: utf-8 -*-
 """Battle: one battle with everything the client told about it, and the records it is made of.
 
 A player is the arena's vehicleID (battle_player_id), the same for the whole battle; the vehicle
-under it can change. The fields and their units are described in v2-refactor-plan.md, "Файл боя".
+under it can change. The fields and their units are described in docs/battle-file.md.
 """
 from __future__ import absolute_import, division, print_function
 
