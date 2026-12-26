@@ -1,6 +1,6 @@
 /* Camera buttons (CameraButtons.js) in the scene bar: a short line, then the icons, no frame or
    plate of their own; the hover brightens an icon, the shooter view's is the accent while it is
-   on. The icons are version 1's. */
+   on. */
 .cameraButtons__divider {
     flex-shrink: 0;
     width: 1rem;

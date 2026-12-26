@@ -14,7 +14,7 @@ the main page shows the hangar's own vehicle:
 - no vehicle: HangarSpace.removeVehicle, as the client's vehicle preview does before it loads its
   own.
 
-What the client does with the same vehicle type again (version 1 found it in the game): the
+What the client does with the same vehicle type again (seen in the game): the
 preview vehicle with other modules loads again only after another selection; the preview vehicle
 whose model was removed does not load again by itself.
 """

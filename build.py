@@ -4,7 +4,7 @@
 Run with the game's Python version (2.7):
     C:\\Python27\\python.exe build.py            -> build/<id>_<version>.wotmod
     C:\\Python27\\python.exe build.py --install  -> also copy into the game mods folder
-flake8 and the tests of the v2 mod run first, in .venv (requirements-dev.txt): nothing is built when they fail.
+flake8 and the tests run first, in .venv (requirements-dev.txt): nothing is built when they fail.
 """
 import glob
 import os
@@ -20,7 +20,7 @@ from xml.sax.saxutils import escape
 MOD_ID = 'sagtary.armor_hits'
 MOD_NAME = 'Armor Hits by Sagtary'
 MOD_DESCRIPTION = 'Hangar viewer of hits received and dealt in battle.'
-MOD_SCRIPT = 'mod_sagtary_armor_hits'
+MOD_SCRIPT = 'mod_sagtary_armor_hits_v2'
 
 GAME_DIR = os.environ.get('WOT_DIR', r'D:\programs\World_of_Tanks_EU')
 

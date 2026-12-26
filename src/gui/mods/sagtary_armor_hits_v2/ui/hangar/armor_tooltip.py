@@ -9,7 +9,7 @@ window to the mouse and fills it with the armor on the mouse's ray. Without mous
 is done. The overlay type and the shell are the armor overlay's (armor.py). While there is a
 window, the client's armor cursor is on.
 
-The window must be quick to come. Version 1 found in the game (docs/architecture.md):
+The window must be quick to come. Seen in the game (docs/architecture.md):
 
 - the window's page tells the client its size only from its first drawing, and draws nothing
   without armor layers. A window loaded empty, or filled after load(), comes only when the client

@@ -10,8 +10,7 @@ from .footer_button import FooterButton
 from .optional_mods import gf_mod_inject, mods_list_api
 from .texts import NAME, text
 
-# The id of the entry of the mods list, and its icon: the footer button's too (FooterButton.css);
-# version 1 has its own beside it, icon.png.
+# The id of the entry of the mods list, and its icon: the footer button's too (FooterButton.css).
 MODS_LIST_ID = 'sagtary_armor_hits_v2'
 ICON = 'gui/maps/sagtary_armor_hits/icon_v2.png'
 

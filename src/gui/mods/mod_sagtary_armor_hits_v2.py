@@ -1,4 +1,4 @@
-"""Armor Hits by Sagtary, version 2: the entry point the game loads beside version 1.
+"""Armor Hits by Sagtary, version 2: the entry point the game loads.
 
 The code is in the gui.mods.sagtary_armor_hits_v2 package. An error out of the import or of init()
 would close the client, one out of fini() would stop the other mods' fini(): here they all end in

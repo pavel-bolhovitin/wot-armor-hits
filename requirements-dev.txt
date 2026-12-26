@@ -1,4 +1,4 @@
-# Development tools of the v2 mod, the last versions that support Python 2.7 (the client's Python).
+# Development tools of the mod, the last versions that support Python 2.7 (the client's Python).
 #   C:\Python27\python.exe -m virtualenv .venv
 #   .venv\Scripts\python.exe -m pip install -r requirements-dev.txt
 pytest==4.6.11
