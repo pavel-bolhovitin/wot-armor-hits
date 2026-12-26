@@ -5,7 +5,7 @@ import json
 import os
 
 import pytest
-from fakes import ARENA, FakeArchive, Mod, avatar_ready, whole_battle
+from fakes import ARENA, FakeArchive, Mod, avatar_ready, json_archive, whole_battle
 from sagtary_armor_hits.game.error_boundary import error_boundary
 from sagtary_armor_hits.models import events
 from sagtary_armor_hits.models.battle import Battle
@@ -83,7 +83,7 @@ def test_the_deleted_battles_are_gone(archive):
 
 
 def test_no_folder_no_battles(tmpdir):
-    archive = JsonBattleArchive(str(tmpdir.join('none')), '2.0.0', error_boundary)
+    archive = json_archive(tmpdir.join('none'))
     assert (archive.load_newest(50), archive.count()) == ([], 0)
 
 
@@ -96,7 +96,7 @@ def test_the_battles_without_those_of_the_ids(archive):
 
 
 def test_only_the_battle_files(tmpdir):
-    archive = JsonBattleArchive(str(tmpdir), '2.0.0', error_boundary)
+    archive = json_archive(tmpdir)
     archive.save(Mod().handle(*whole_battle()))
     for name in ('battle_1.json.tmp', 'battles.json', 'notes.txt'):
         tmpdir.join(name).write('{')
@@ -111,12 +111,12 @@ def test_the_save_tells_the_files_full_path(tmpdir, monkeypatch):
 
 
 def test_the_delete_keeps_the_other_files(tmpdir):
-    archive = JsonBattleArchive(str(tmpdir), '2.0.0', error_boundary)
+    archive = json_archive(tmpdir)
     archive.save(Mod().handle(*whole_battle()))
     tmpdir.join('notes.txt').write('{')
     archive.delete_all()
     assert tmpdir.listdir() == [tmpdir.join('notes.txt')]
-    no_folder = JsonBattleArchive(str(tmpdir.join('none')), '2.0.0', error_boundary)
+    no_folder = json_archive(tmpdir.join('none'))
     assert no_folder.delete_all() is True
 
 
@@ -127,9 +127,9 @@ def add_file(folder, arena_unique_id, saved_at, content='{'):
 
 
 @pytest.mark.parametrize('content', [
-    '{"format_version": 2}', '{"format_version": 1', '', '{}', '[]', '{"format_version": 1}'])
+    '{"format_version": 4}', '{"format_version": 5', '', '{}', '[]', '{"format_version": 5}'])
 def test_a_file_of_another_format_or_broken_is_passed_over(tmpdir, caplog, content):
-    archive = JsonBattleArchive(str(tmpdir), '2.0.0', error_boundary)
+    archive = json_archive(tmpdir)
     archive.save(Mod().handle(*whole_battle()))
     add_file(tmpdir, 1, 4000000000, content)
     assert archive.count() == 2
@@ -144,7 +144,7 @@ def test_a_file_of_another_format_or_broken_is_passed_over(tmpdir, caplog, conte
 
 
 def test_a_broken_file_saved_again_is_read(tmpdir):
-    archive = JsonBattleArchive(str(tmpdir), '2.0.0', error_boundary)
+    archive = json_archive(tmpdir)
     add_file(tmpdir, ARENA, 4000000000)
     assert archive.load_newest(1) == []
     battle = Mod().handle(*whole_battle())
@@ -153,7 +153,7 @@ def test_a_broken_file_saved_again_is_read(tmpdir):
 
 
 def test_a_file_that_cannot_be_deleted_does_not_stop_the_others(tmpdir, caplog):
-    archive = JsonBattleArchive(str(tmpdir), '2.0.0', error_boundary)
+    archive = json_archive(tmpdir)
     for arena_unique_id in (1, 3):
         add_file(tmpdir, arena_unique_id, 1765000000)
     # os.remove refuses a folder.
@@ -166,9 +166,9 @@ def test_a_file_that_cannot_be_deleted_does_not_stop_the_others(tmpdir, caplog):
 
 
 def test_the_file(tmpdir):
-    JsonBattleArchive(str(tmpdir), '2.0.0', error_boundary).save(Mod().handle(*whole_battle()))
+    json_archive(tmpdir).save(Mod().handle(*whole_battle()))
     data = read_file(tmpdir)
-    assert (data['format_version'], data['app_version']) == (1, '2.0.0')
+    assert (data['format_version'], data['app_version']) == (5, '2.0.0')
     assert (data['client_version'], data['client_realm']) == ('v.2.4.2.1 #1011', 'EU')
     assert data['battle']['arena_unique_id'] == ARENA
     assert '\n' not in tmpdir.join('battle_%d.json' % ARENA).read()

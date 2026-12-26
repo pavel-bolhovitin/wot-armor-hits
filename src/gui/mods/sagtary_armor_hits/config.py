@@ -1,9 +1,9 @@
 """Folders, limits and default settings. Paths are relative to the game folder."""
 from __future__ import absolute_import, division, print_function
 
-SETTINGS_PATH = 'mods/sagtary_armor_hits_v2/settings.json'
-BATTLES_DIR = 'mods/sagtary_armor_hits_v2/battles'
-TRACE_DIR = 'logs/sagtary_armor_hits_v2'
+SETTINGS_PATH = 'mods/configs/sagtary_armor_hits/config.json'
+BATTLES_DIR = 'mods/sagtary_armor_hits/battles'
+TRACE_DIR = 'logs/sagtary_armor_hits'
 
 # The most battles in memory at the start: a new one over the limit puts the oldest one out.
 BATTLES_IN_MEMORY = 50

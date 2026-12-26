@@ -9,7 +9,7 @@ from sagtary_armor_hits.storage.json_settings import JsonSettings
 
 @pytest.fixture
 def path(tmpdir):
-    return tmpdir.join('settings.json')
+    return tmpdir.join('config.json')
 
 
 @pytest.fixture
@@ -23,8 +23,8 @@ def test_without_a_file_the_defaults(settings):
 
 
 def test_the_file_over_the_defaults(settings, path):
-    path.write('{"debug": true, "show_button_in_mods_menu": false, '
-               '"battle_modes": {"random": "file"}, "armor_overlay": "no_armor"}')
+    path.write('{"debug": true, "showButtonInModsMenu": false, '
+               '"battleModes": {"random": "file"}, "armorOverlay": "no_armor"}')
     settings.load()
     assert settings.armor_overlay == 'no_armor'
     assert settings.debug is True
@@ -36,9 +36,24 @@ def test_the_file_over_the_defaults(settings, path):
     assert settings.to_dict() == config.DEFAULT_SETTINGS
 
 
+def test_the_file_of_the_mod_before_2_0_0(settings, path):
+    old = {'battleModes': {'random': 'file', 'competitive': 'session', 'training': 'off',
+                           'fun': 'off', 'other': 'off'},
+           'debug': True, 'showButtonInModsMenu': False, 'showFriendlyFire': True}
+    path.write(json.dumps(old))
+    settings.load()
+    assert settings.to_dict() == {
+        'battle_modes': old['battleModes'], 'debug': True, 'show_button_in_mods_menu': False,
+        'show_friendly_fire': True, 'show_battle_timer_time': False,
+        'armor_overlay': 'penetration'}
+    settings.save()
+    assert json.loads(path.read()) == dict(
+        old, showBattleTimerTime=False, armorOverlay='penetration')
+
+
 @pytest.mark.parametrize('text', ['{"debug": true', '', '[]', '{"debug": true,}'])
 def test_a_broken_file_is_an_error_and_the_old_settings_stay(settings, path, text):
-    path.write('{"battle_modes": {"random": "file"}}')
+    path.write('{"battleModes": {"random": "file"}}')
     settings.load()
     path.write(text)
     with pytest.raises(ValueError):
@@ -46,25 +61,27 @@ def test_a_broken_file_is_an_error_and_the_old_settings_stay(settings, path, tex
     assert settings.battle_modes['random'] == 'file'
 
 
-@pytest.mark.parametrize('name, wrong', [
-    ('debug', 1), ('show_button_in_mods_menu', 'no'), ('show_friendly_fire', 0),
-    ('show_battle_timer_time', None), ('armor_overlay', 'thickness'), ('armor_overlay', []),
-    ('battle_modes', 'file')])
-def test_in_place_of_a_wrong_value_the_old_one(settings, path, caplog, name, wrong):
-    path.write(json.dumps({'show_friendly_fire': True, name: wrong}))
+@pytest.mark.parametrize('key, name, wrong', [
+    ('debug', 'debug', 1), ('showButtonInModsMenu', 'show_button_in_mods_menu', 'no'),
+    ('showFriendlyFire', 'show_friendly_fire', 0),
+    ('showBattleTimerTime', 'show_battle_timer_time', None),
+    ('armorOverlay', 'armor_overlay', 'thickness'), ('armorOverlay', 'armor_overlay', []),
+    ('battleModes', 'battle_modes', 'file')])
+def test_in_place_of_a_wrong_value_the_old_one(settings, path, caplog, key, name, wrong):
+    path.write(json.dumps({'showFriendlyFire': True, key: wrong}))
     settings.load()
     expected = dict(config.DEFAULT_SETTINGS, show_friendly_fire=True)
     expected[name] = config.DEFAULT_SETTINGS[name]
     assert settings.to_dict() == expected
     record, = caplog.records
     assert record.getMessage() == '%s: %s cannot be %r' % (
-        path, name, json.loads(json.dumps(wrong)))
+        path, key, json.loads(json.dumps(wrong)))
 
 
 def test_a_wrong_group_of_modes_does_not_change_the_others(settings, path, caplog):
-    path.write('{"battle_modes": {"random": "file"}}')
+    path.write('{"battleModes": {"random": "file"}}')
     settings.load()
-    path.write('{"battle_modes": {"random": "flie", "fun": "off", "new": "file"}}')
+    path.write('{"battleModes": {"random": "flie", "fun": "off", "new": "file"}}')
     settings.load()
     assert settings.battle_modes == dict(
         config.DEFAULT_SETTINGS['battle_modes'], random='file', fun='off')

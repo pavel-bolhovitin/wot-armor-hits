@@ -7,11 +7,9 @@ import sys
 
 import pytest
 from client_stubs import FOOTERS, GF_MOD_INJECT, MODS_LIST_API, FixedDict, StateMachine
-from fakes import ARENA, MEDIUM, Mod, whole_battle
+from fakes import ARENA, MEDIUM, Mod, json_archive, whole_battle
 from sagtary_armor_hits import config
 from sagtary_armor_hits.app import App
-from sagtary_armor_hits.game.error_boundary import error_boundary
-from sagtary_armor_hits.storage.json_archive import JsonBattleArchive
 from sagtary_armor_hits.ui.hits_page.hits_page import PAGE_ALIAS, HitsPageState
 
 BUTTON = 'R.mods.sagtary_armor_hits.views.FooterButton'
@@ -29,7 +27,7 @@ def app(client, game_folder):
 
 def in_mods_menu(game_folder, value):
     game_folder.join(config.SETTINGS_PATH).write(
-        json.dumps({'show_button_in_mods_menu': value}), ensure=True)
+        json.dumps({'showButtonInModsMenu': value}), ensure=True)
 
 
 def messages(caplog):
@@ -123,8 +121,7 @@ def opened_view(client):
 
 
 def test_the_page_shows_the_saved_battles(app, client, game_folder):
-    archive = JsonBattleArchive(str(game_folder.join(config.BATTLES_DIR)), '2.0.0',
-                                error_boundary)
+    archive = json_archive(game_folder.join(config.BATTLES_DIR))
     archive.save(Mod().handle(*whole_battle()))
     app.start()
     battle, = open_page(client).battle_selector.fields()['battles']
@@ -134,8 +131,7 @@ def test_the_page_shows_the_saved_battles(app, client, game_folder):
 def test_a_battle_of_a_map_the_client_does_not_have(app, client, game_folder, caplog):
     saved = Mod().handle(*whole_battle())
     saved.arena_type_id = 99999
-    JsonBattleArchive(str(game_folder.join(config.BATTLES_DIR)), '2.0.0',
-                      error_boundary).save(saved)
+    json_archive(game_folder.join(config.BATTLES_DIR)).save(saved)
     app.start()
     page = open_page(client)
     battle, = page.battle_selector.fields()['battles']
@@ -151,8 +147,7 @@ def test_a_battle_of_vehicles_the_client_does_not_have(app, client, game_folder,
     for index, vehicle in enumerate(saved.vehicles):
         if vehicle.vehicle_descriptor == MEDIUM:
             saved.vehicles[index] = vehicle._replace(vehicle_descriptor='01ff01')
-    JsonBattleArchive(str(game_folder.join(config.BATTLES_DIR)), '2.0.0',
-                      error_boundary).save(saved)
+    json_archive(game_folder.join(config.BATTLES_DIR)).save(saved)
     app.start()
     page = open_page(client)
     hits = [hit.fields() for hit in page.hits_panel.fields()['hits']]
@@ -170,8 +165,7 @@ def test_the_page_shows_the_battles_of_the_session(app, client):
 
 
 def test_the_page_shows_more_battles(app, client, game_folder):
-    archive = JsonBattleArchive(str(game_folder.join(config.BATTLES_DIR)), '2.0.0',
-                                error_boundary)
+    archive = json_archive(game_folder.join(config.BATTLES_DIR))
     for index in range(config.BATTLES_IN_MEMORY + 2):
         saved = Mod().handle(*whole_battle())
         saved.arena_unique_id = 100 + index
@@ -190,8 +184,7 @@ def test_the_page_shows_more_battles(app, client, game_folder):
 def test_the_page_shows_the_hits_of_the_selected_battle(app, client, game_folder):
     saved = Mod().handle(*whole_battle())
     saved.arena_unique_id = 42
-    JsonBattleArchive(str(game_folder.join(config.BATTLES_DIR)), '2.0.0',
-                      error_boundary).save(saved)
+    json_archive(game_folder.join(config.BATTLES_DIR)).save(saved)
     app.start()
     client.play_battle()
     page = open_page(client)
@@ -274,7 +267,7 @@ def test_the_page_shows_the_chosen_overlay_on_the_vehicle_of_the_hit(app, client
     page.overlay_select.onSelect({'id': 'nominal'})
     client.run_callbacks()
     assert page.overlay_select.fields()['selectedId'] == 'nominal'
-    assert json.loads(game_folder.join(config.SETTINGS_PATH).read())['armor_overlay'] == 'nominal'
+    assert json.loads(game_folder.join(config.SETTINGS_PATH).read())['armorOverlay'] == 'nominal'
     page_state(client)._onExited()
     preview_overlays = [game_object.overlays for game_object in client.hangar_space.game_objects]
     assert preview_overlays == [[], [True, 'off', False, 'off'], []]
@@ -306,7 +299,7 @@ def test_the_camera_buttons(app, client):
 
 
 def test_the_page_opens_with_the_overlay_chosen_before(app, client, game_folder):
-    game_folder.join(config.SETTINGS_PATH).write('{"armor_overlay": "no_armor"}', ensure=True)
+    game_folder.join(config.SETTINGS_PATH).write('{"armorOverlay": "no_armor"}', ensure=True)
     app.start()
     client.play_battle()
     page = open_page(client)
@@ -335,18 +328,21 @@ def test_the_page_turns_a_setting_over(app, client, game_folder):
     page = open_page(client)
     page.settings_menu.onToggle({'key': 'show_friendly_fire'})
     settings = json.loads(game_folder.join(config.SETTINGS_PATH).read())
-    assert settings['show_friendly_fire'] is True
+    assert settings['showFriendlyFire'] is True
     assert page.settings_menu.fields()['items'][1].fields()['isOn'] is True
     page.settings_menu.onSaving({'group': 'random', 'saving': 'off'})
     settings = json.loads(game_folder.join(config.SETTINGS_PATH).read())
-    assert settings['battle_modes']['random'] == 'off'
+    assert settings['battleModes']['random'] == 'off'
 
 
 def test_the_page_saves_the_selected_battle_and_deletes_all(app, client, game_folder):
+    # A battle of the mod before 2.0.0 stays.
+    old = game_folder.join('mods/sagtary_armor_hits/hits/hits_1.json')
+    old.write('{', ensure=True)
     battles = game_folder.join(config.BATTLES_DIR)
     saved = Mod().handle(*whole_battle())
     saved.arena_unique_id = 42
-    JsonBattleArchive(str(battles), '2.0.0', error_boundary).save(saved)
+    json_archive(battles).save(saved)
     app.start()
     client.play_battle()
     page = open_page(client)
@@ -358,7 +354,7 @@ def test_the_page_saves_the_selected_battle_and_deletes_all(app, client, game_fo
         'battle_42.json', played])
     assert client.messages[-1][0] == u'Armor Hits: battle saved to %s' % battles.join(played)
     menu.onDelete()
-    assert battles.listdir() == []
+    assert (battles.listdir(), old.check()) == ([], True)
     assert (page.battle_selector.fields()['battles'], page.hits_panel.fields()['hits']) == ([], [])
     assert (menu.fields()['canSave'], menu.fields()['canDelete']) == (False, False)
     assert client.messages[-1][0] == u'Armor Hits: battles deleted'

@@ -8,7 +8,7 @@ import os
 import pytest
 from client_stubs import (BATTLE_RESULTS, Message, OwnVehicleBase, PlayerAvatar, Vehicle,
                           hit_point)
-from fakes import Mod
+from fakes import Mod, config_file
 from sagtary_armor_hits import config
 from sagtary_armor_hits.app import App
 from sagtary_armor_hits.models.events import EVENTS
@@ -26,7 +26,7 @@ HOOKED = (Vehicle, OwnVehicleBase, PlayerAvatar)
 @pytest.fixture
 def write_settings(game_folder):
     def write(settings):
-        game_folder.join(config.SETTINGS_PATH).write(json.dumps(settings), ensure=True)
+        game_folder.join(config.SETTINGS_PATH).write(config_file(settings), ensure=True)
     return write
 
 

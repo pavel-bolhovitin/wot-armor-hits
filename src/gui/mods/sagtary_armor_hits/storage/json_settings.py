@@ -4,6 +4,7 @@ from __future__ import absolute_import, division, print_function
 import json
 import logging
 import os
+import re
 
 from ..services.interfaces import Overlay, Saving
 
@@ -11,6 +12,12 @@ _logger = logging.getLogger(__name__)
 
 # The settings on or off.
 _FLAGS = ('debug', 'show_button_in_mods_menu', 'show_battle_timer_time', 'show_friendly_fire')
+
+
+def _key(name):
+    # The key of a setting in the file, as the mod before 2.0.0 wrote it: battle_modes is
+    # battleModes.
+    return re.sub('_([a-z])', lambda match: match.group(1).upper(), name)
 
 
 class JsonSettings(object):
@@ -44,7 +51,7 @@ class JsonSettings(object):
                 name, data, self._defaults, getattr(self, name), (False, True)))
         self.armor_overlay = self._read(
             'armor_overlay', data, self._defaults, self.armor_overlay, Overlay.ALL)
-        groups = data.get('battle_modes', {})
+        groups = data.get(_key('battle_modes'), {})
         if not isinstance(groups, dict):
             self._tell_wrong('battle_modes', groups)
             return
@@ -58,10 +65,11 @@ class JsonSettings(object):
         if folder and not os.path.isdir(folder):
             os.makedirs(folder)
         with open(self._path, 'w') as settings_file:
-            json.dump(self.to_dict(), settings_file, indent=4, sort_keys=True)
+            json.dump({_key(name): value for name, value in self.to_dict().items()},
+                      settings_file, indent=4, sort_keys=True)
 
     def to_dict(self):
-        """Return the settings as JSON data."""
+        """Return the settings by their names, as JSON data."""
         return {'debug': self.debug, 'show_button_in_mods_menu': self.show_button_in_mods_menu,
                 'show_battle_timer_time': self.show_battle_timer_time,
                 'show_friendly_fire': self.show_friendly_fire, 'battle_modes': self.battle_modes,
@@ -70,11 +78,11 @@ class JsonSettings(object):
     def _read(self, name, data, defaults, old, choices):
         # The value of the name, one of the choices and of their type (1 is not true); the old
         # one in place of a wrong one.
-        value = data.get(name, defaults[name])
+        value = data.get(_key(name), defaults[name])
         if value in choices and isinstance(value, bool) == isinstance(old, bool):
             return value
         self._tell_wrong(name, value)
         return old
 
     def _tell_wrong(self, name, value):
-        _logger.error('%s: %s cannot be %r', self._path, name, value)
+        _logger.error('%s: %s cannot be %r', self._path, _key(name), value)

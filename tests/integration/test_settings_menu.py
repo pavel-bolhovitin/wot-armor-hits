@@ -21,7 +21,7 @@ GROUPS = ['random', 'competitive', 'training', 'fun', 'other']
 
 @pytest.fixture
 def path(tmpdir):
-    return tmpdir.join('settings', 'settings.json')
+    return tmpdir.join('settings', 'config.json')
 
 
 @pytest.fixture
@@ -101,8 +101,8 @@ def test_a_click_turns_the_setting_over_and_writes_the_file(menu, path, calls):
         menu.toggle({'key': key})
     assert [item['isOn'] for item in fields(menu)['items']] == [True, True, False, True]
     saved = json.loads(path.read())
-    assert saved['show_battle_timer_time'] is True
-    assert (saved['show_friendly_fire'], saved['show_button_in_mods_menu'], saved['debug']) == (
+    assert saved['showBattleTimerTime'] is True
+    assert (saved['showFriendlyFire'], saved['showButtonInModsMenu'], saved['debug']) == (
         True, False, True)
     assert calls == ['changed'] * 4
 
@@ -119,7 +119,7 @@ def test_a_way_of_keeping_a_groups_battles(menu, path, calls):
     menu.set_saving({'group': 'other', 'saving': 'off'})
     assert [group['saving'] for group in fields(menu)['groups']] == [
         'session', 'session', 'file', 'session', 'off']
-    assert json.loads(path.read())['battle_modes'] == dict(
+    assert json.loads(path.read())['battleModes'] == dict(
         config.DEFAULT_SETTINGS['battle_modes'], training='file', other='off')
     assert calls == ['changed', 'changed']
 

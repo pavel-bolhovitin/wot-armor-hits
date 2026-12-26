@@ -10,7 +10,7 @@ from ..models.battle import Battle
 from ..services.interfaces import BattleArchive
 
 # Grows only once a release: .claude/rules/battle-file-format.md.
-FORMAT_VERSION = 1
+FORMAT_VERSION = 5
 # The name of a battle's file; other files of the folder are not battles.
 _FILE_NAME = re.compile(r'^battle_(\d+)\.json$')
 

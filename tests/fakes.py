@@ -8,16 +8,32 @@ from collections import OrderedDict
 from client_stubs import EXTRAS, GUN_SHELLS, SHELLS
 from sagtary_armor_hits import config
 from sagtary_armor_hits.app import make_handlers
+from sagtary_armor_hits.game.error_boundary import error_boundary
 from sagtary_armor_hits.models import events
 from sagtary_armor_hits.models.battle import Battle
 from sagtary_armor_hits.services.event_bus import EventBus
 from sagtary_armor_hits.services.interfaces import BattleArchive, Saving, Shell, VehicleItems
+from sagtary_armor_hits.storage.json_archive import JsonBattleArchive
 from sagtary_armor_hits.storage.memory_repository import InMemoryBattleRepository
 
 ARENA = 3112245891209364
 RECORDER, ENEMY, ALLY = 7, 12, 15
 # Compact descriptors of the vehicle types (client_stubs.VEHICLE_TYPES).
 HEAVY, MEDIUM, LIGHT, SPG = '011401', '110501', '210601', '310701'
+
+
+def config_file(settings):
+    """The text of config.json with the settings {name: value}."""
+    keys = {'debug': 'debug', 'show_button_in_mods_menu': 'showButtonInModsMenu',
+            'show_friendly_fire': 'showFriendlyFire',
+            'show_battle_timer_time': 'showBattleTimerTime', 'battle_modes': 'battleModes',
+            'armor_overlay': 'armorOverlay'}
+    return json.dumps({keys[name]: value for name, value in settings.items()})
+
+
+def json_archive(folder):
+    """The real archive of the folder (py.path)."""
+    return JsonBattleArchive(str(folder), '2.0.0', error_boundary)
 
 
 class FakeArchive(BattleArchive):
