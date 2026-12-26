@@ -6,13 +6,13 @@ import logging
 from collections import OrderedDict
 
 from client_stubs import EXTRAS, GUN_SHELLS, SHELLS
-from sagtary_armor_hits_v2 import config
-from sagtary_armor_hits_v2.app import make_handlers
-from sagtary_armor_hits_v2.models import events
-from sagtary_armor_hits_v2.models.battle import Battle
-from sagtary_armor_hits_v2.services.event_bus import EventBus
-from sagtary_armor_hits_v2.services.interfaces import BattleArchive, Saving, Shell, VehicleItems
-from sagtary_armor_hits_v2.storage.memory_repository import InMemoryBattleRepository
+from sagtary_armor_hits import config
+from sagtary_armor_hits.app import make_handlers
+from sagtary_armor_hits.models import events
+from sagtary_armor_hits.models.battle import Battle
+from sagtary_armor_hits.services.event_bus import EventBus
+from sagtary_armor_hits.services.interfaces import BattleArchive, Saving, Shell, VehicleItems
+from sagtary_armor_hits.storage.memory_repository import InMemoryBattleRepository
 
 ARENA = 3112245891209364
 RECORDER, ENEMY, ALLY = 7, 12, 15

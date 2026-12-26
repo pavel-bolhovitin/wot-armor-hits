@@ -5,7 +5,7 @@ import json
 
 import pytest
 from client_stubs import Array, FixedDict, Rotation, Vector3
-from sagtary_armor_hits_v2.game.serialize import to_json, to_rounded, to_time
+from sagtary_armor_hits.game.serialize import to_json, to_rounded, to_time
 
 
 class Unknown(object):

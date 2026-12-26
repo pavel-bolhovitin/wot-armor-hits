@@ -3,8 +3,8 @@
 from __future__ import absolute_import, division, print_function
 
 import pytest
-from sagtary_armor_hits_v2.queries.battle_list import BattleListItem
-from sagtary_armor_hits_v2.ui.hits_page.battle_selector import (
+from sagtary_armor_hits.queries.battle_list import BattleListItem
+from sagtary_armor_hits.ui.hits_page.battle_selector import (
     BattleSelectorModel, BattleSelectorPresenter)
 
 BATTLE = BattleListItem(3112245891209364, 1245, (5121,), 1765012320.0, 'win')

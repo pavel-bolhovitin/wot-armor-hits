@@ -2,11 +2,11 @@
 from __future__ import absolute_import, division, print_function
 
 from fakes import ALLY, ARENA, ENEMY, HEAVY, LIGHT, MEDIUM, RECORDER
-from sagtary_armor_hits_v2.models import events
-from sagtary_armor_hits_v2.models.battle import (Battle, BattleEvent, DamageInfo, HitDirection,
-                                                 Player, ShotResult, Vehicle, VehicleAmmo,
-                                                 VehicleDeath)
-from sagtary_armor_hits_v2.models.hits import EXPLOSION, SHOT, ExplosionHit, HitPoint, ShotHit
+from sagtary_armor_hits.models import events
+from sagtary_armor_hits.models.battle import (Battle, BattleEvent, DamageInfo, HitDirection,
+                                              Player, ShotResult, Vehicle, VehicleAmmo,
+                                              VehicleDeath)
+from sagtary_armor_hits.models.hits import EXPLOSION, SHOT, ExplosionHit, HitPoint, ShotHit
 
 # Hit flags of a shot result (VEHICLE_HIT_FLAGS): a pierced hit with damage, a blocked one, a
 # splash, the target killed, a module damaged.

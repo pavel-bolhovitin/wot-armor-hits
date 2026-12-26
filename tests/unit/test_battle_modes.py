@@ -1,8 +1,8 @@
 from __future__ import absolute_import, division, print_function
 
 import pytest
-from sagtary_armor_hits_v2 import config
-from sagtary_armor_hits_v2.game import battle_modes
+from sagtary_armor_hits import config
+from sagtary_armor_hits.game import battle_modes
 
 
 @pytest.mark.parametrize('arena_gui_type, group', [

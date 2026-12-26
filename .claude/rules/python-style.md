@@ -1,12 +1,12 @@
 ---
 paths:
-  - "src/gui/mods/sagtary_armor_hits_v2/**/*.py"
-  - "src/gui/mods/mod_sagtary_armor_hits_v2.py"
+  - "src/gui/mods/sagtary_armor_hits/**/*.py"
+  - "src/gui/mods/mod_sagtary_armor_hits.py"
   - "tests/**/*.py"
   - "tools/**/*.py"
 ---
 
-# Python style of version 2
+# Python style
 
 - PEP 8, checked by `flake8`; lines up to 99 characters. Modules, functions, methods and fields `snake_case`, classes `CapWords`, constants `UPPER_CASE`.
 - Names of the client (`arenaUniqueID`, `showDamageFromShot`) only in `game/`, the stubs of the client in `tests/` and the tools that read its raw calls.

@@ -5,7 +5,7 @@ import pytest
 from fakes import ENEMY, RECORDER, FakeVehicleItems
 from records import (CRIT, FIRE, GUN, KILLED, MODULE, PIERCED, TRACK, battle, death, event, shot,
                      shot_result)
-from sagtary_armor_hits_v2.queries.hit_rows import hit_rows
+from sagtary_armor_hits.queries.hit_rows import hit_rows
 
 
 def crits(*records):

@@ -6,11 +6,11 @@ import ast
 import os
 
 import pytest
-import sagtary_armor_hits_v2
+import sagtary_armor_hits
 from client_stubs import MODULES as CLIENT
 
-PACKAGE = os.path.dirname(os.path.abspath(sagtary_armor_hits_v2.__file__))
-ENTRY = '../mod_sagtary_armor_hits_v2.py'
+PACKAGE = os.path.dirname(os.path.abspath(sagtary_armor_hits.__file__))
+ENTRY = '../mod_sagtary_armor_hits.py'
 
 PURE = {'abc', 'array', 'bisect', 'collections', 'copy', 'functools', 'itertools', 'math', 're'}
 # {folder or file: (modules of the package, other modules)}.
@@ -79,7 +79,7 @@ def test_imports(module):
 
 def test_the_entry_module_imports_only_the_package():
     own, other = imports(os.path.join(PACKAGE, ENTRY))
-    assert (own, other) == (set(), {'logging', 'gui.mods.sagtary_armor_hits_v2.app'})
+    assert (own, other) == (set(), {'logging', 'gui.mods.sagtary_armor_hits.app'})
 
 
 @pytest.mark.parametrize('module', sorted(python_files(PACKAGE)) + [ENTRY])

@@ -3,8 +3,8 @@ from __future__ import absolute_import, division, print_function
 import json
 
 import pytest
-from sagtary_armor_hits_v2 import config
-from sagtary_armor_hits_v2.storage.json_settings import JsonSettings
+from sagtary_armor_hits import config
+from sagtary_armor_hits.storage.json_settings import JsonSettings
 
 
 @pytest.fixture

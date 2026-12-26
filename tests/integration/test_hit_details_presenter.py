@@ -9,13 +9,13 @@ from client_stubs import FixedDict
 from fakes import ENEMY, HEAVY, LIGHT, MEDIUM, RECORDER, SPG, FakeVehicleItems
 from records import (CRIT, FIRE, GUN, KILLED, MODULE, PIERCED, TRACK, battle, damage_info, death,
                      direction, event, explosion, point, shot, shot_result)
-from sagtary_armor_hits_v2.models import events
-from sagtary_armor_hits_v2.models.battle import Vehicle
-from sagtary_armor_hits_v2.queries.hit_rows import hit_rows
-from sagtary_armor_hits_v2.ui.hangar.hit_armor import ArmorLayer, HitArmor
-from sagtary_armor_hits_v2.ui.hits_page.damaged_devices import damaged_devices
-from sagtary_armor_hits_v2.ui.hits_page.hit_details import HitDetailsModel, HitDetailsPresenter
-from sagtary_armor_hits_v2.queries.device_damage import DeviceDamage
+from sagtary_armor_hits.models import events
+from sagtary_armor_hits.models.battle import Vehicle
+from sagtary_armor_hits.queries.hit_rows import hit_rows
+from sagtary_armor_hits.ui.hangar.hit_armor import ArmorLayer, HitArmor
+from sagtary_armor_hits.ui.hits_page.damaged_devices import damaged_devices
+from sagtary_armor_hits.ui.hits_page.hit_details import HitDetailsModel, HitDetailsPresenter
+from sagtary_armor_hits.queries.device_damage import DeviceDamage
 
 HULL_ARMOR = HitArmor((ArmorLayer('hull', 1, 75),), 75, 79, 20, 87, False)
 # The rows of the angle: the shell's of the hits here.

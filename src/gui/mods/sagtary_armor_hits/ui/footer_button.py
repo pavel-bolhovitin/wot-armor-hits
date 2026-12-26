@@ -1,7 +1,7 @@
 """FooterButton: the button in the hangar footer, before the game menu button.
 
 The view and its layout are the client's Gameface API: the layout is declared in
-res/gui/gen_resources/sagtary_armor_hits_v2.json, R.mods.sagtary_armor_hits_v2.views.FooterButton.
+res/gui/gen_resources/sagtary_armor_hits.json, R.mods.sagtary_armor_hits.views.FooterButton.
 The footer draws only its own children, so OpenWG Gameface (gf_mod_inject) loads the button's
 script and style into the footer page, and the script puts the button before the menu button.
 """
@@ -15,8 +15,8 @@ from gui.impl.gen import R
 from gui.impl.pub.view_component import ViewComponent
 
 # The name the button's script finds its view model by, and the button's script and style.
-MODEL_NAME = 'SagtaryArmorHitsV2FooterButton'
-_FILES = 'coui://gui/gameface/mods/sagtary_armor_hits_v2/FooterButton/FooterButton'
+MODEL_NAME = 'SagtaryArmorHitsFooterButton'
+_FILES = 'coui://gui/gameface/mods/sagtary_armor_hits/FooterButton/FooterButton'
 
 # The footer of each hangar: the default one and those of the modes with a footer of their own.
 FOOTERS = (
@@ -57,7 +57,7 @@ class FooterButtonView(ViewComponent):
 
     def __init__(self, gf_mod_inject, title, description, on_click):
         super(FooterButtonView, self).__init__(
-            layoutID=R.mods.sagtary_armor_hits_v2.views.FooterButton(),
+            layoutID=R.mods.sagtary_armor_hits.views.FooterButton(),
             model=partial(FooterButtonModel, gf_mod_inject))
         self._texts = (title, description)
         self._on_click = on_click
@@ -91,5 +91,5 @@ class FooterButton(object):
         self._hooks.stop()
 
     def _add_to(self, footer):
-        footer.setChildView(R.mods.sagtary_armor_hits_v2.views.FooterButton(),
+        footer.setChildView(R.mods.sagtary_armor_hits.views.FooterButton(),
                             FooterButtonView(*self._view_args))

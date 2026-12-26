@@ -6,7 +6,7 @@ from records import (BLOCKED_FLAGS, CRIT, DAMAGE, FIRE, HIGH_EXPLOSIVE, KILLED, 
                      RECEIVED_CRIT, RECEIVED_DAMAGE, SPLASH, TANKING, TRACK, ammo, battle,
                      damage_info, death, direction, event, explosion, point, shot, shot_result,
                      snapshot)
-from sagtary_armor_hits_v2.queries.hit_matching import match_hits, shell_type
+from sagtary_armor_hits.queries.hit_matching import match_hits, shell_type
 
 
 def matched(*records):

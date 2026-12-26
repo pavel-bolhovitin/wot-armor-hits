@@ -11,7 +11,7 @@ import json
 import os
 
 from fakes import Mod
-from sagtary_armor_hits_v2.models.events import EVENTS
+from sagtary_armor_hits.models.events import EVENTS
 
 FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'battles', 'recordings')
 EVENTS_SUFFIX = '.events.jsonl'

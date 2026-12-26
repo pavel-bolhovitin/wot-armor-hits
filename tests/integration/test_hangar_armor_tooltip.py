@@ -3,7 +3,7 @@ from __future__ import absolute_import, division, print_function
 
 import pytest
 from fakes import HEAVY, MEDIUM
-from sagtary_armor_hits_v2.ui.hangar.scene import HangarScene
+from sagtary_armor_hits.ui.hangar.scene import HangarScene
 
 DESTROYED = 5
 

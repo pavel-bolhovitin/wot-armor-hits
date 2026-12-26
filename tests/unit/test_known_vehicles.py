@@ -3,7 +3,7 @@ from __future__ import absolute_import, division, print_function
 
 from fakes import (ALLY, ENEMY, HEAVY, LIGHT, RECORDER, FakeVehicleItems, Mod, player_seen,
                    players_changed, whole_battle)
-from sagtary_armor_hits_v2.queries.known_vehicles import with_known_vehicles
+from sagtary_armor_hits.queries.known_vehicles import with_known_vehicles
 
 
 def test_a_battle_of_known_vehicles_is_itself():

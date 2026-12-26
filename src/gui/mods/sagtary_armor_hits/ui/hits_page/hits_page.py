@@ -1,8 +1,8 @@
 """HitsPage: the mod's page over the 3D hangar, built like the client's vehicle armor page.
 
 - The window: the Scaleform view setting PAGE_ALIAS, a Gameface window (WindowImpl) in the sub view
-  layer. Its content is HitsPageView, the layout R.mods.sagtary_armor_hits_v2.views.HitsPage
-  (res/gui/gen_resources/sagtary_armor_hits_v2.json). The view gives each component of the page
+  layer. Its content is HitsPageView, the layout R.mods.sagtary_armor_hits.views.HitsPage
+  (res/gui/gen_resources/sagtary_armor_hits.json). The view gives each component of the page
   its part of the view model (HitsPageModel) and its data, through the component's presenter, and
   the commands of the page to the presenters.
 - The state: HitsPageState, a page of the lobby navigation (child of SubScopeSubLayerState).
@@ -55,7 +55,7 @@ from .scene import ScenePresenter
 from .settings_menu import SettingsMenuPresenter
 
 # The alias of the page's Scaleform view setting.
-PAGE_ALIAS = 'sagtaryArmorHitsV2Page'
+PAGE_ALIAS = 'sagtaryArmorHitsPage'
 
 
 class HitsPageView(ViewComponent):
@@ -64,7 +64,7 @@ class HitsPageView(ViewComponent):
     hit on the minimap and in the hit details."""
 
     def __init__(self, repository, settings, items, session, scene, files, atlas):
-        super(HitsPageView, self).__init__(R.mods.sagtary_armor_hits_v2.views.HitsPage(),
+        super(HitsPageView, self).__init__(R.mods.sagtary_armor_hits.views.HitsPage(),
                                            HitsPageModel)
         self._repository = repository
         self._files = files
@@ -177,7 +177,7 @@ class HitsPageWindow(WindowImpl):
 class HitsPageState(SFViewLobbyState):
     """The page in the lobby navigation; the 3D hangar is the page's while it is entered."""
 
-    STATE_ID = 'sagtaryArmorHitsV2'
+    STATE_ID = 'sagtaryArmorHits'
     VIEW_KEY = ViewKey(PAGE_ALIAS)
 
     def __init__(self, scene):

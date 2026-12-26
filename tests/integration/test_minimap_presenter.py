@@ -4,10 +4,10 @@ from __future__ import absolute_import, division, print_function
 import pytest
 from fakes import ALLY, ARENA, ENEMY, RECORDER, FakeVehicleItems
 from records import battle, shot
-from sagtary_armor_hits_v2.models import events
-from sagtary_armor_hits_v2.queries.hit_rows import hit_rows
-from sagtary_armor_hits_v2.ui.battle_atlas import BattleAtlas
-from sagtary_armor_hits_v2.ui.hits_page.minimap import MinimapModel, MinimapPresenter
+from sagtary_armor_hits.models import events
+from sagtary_armor_hits.queries.hit_rows import hit_rows
+from sagtary_armor_hits.ui.battle_atlas import BattleAtlas
+from sagtary_armor_hits.ui.hits_page.minimap import MinimapModel, MinimapPresenter
 
 
 NO_LINE = {'side': '', 'startX': 0.0, 'startY': 0.0, 'endX': 0.0, 'endY': 0.0, 'isRay': False}

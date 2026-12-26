@@ -3,8 +3,8 @@ from __future__ import absolute_import, division, print_function
 import json
 
 import pytest
-from sagtary_armor_hits_v2.models import events
-from sagtary_armor_hits_v2.models.snapshots import Snapshots
+from sagtary_armor_hits.models import events
+from sagtary_armor_hits.models.snapshots import Snapshots
 
 VISIBLE = {
     'battle_player_id': 538697516, 'is_visible': 1, 'is_alive': 1,

@@ -6,10 +6,10 @@ import os
 
 import pytest
 from fakes import ARENA, FakeArchive, Mod, avatar_ready, whole_battle
-from sagtary_armor_hits_v2.game.error_boundary import error_boundary
-from sagtary_armor_hits_v2.models import events
-from sagtary_armor_hits_v2.models.battle import Battle
-from sagtary_armor_hits_v2.storage.json_archive import JsonBattleArchive
+from sagtary_armor_hits.game.error_boundary import error_boundary
+from sagtary_armor_hits.models import events
+from sagtary_armor_hits.models.battle import Battle
+from sagtary_armor_hits.storage.json_archive import JsonBattleArchive
 
 
 def read_file(folder, arena_unique_id=ARENA):

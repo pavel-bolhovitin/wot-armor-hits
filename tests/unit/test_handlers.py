@@ -2,8 +2,8 @@ from __future__ import absolute_import, division, print_function
 
 import pytest
 from fakes import ARENA, Mod, avatar_ready, shot, whole_battle
-from sagtary_armor_hits_v2.models.events import AvatarLeft, BattleResultsReceived
-from sagtary_armor_hits_v2.services.interfaces import BattleNotFound, Saving
+from sagtary_armor_hits.models.events import AvatarLeft, BattleResultsReceived
+from sagtary_armor_hits.services.interfaces import BattleNotFound, Saving
 
 LEFT = AvatarLeft(ARENA, None)
 RESULTS = BattleResultsReceived(ARENA, None, 1)

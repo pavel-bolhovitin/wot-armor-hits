@@ -4,8 +4,8 @@ from __future__ import absolute_import, division, print_function
 import logging
 
 from fakes import FakeArchive, Mod, avatar_ready
-from sagtary_armor_hits_v2.services.saved_battles import BattleFiles, load_saved_battles
-from sagtary_armor_hits_v2.storage.memory_repository import InMemoryBattleRepository
+from sagtary_armor_hits.services.saved_battles import BattleFiles, load_saved_battles
+from sagtary_armor_hits.storage.memory_repository import InMemoryBattleRepository
 
 
 def test_the_newest_battles_in_memory(caplog):

@@ -3,8 +3,8 @@ from __future__ import absolute_import, division, print_function
 
 from fakes import (ALLY, ENEMY, HEAVY, LIGHT, MEDIUM, PLAYERS, RECORDER, Mod, avatar_ready,
                    player_seen, players_changed, whole_battle)
-from sagtary_armor_hits_v2.models.battle import vehicle_type_cd
-from sagtary_armor_hits_v2.queries.battle_list import BattleListItem, battle_list
+from sagtary_armor_hits.models.battle import vehicle_type_cd
+from sagtary_armor_hits.queries.battle_list import BattleListItem, battle_list
 
 OTHER_ARENA = 42
 

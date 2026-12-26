@@ -1,6 +1,6 @@
-"""Armor Hits by Sagtary, version 2: the entry point the game loads.
+"""Armor Hits by Sagtary: the entry point the game loads.
 
-The code is in the gui.mods.sagtary_armor_hits_v2 package. An error out of the import or of init()
+The code is in the gui.mods.sagtary_armor_hits package. An error out of the import or of init()
 would close the client, one out of fini() would stop the other mods' fini(): here they all end in
 game.log.
 """
@@ -13,7 +13,7 @@ __version__ = '2.0.0'
 _logger = logging.getLogger(__name__)
 
 try:
-    from gui.mods.sagtary_armor_hits_v2.app import App
+    from gui.mods.sagtary_armor_hits.app import App
     _app = App(__version__)
 except Exception:
     _logger.exception('import failed: the mod is off')

@@ -3,8 +3,8 @@ from __future__ import absolute_import, division, print_function
 import logging
 
 import pytest
-from sagtary_armor_hits_v2.models.events import AvatarLeft
-from sagtary_armor_hits_v2.services.event_bus import EventBus
+from sagtary_armor_hits.models.events import AvatarLeft
+from sagtary_armor_hits.services.event_bus import EventBus
 
 EVENT = AvatarLeft(1, None)
 

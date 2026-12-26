@@ -1,4 +1,4 @@
-"""mod_sagtary_armor_hits_v2.py as the client loads it: gui.mods.mod_sagtary_armor_hits_v2."""
+"""mod_sagtary_armor_hits.py as the client loads it: gui.mods.mod_sagtary_armor_hits."""
 from __future__ import absolute_import, division, print_function
 
 import importlib
@@ -7,11 +7,11 @@ import sys
 import types
 
 import pytest
-import sagtary_armor_hits_v2
+import sagtary_armor_hits
 from client_stubs import PlayerAvatar, Vehicle
 
-NAME = 'gui.mods.mod_sagtary_armor_hits_v2'
-MODS_DIR = os.path.dirname(os.path.dirname(os.path.abspath(sagtary_armor_hits_v2.__file__)))
+NAME = 'gui.mods.mod_sagtary_armor_hits'
+MODS_DIR = os.path.dirname(os.path.dirname(os.path.abspath(sagtary_armor_hits.__file__)))
 
 
 # The modules taken out of sys.modules. Python 2 clears the globals of a module nobody refers to,
@@ -50,7 +50,7 @@ def test_a_battle(gui_mods, client, caplog):
 
 
 def test_the_import_fails(gui_mods, client, caplog):
-    sys.modules['gui.mods.sagtary_armor_hits_v2'] = types.ModuleType('empty')
+    sys.modules['gui.mods.sagtary_armor_hits'] = types.ModuleType('empty')
     entry = importlib.import_module(NAME)
     entry.init()
     entry.fini()

@@ -20,7 +20,7 @@ from xml.sax.saxutils import escape
 MOD_ID = 'sagtary.armor_hits'
 MOD_NAME = 'Armor Hits by Sagtary'
 MOD_DESCRIPTION = 'Hangar viewer of hits received and dealt in battle.'
-MOD_SCRIPT = 'mod_sagtary_armor_hits_v2'
+MOD_SCRIPT = 'mod_sagtary_armor_hits'
 
 GAME_DIR = os.environ.get('WOT_DIR', r'D:\programs\World_of_Tanks_EU')
 
@@ -35,7 +35,7 @@ PACKAGE_SCRIPT_DIR = 'res/scripts/client/gui/mods/'
 PACKAGE_RESOURCES_DIR = 'res/'
 # Python 2.7 with the development tools.
 TEST_PYTHON = os.path.join(ROOT, '.venv', 'Scripts', 'python.exe')
-CHECKED = ['src/gui/mods/sagtary_armor_hits_v2', 'src/gui/mods/mod_sagtary_armor_hits_v2.py', 'tests', 'tools']
+CHECKED = ['src/gui/mods/sagtary_armor_hits', 'src/gui/mods/mod_sagtary_armor_hits.py', 'tests', 'tools']
 
 META_XML = """<root>
   <id>{id}</id>

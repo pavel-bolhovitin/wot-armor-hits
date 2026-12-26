@@ -3,7 +3,7 @@ from __future__ import absolute_import, division, print_function
 
 import pytest
 from client_stubs import ArenaPeriod, Array, FixedDict, Vector3, Vehicle, hit_point
-from sagtary_armor_hits_v2.game import mapper
+from sagtary_armor_hits.game import mapper
 
 
 def shot(vehicle, attacker_id, *points):

@@ -5,10 +5,10 @@ import { ModelObserver } from "../../libs/model.js";
 import { playSound } from "../../libs/sound.js";
 import { hideTooltip, showTooltip } from "../../libs/views.js";
 
-const BUTTON_CLASS = "sagtaryArmorHitsV2Button";
+const BUTTON_CLASS = "sagtaryArmorHitsButton";
 
 const media = MediaContext(false);
-const model = ModelObserver("SagtaryArmorHitsV2FooterButton");
+const model = ModelObserver("SagtaryArmorHitsFooterButton");
 
 // The right margin of the footer's buttons; with an interface scale between 1x and 2x the footer
 // adds space, so does the button.

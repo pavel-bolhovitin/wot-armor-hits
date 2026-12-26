@@ -5,7 +5,7 @@ from __future__ import absolute_import, division, print_function
 from helpers import getClientLanguage
 
 # The mod's name, the same in every language: the button's and the page's title.
-NAME = u'Armor Hits v2'
+NAME = u'Armor Hits'
 # The mod's page on WGMods, the only link of the mod: the bugs, the ideas and the other links are
 # there. The settings menu opens it in the system browser and shows its site.
 MOD_PAGE_URL = 'https://wgmods.net/8076/'

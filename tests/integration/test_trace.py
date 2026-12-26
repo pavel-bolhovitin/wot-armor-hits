@@ -4,7 +4,7 @@ import json
 import logging
 
 import pytest
-from sagtary_armor_hits_v2.storage.trace import BattleTraceHandler
+from sagtary_armor_hits.storage.trace import BattleTraceHandler
 
 
 @pytest.fixture

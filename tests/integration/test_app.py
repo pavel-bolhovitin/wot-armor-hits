@@ -9,9 +9,9 @@ import pytest
 from client_stubs import (BATTLE_RESULTS, Message, OwnVehicleBase, PlayerAvatar, Vehicle,
                           hit_point)
 from fakes import Mod
-from sagtary_armor_hits_v2 import config
-from sagtary_armor_hits_v2.app import App
-from sagtary_armor_hits_v2.models.events import EVENTS
+from sagtary_armor_hits import config
+from sagtary_armor_hits.app import App
+from sagtary_armor_hits.models.events import EVENTS
 
 BATTLES = config.BATTLES_DIR
 TRACES = config.TRACE_DIR

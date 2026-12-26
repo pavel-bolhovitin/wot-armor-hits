@@ -4,9 +4,9 @@ from __future__ import absolute_import, division, print_function
 import pytest
 from fakes import (ALLY, ENEMY, HEAVY, MEDIUM, PLAYERS, RECORDER, SPG, Mod, avatar_ready,
                    player_seen, shot, whole_battle)
-from sagtary_armor_hits_v2.ui.hits_page.hits_panel import (HitsPanelModel, HitsPanelPresenter,
-                                                           HitsPanelSession)
-from sagtary_armor_hits_v2.ui.vehicle_items import ClientVehicleItems
+from sagtary_armor_hits.ui.hits_page.hits_panel import (HitsPanelModel, HitsPanelPresenter,
+                                                        HitsPanelSession)
+from sagtary_armor_hits.ui.vehicle_items import ClientVehicleItems
 
 
 class Settings(object):

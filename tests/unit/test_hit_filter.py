@@ -2,12 +2,12 @@
 from __future__ import absolute_import, division, print_function
 
 import pytest
-from sagtary_armor_hits_v2.queries.hit_filter import (ALL, ALL_HITS, HitFilter, pressed,
-                                                      result_counts, shown_rows, side_counts,
-                                                      stepped, visible_rows, with_result,
-                                                      with_side)
-from sagtary_armor_hits_v2.queries.hit_rows import (BLOCKED, DAMAGE, DEALT, NO_DAMAGE, RECEIVED,
-                                                    RICOCHET, HitRow)
+from sagtary_armor_hits.queries.hit_filter import (ALL, ALL_HITS, HitFilter, pressed,
+                                                   result_counts, shown_rows, side_counts,
+                                                   stepped, visible_rows, with_result,
+                                                   with_side)
+from sagtary_armor_hits.queries.hit_rows import (BLOCKED, DAMAGE, DEALT, NO_DAMAGE, RECEIVED,
+                                                 RICOCHET, HitRow)
 
 ITEMS = ('a', 'b', 'c')
 

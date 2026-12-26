@@ -4,7 +4,7 @@ from __future__ import absolute_import, division, print_function
 import pytest
 from client_stubs import HangarVehicleAppearance
 from fakes import HEAVY, LIGHT, MEDIUM
-from sagtary_armor_hits_v2.ui.hangar.scene import HangarScene
+from sagtary_armor_hits.ui.hangar.scene import HangarScene
 
 IDLE = 'cameraRelatedEvents/forceDisableIdleParalaxMovement'
 MOUSE_MOVE = 'cameraRelatedEvents/lobbyViewMouseMove'

@@ -9,8 +9,8 @@ from battle_recordings import read_events, recordings
 from fakes import Mod, whole_battle
 from hypothesis import given, settings
 from hypothesis import strategies as st
-from sagtary_armor_hits_v2.models.battle import Battle, vehicle_type_cd
-from sagtary_armor_hits_v2.models.events import BattleResultsReceived, PlayersChanged
+from sagtary_armor_hits.models.battle import Battle, vehicle_type_cd
+from sagtary_armor_hits.models.events import BattleResultsReceived, PlayersChanged
 
 BY_TIME = ('battle_events', 'hit_directions', 'vehicle_ammo', 'damage_infos', 'shot_results',
            'other_vehicle_damaged_devices', 'vehicle_deaths')

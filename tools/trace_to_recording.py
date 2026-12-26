@@ -18,7 +18,7 @@ import client_stubs  # noqa: E402 (needs the path above)
 client_stubs.install()
 
 from battle_recordings import FOLDER, play, write_events, write_expected  # noqa: E402
-from sagtary_armor_hits_v2.models.events import EVENTS, AvatarReady  # noqa: E402
+from sagtary_armor_hits.models.events import EVENTS, AvatarReady  # noqa: E402
 
 
 def battle_events(trace_path):

@@ -8,15 +8,15 @@ import sys
 import pytest
 from client_stubs import FOOTERS, GF_MOD_INJECT, MODS_LIST_API, FixedDict, StateMachine
 from fakes import ARENA, MEDIUM, Mod, whole_battle
-from sagtary_armor_hits_v2 import config
-from sagtary_armor_hits_v2.app import App
-from sagtary_armor_hits_v2.game.error_boundary import error_boundary
-from sagtary_armor_hits_v2.storage.json_archive import JsonBattleArchive
-from sagtary_armor_hits_v2.ui.hits_page.hits_page import PAGE_ALIAS, HitsPageState
+from sagtary_armor_hits import config
+from sagtary_armor_hits.app import App
+from sagtary_armor_hits.game.error_boundary import error_boundary
+from sagtary_armor_hits.storage.json_archive import JsonBattleArchive
+from sagtary_armor_hits.ui.hits_page.hits_page import PAGE_ALIAS, HitsPageState
 
-BUTTON = 'R.mods.sagtary_armor_hits_v2.views.FooterButton'
-FILES = 'coui://gui/gameface/mods/sagtary_armor_hits_v2/FooterButton/FooterButton'
-PAGE_STATE = 'subLayer/sagtaryArmorHitsV2'
+BUTTON = 'R.mods.sagtary_armor_hits.views.FooterButton'
+FILES = 'coui://gui/gameface/mods/sagtary_armor_hits/FooterButton/FooterButton'
+PAGE_STATE = 'subLayer/sagtaryArmorHits'
 FOOTER_NAMES = [name for _, name in FOOTERS]
 
 
@@ -47,10 +47,10 @@ def test_the_entry_of_the_mods_list(app, client):
     client.install_mod(MODS_LIST_API)
     client.language = 'ru'
     app.start()
-    entry = client.mods_list.entries['sagtary_armor_hits_v2']
+    entry = client.mods_list.entries['sagtary_armor_hits']
     assert (entry['name'], entry['description'], entry['icon']) == (
-        u'Armor Hits v2', u'Попадания по вам и ваши попадания в бою',
-        'gui/maps/sagtary_armor_hits/icon_v2.png')
+        u'Armor Hits', u'Попадания по вам и ваши попадания в бою',
+        'gui/maps/sagtary_armor_hits/icon.png')
     assert list(client.footer('LobbyFooter').children) == ['menu']
     entry['callback']()
     assert client.went_to == [PAGE_STATE]
@@ -70,9 +70,9 @@ def test_the_footer_button(app, client, game_folder, mods, setting):
         view = client.footer(name).children[BUTTON]
         view.load()
         model = view.getViewModel()
-        assert model.values == ['Armor Hits v2', 'Hits received and dealt in battle']
+        assert model.values == ['Armor Hits', 'Hits received and dealt in battle']
         assert client.injected[-1] == (
-            'SagtaryArmorHitsV2FooterButton', [FILES + '.css'], [FILES + '.js'])
+            'SagtaryArmorHitsFooterButton', [FILES + '.css'], [FILES + '.js'])
         model.on_click({})
     assert client.went_to == [PAGE_STATE] * len(FOOTERS)
     app.stop()
@@ -90,14 +90,14 @@ def test_the_page(app, client):
     assert type(state) is HitsPageState
     assert machine.transitions == machine.states
     assert (state.STATE_ID, state.VIEW_KEY.alias) == (PAGE_STATE, PAGE_ALIAS)
-    assert state.getNavigationDescription().title == u'Armor Hits v2'
+    assert state.getNavigationDescription().title == u'Armor Hits'
     for alias in ('otherPage', PAGE_ALIAS):
         client.event_bus.handleEvent(FixedDict(
             eventType='viewEvent/loadView', alias=alias, loadParams=alias, ctx={}), 'lobby')
     (alias, kwargs), = client.lobby_app.loaded
     window = settings.clazz(settings.layer, **kwargs)
     assert (alias, window.layer) == (PAGE_ALIAS, 3)
-    assert window.content.layout_id == 'R.mods.sagtary_armor_hits_v2.views.HitsPage'
+    assert window.content.layout_id == 'R.mods.sagtary_armor_hits.views.HitsPage'
 
 
 def page_state(client):
@@ -356,12 +356,12 @@ def test_the_page_saves_the_selected_battle_and_deletes_all(app, client, game_fo
     played = 'battle_%d.json' % client.avatar.arenaUniqueID
     assert sorted(path.basename for path in battles.listdir()) == sorted([
         'battle_42.json', played])
-    assert client.messages[-1][0] == u'Armor Hits v2: battle saved to %s' % battles.join(played)
+    assert client.messages[-1][0] == u'Armor Hits: battle saved to %s' % battles.join(played)
     menu.onDelete()
     assert battles.listdir() == []
     assert (page.battle_selector.fields()['battles'], page.hits_panel.fields()['hits']) == ([], [])
     assert (menu.fields()['canSave'], menu.fields()['canDelete']) == (False, False)
-    assert client.messages[-1][0] == u'Armor Hits v2: battles deleted'
+    assert client.messages[-1][0] == u'Armor Hits: battles deleted'
     menu.onOpenModPage()
     assert client.opened_links == ['https://wgmods.net/8076/']
 
@@ -381,7 +381,7 @@ def test_errors_go_to_game_log_and_the_hangar_works(app, client, caplog, monkeyp
     client.install_mod(MODS_LIST_API)
     app.start()
     monkeypatch.setattr(HitsPageState, 'goTo', classmethod(lambda cls: 1 / 0))
-    client.mods_list.entries['sagtary_armor_hits_v2']['callback']()
+    client.mods_list.entries['sagtary_armor_hits']['callback']()
     client.initialize_lobby()
     monkeypatch.setattr(client.camera_system, 'isCameraSwitching', lambda: 1 / 0)
     page_state(client)._onEntered(None)

@@ -3,10 +3,10 @@ from __future__ import absolute_import, division, print_function
 
 from fakes import RECORDER
 from records import battle, explosion, point, shot
-from sagtary_armor_hits_v2.models import events
-from sagtary_armor_hits_v2.models.hits import HitPoint
-from sagtary_armor_hits_v2.queries.hit_scene import Burst, ScenePoint, hit_scene
-from sagtary_armor_hits_v2.services.interfaces import Shell
+from sagtary_armor_hits.models import events
+from sagtary_armor_hits.models.hits import HitPoint
+from sagtary_armor_hits.queries.hit_scene import Burst, ScenePoint, hit_scene
+from sagtary_armor_hits.services.interfaces import Shell
 
 
 def seen(made, server_time, is_visible=1):

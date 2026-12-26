@@ -5,10 +5,10 @@ from fakes import ALLY, ENEMY, HEAVY, LIGHT, MEDIUM, RECORDER, FakeVehicleItems
 from records import (CRIT, HOLLOW_CHARGE, KILLED, LOG_ARMOR_PIERCING, LOG_HE_MODERN, MODULE,
                      PIERCED, RECEIVED_DAMAGE, ammo, battle, damage_info, direction, event,
                      explosion, point, shot, shot_result, snapshot)
-from sagtary_armor_hits_v2.models.battle import Vehicle
-from sagtary_armor_hits_v2.queries.hit_rows import (BLOCKED, CALIBRATED, DAMAGE, DEALT,
-                                                    NO_DAMAGE, RECEIVED, RICOCHET, STANDARD,
-                                                    hit_rows)
+from sagtary_armor_hits.models.battle import Vehicle
+from sagtary_armor_hits.queries.hit_rows import (BLOCKED, CALIBRATED, DAMAGE, DEALT,
+                                                 NO_DAMAGE, RECEIVED, RICOCHET, STANDARD,
+                                                 hit_rows)
 
 ITEMS = FakeVehicleItems()
 

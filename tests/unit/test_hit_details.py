@@ -3,8 +3,8 @@ from __future__ import absolute_import, division, print_function
 
 from fakes import ENEMY, HEAVY, RECORDER, FakeVehicleItems
 from records import battle, damage_info, direction, shot
-from sagtary_armor_hits_v2.models import events
-from sagtary_armor_hits_v2.queries.hit_rows import hit_rows
+from sagtary_armor_hits.models import events
+from sagtary_armor_hits.queries.hit_rows import hit_rows
 
 # The bits of the crits mask: 12 modules critical, 12 destroyed, the crew's roles.
 AMMO_BAY, TRACK, GUN, STUN, WHEEL = 1 << 1, 1 << 4, 1 << 5, 1 << 8, 1 << 9

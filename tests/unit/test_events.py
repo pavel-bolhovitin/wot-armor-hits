@@ -4,7 +4,7 @@ import json
 
 import pytest
 from fakes import whole_battle
-from sagtary_armor_hits_v2.models.events import EVENTS, AvatarLeft
+from sagtary_armor_hits.models.events import EVENTS, AvatarLeft
 
 
 @pytest.mark.parametrize('event', whole_battle(), ids=lambda event: type(event).__name__)

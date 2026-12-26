@@ -7,14 +7,14 @@ import json
 
 import pytest
 from fakes import FakeArchive, Mod, avatar_ready
-from sagtary_armor_hits_v2 import config
-from sagtary_armor_hits_v2.services.interfaces import Shell
-from sagtary_armor_hits_v2.services.saved_battles import BattleFiles
-from sagtary_armor_hits_v2.storage.json_settings import JsonSettings
-from sagtary_armor_hits_v2.storage.memory_repository import InMemoryBattleRepository
-from sagtary_armor_hits_v2.ui.hits_page.settings_menu import (SettingsMenuModel,
-                                                              SettingsMenuPresenter)
-from sagtary_armor_hits_v2.ui.vehicle_items import ClientVehicleItems
+from sagtary_armor_hits import config
+from sagtary_armor_hits.services.interfaces import Shell
+from sagtary_armor_hits.services.saved_battles import BattleFiles
+from sagtary_armor_hits.storage.json_settings import JsonSettings
+from sagtary_armor_hits.storage.memory_repository import InMemoryBattleRepository
+from sagtary_armor_hits.ui.hits_page.settings_menu import (SettingsMenuModel,
+                                                           SettingsMenuPresenter)
+from sagtary_armor_hits.ui.vehicle_items import ClientVehicleItems
 
 GROUPS = ['random', 'competitive', 'training', 'fun', 'other']
 
@@ -147,7 +147,7 @@ def test_the_save_writes_the_selected_battle_and_tells_it(menu, client, reposito
     menu.set_battle(6)
     menu.save_battle()
     assert list(archive.files) == [6]
-    assert client.messages == [(u'Armor Hits v2: battle saved to C:\\battles\\battle_6.json',
+    assert client.messages == [(u'Armor Hits: battle saved to C:\\battles\\battle_6.json',
                                 'information', 'medium')]
 
 
@@ -165,7 +165,7 @@ def test_the_delete_deletes_the_battles_in_memory_and_on_disk(menu, client, repo
     menu.set_battle(6)
     menu.delete_battles()
     assert (repository.all(), archive.files, calls) == ([], {}, ['deleted'])
-    assert client.messages == [(u'Armor Hits v2: battles deleted', 'information', 'medium')]
+    assert client.messages == [(u'Armor Hits: battles deleted', 'information', 'medium')]
 
 
 def test_no_message_when_a_file_is_not_deleted(menu, client, repository, archive, calls):

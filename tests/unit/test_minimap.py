@@ -6,9 +6,9 @@ import math
 import pytest
 from fakes import ALLY, ENEMY, HEAVY, LIGHT, RECORDER
 from records import battle, explosion, shot
-from sagtary_armor_hits_v2.models import events
-from sagtary_armor_hits_v2.models.battle import Player, Vehicle, vehicle_type_cd
-from sagtary_armor_hits_v2.queries.minimap import hit_minimap
+from sagtary_armor_hits.models import events
+from sagtary_armor_hits.models.battle import Player, Vehicle, vehicle_type_cd
+from sagtary_armor_hits.queries.minimap import hit_minimap
 
 BOX = ((-500.0, -400.0), (500.0, 600.0))
 CLASSES = ('heavyTank', 'SPG', 'mediumTank', 'AT-SPG', 'lightTank')

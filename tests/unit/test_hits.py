@@ -3,7 +3,7 @@ from __future__ import absolute_import, division, print_function
 import json
 
 import pytest
-from sagtary_armor_hits_v2.models.hits import (
+from sagtary_armor_hits.models.hits import (
     EXPLOSION, SHOT, ExplosionHit, HitPoint, Hits, ShotHit)
 
 POINT = HitPoint(1, None, 0.1, 1.2, 2.3, 0.1, 1.1, 2.1, 4, 4, 0, 100.0)

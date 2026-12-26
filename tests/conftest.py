@@ -1,4 +1,4 @@
-"""Path to the v2 package, the stubs of the client's modules, shared fixtures."""
+"""Path to the mod's package, the stubs of the client's modules, shared fixtures."""
 from __future__ import absolute_import, division, print_function
 
 import os

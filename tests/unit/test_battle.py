@@ -5,8 +5,8 @@ import json
 import pytest
 from fakes import (ALLY, ENEMY, HEAVY, LIGHT, MEDIUM, PLAYERS, RECORDER, Mod, avatar_ready,
                    player_seen, players_changed, shot, whole_battle)
-from sagtary_armor_hits_v2.models import events
-from sagtary_armor_hits_v2.models.battle import Battle, vehicle_type_cd
+from sagtary_armor_hits.models import events
+from sagtary_armor_hits.models.battle import Battle, vehicle_type_cd
 
 
 def vehicles_of(battle, battle_player_id):

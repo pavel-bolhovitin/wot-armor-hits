@@ -4,8 +4,8 @@ import json
 from collections import namedtuple
 
 import pytest
-from sagtary_armor_hits_v2.models.columns import Table
-from sagtary_armor_hits_v2.models.record import Record
+from sagtary_armor_hits.models.columns import Table
+from sagtary_armor_hits.models.record import Record
 
 
 class Row(Record, namedtuple('Row', ('time', 'mask', 'flag', 'name'))):

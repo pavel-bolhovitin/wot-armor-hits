@@ -7,9 +7,9 @@ import math
 import pytest
 from client_stubs import FixedDict, Vector3
 from fakes import HEAVY, MEDIUM
-from sagtary_armor_hits_v2.queries.hit_scene import Burst, HitScene, ScenePoint
-from sagtary_armor_hits_v2.ui.hangar.hit_armor import hit_armor
-from sagtary_armor_hits_v2.ui.hangar.scene import HangarScene
+from sagtary_armor_hits.queries.hit_scene import Burst, HitScene, ScenePoint
+from sagtary_armor_hits.ui.hangar.hit_armor import hit_armor
+from sagtary_armor_hits.ui.hangar.scene import HangarScene
 
 WHITE, RED, BLACK, STEEL = 0xFFFFFFFF, 0xFFC8282D, 0xFF1E1E1E, 0xFF8A8F94
 ORANGE = 0xFFD2641E
@@ -401,7 +401,7 @@ def test_no_three_caliber_rule_where_nothing_ricochets(client, monkeypatch):
                              shellCaliber=500.0)
     material = FixedDict(kind='hull', armor=75.0, mayRicochet=False,
                          checkCaliberForRicochet=True, vehicleDamageFactor=1.0)
-    monkeypatch.setattr('sagtary_armor_hits_v2.ui.hangar.hit_armor.getMatinfo',
+    monkeypatch.setattr('sagtary_armor_hits.ui.hangar.hit_armor.getMatinfo',
                         lambda *args: material)
     line = (FIRST, Vector3(0.0, 0.0, 1.0), shell_params)
     assert hit_armor(entity, *line).is_overmatch is False
