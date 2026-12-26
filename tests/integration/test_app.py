@@ -3,6 +3,7 @@ from __future__ import absolute_import, division, print_function
 
 import json
 import logging
+import os
 
 import pytest
 from client_stubs import (BATTLE_RESULTS, Message, OwnVehicleBase, PlayerAvatar, Vehicle,
@@ -95,12 +96,6 @@ def test_the_trace_has_all_the_battle_needs(app, client, game_folder, write_sett
     data = battle_file(game_folder, client)
     del data['format_version'], data['app_version']
     assert json.loads(json.dumps(Mod().handle(*happened).to_dict())) == data
-
-
-def test_a_broken_battle_file_stops_the_start(app, game_folder):
-    game_folder.join(BATTLES, 'battle_1.json').write('{', ensure=True)
-    with pytest.raises(ValueError):
-        app.start()
 
 
 def test_the_trace_of_the_start(app, client, game_folder, write_settings):
@@ -204,14 +199,34 @@ def test_an_error_does_not_reach_the_client(app, client, game_folder, write_sett
     assert len(battle_file(game_folder, client)['hits']['kind']) == 1
 
 
-def test_without_avatar_ready_each_event_is_an_error(app, client, write_settings, caplog):
+def test_the_mod_starts_with_broken_files(app, client, game_folder, caplog):
+    game_folder.join(config.SETTINGS_PATH).write('{"debug": true,}', ensure=True)
+    game_folder.join(BATTLES, 'battle_1.json').write('{', ensure=True)
     app.start()
-    write_settings({'battle_modes': {'random': 'flie'}})
+    assert messages(caplog) == ['read the settings failed',
+                                'read %s failed' % os.path.join(BATTLES, 'battle_1.json')]
+    client.play_battle()
+
+
+def test_a_battle_is_kept_by_the_old_settings_when_the_file_breaks(
+        app, client, game_folder, write_settings, caplog):
+    write_settings(SAVED)
+    app.start()
+    game_folder.join(config.SETTINGS_PATH).write('{')
+    client.play_battle()
+    assert battle_file(game_folder, client)['battle']['team_result'] == 'win'
+    assert messages(caplog) == ['read the settings failed']
+
+
+def test_without_avatar_ready_each_event_is_an_error(app, client, caplog):
+    app.start()
+    arena, client.avatar.arena = client.avatar.arena, None
     client.player_events.onAvatarReady()
+    client.avatar.arena = arena
     client.shoot(client.recorder, client.ENEMY, hit_point())
     client.player_events.onAvatarBecomeNonPlayer()
     assert [record.exc_info[0].__name__ for record in caplog.records] == [
-        'ValueError', 'BattleNotFound', 'BattleNotFound']
+        'AttributeError', 'BattleNotFound', 'BattleNotFound']
 
 
 def test_stop_leaves_nothing_in_the_client(client, game_folder, write_settings):

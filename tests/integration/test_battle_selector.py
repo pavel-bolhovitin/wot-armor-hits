@@ -37,6 +37,12 @@ def test_no_battles(show, selected):
     assert selected == [None]
 
 
+def test_a_vehicle_the_client_does_not_have(show):
+    selector = show(BATTLE._replace(vehicle_type_cds=(65281, 5121)),
+                    BATTLE._replace(vehicle_type_cds=(65281,)))
+    assert [battle['vehicleName'] for battle in selector['battles']] == ['T-34 (+1)', '']
+
+
 def test_the_newest_battle_is_selected(show, selected):
     selector = show(BATTLE, BATTLE._replace(arena_unique_id=42))
     assert selector['selectedId'] == '3112245891209364'

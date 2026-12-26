@@ -22,10 +22,11 @@ HEAVY, MEDIUM, LIGHT, SPG = '011401', '110501', '210601', '310701'
 
 class FakeArchive(BattleArchive):
     """Keeps the files in memory: {arena_unique_id: the file's JSON text without the versions},
-    the one saved last at the end."""
+    the one saved last at the end. locked: the ids of the files that cannot be deleted."""
 
     def __init__(self):
         self.files = OrderedDict()
+        self.locked = set()
 
     def save(self, battle):
         self.files.pop(battle.arena_unique_id, None)
@@ -33,7 +34,9 @@ class FakeArchive(BattleArchive):
         return u'C:\\battles\\battle_%d.json' % battle.arena_unique_id
 
     def delete_all(self):
-        self.files.clear()
+        for arena_unique_id in set(self.files) - self.locked:
+            del self.files[arena_unique_id]
+        return not self.files
 
     def load(self, arena_unique_id):
         return Battle.from_dict(json.loads(self.files[arena_unique_id]))
@@ -51,6 +54,9 @@ class FakeArchive(BattleArchive):
 
 class FakeVehicleItems(VehicleItems):
     """The shells of client_stubs: SHELLS by compact descriptor, GUN_SHELLS by vehicle."""
+
+    def has_vehicle(self, vehicle_descriptor):
+        return vehicle_descriptor in GUN_SHELLS
 
     def gun_shells(self, vehicle_descriptor):
         return tuple(Shell(*SHELLS[shell]) for shell in GUN_SHELLS[vehicle_descriptor])

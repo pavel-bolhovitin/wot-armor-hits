@@ -3,7 +3,8 @@ the newest first, a row for each day. A battle chosen in the list is the selecte
 shows its hits. At the list's end a button reads older battles from the files while there are any.
 
 The card and a battle of the list show the map, the result when it is known, the recorder's
-vehicle (the first it had, and how many more) and the time. The texts are the client's
+vehicle (the first it had, and how many more) and the time. A map the client does not have (a
+battle of another version of the game) is a black box without a name. The texts are the client's
 (ui/client_names.py). The battle's id goes to the page as a string: it does not fit a JavaScript
 number. Its script and style: components/BattleSelector/ of the page.
 """
@@ -11,8 +12,8 @@ from __future__ import absolute_import, division, print_function
 
 from frameworks.wulf import Array, ViewModel
 
-from ..client_names import (day, map_image, map_name, result_text, show_more_text, time_of_day,
-                            vehicle_name)
+from ..client_names import (day, has_vehicle_type, map_image, map_name, result_text,
+                            show_more_text, time_of_day, vehicle_name)
 from ..texts import text
 from .fields_model import FieldsModel
 
@@ -58,9 +59,11 @@ class BattleSelectorModel(ViewModel):
 
 
 def _vehicle_name(type_cds):
-    if not type_cds:
+    # The first one the client has; '' without one.
+    names = [vehicle_name(type_cd) for type_cd in type_cds if has_vehicle_type(type_cd)]
+    if not names:
         return ''
-    name = vehicle_name(type_cds[0])
+    name = names[0]
     return name if len(type_cds) == 1 else '%s (+%d)' % (name, len(type_cds) - 1)
 
 

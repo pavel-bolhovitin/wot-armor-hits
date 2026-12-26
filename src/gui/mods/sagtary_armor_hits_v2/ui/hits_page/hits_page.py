@@ -40,6 +40,7 @@ from skeletons.gui.impl import IGuiLoader
 
 from ...game.error_boundary import error_boundary
 from ...queries.battle_list import battle_list
+from ...queries.known_vehicles import with_known_vehicles
 from ..battle_atlas import BattleAtlas
 from ..hangar.scene import HangarScene
 from ..texts import NAME
@@ -67,7 +68,8 @@ class HitsPageView(ViewComponent):
                                            HitsPageModel)
         self._repository = repository
         self._files = files
-        # The selected battle, None without one.
+        self._items = items
+        # The selected battle as the page shows it, None without one.
         self._battle = None
         model = self.getViewModel()
         scene_presenter = self._scene_presenter = ScenePresenter(scene)
@@ -146,8 +148,8 @@ class HitsPageView(ViewComponent):
                                      self._files.count_more())
 
     def _show_battle(self, arena_unique_id):
-        self._battle = (None if arena_unique_id is None
-                        else self._repository.get(arena_unique_id))
+        self._battle = (None if arena_unique_id is None else with_known_vehicles(
+            self._repository.get(arena_unique_id), self._items))
         self._hits_panel.show(self._battle)
         self._settings_menu.set_battle(arena_unique_id)
 

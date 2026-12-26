@@ -7,9 +7,10 @@ import sys
 
 import pytest
 from client_stubs import FOOTERS, GF_MOD_INJECT, MODS_LIST_API, FixedDict, StateMachine
-from fakes import ARENA, Mod, whole_battle
+from fakes import ARENA, MEDIUM, Mod, whole_battle
 from sagtary_armor_hits_v2 import config
 from sagtary_armor_hits_v2.app import App
+from sagtary_armor_hits_v2.game.error_boundary import error_boundary
 from sagtary_armor_hits_v2.storage.json_archive import JsonBattleArchive
 from sagtary_armor_hits_v2.ui.hits_page.hits_page import PAGE_ALIAS, HitsPageState
 
@@ -122,11 +123,41 @@ def opened_view(client):
 
 
 def test_the_page_shows_the_saved_battles(app, client, game_folder):
-    archive = JsonBattleArchive(str(game_folder.join(config.BATTLES_DIR)), '2.0.0')
+    archive = JsonBattleArchive(str(game_folder.join(config.BATTLES_DIR)), '2.0.0',
+                                error_boundary)
     archive.save(Mod().handle(*whole_battle()))
     app.start()
     battle, = open_page(client).battle_selector.fields()['battles']
     assert (battle.fields()['id'], battle.fields()['resultText']) == (str(ARENA), 'Victory')
+
+
+def test_a_battle_of_a_map_the_client_does_not_have(app, client, game_folder, caplog):
+    saved = Mod().handle(*whole_battle())
+    saved.arena_type_id = 99999
+    JsonBattleArchive(str(game_folder.join(config.BATTLES_DIR)), '2.0.0',
+                      error_boundary).save(saved)
+    app.start()
+    page = open_page(client)
+    battle, = page.battle_selector.fields()['battles']
+    assert (battle.fields()['mapName'], battle.fields()['mapImage']) == ('', '')
+    assert battle.fields()['vehicleName'] == 'T-34'
+    assert len(page.hits_panel.fields()['hits']) == 4
+    assert page.minimap.fields()['image'] == ''
+    assert messages(caplog) == []
+
+
+def test_a_battle_of_vehicles_the_client_does_not_have(app, client, game_folder, caplog):
+    saved = Mod().handle(*whole_battle())
+    for index, vehicle in enumerate(saved.vehicles):
+        if vehicle.vehicle_descriptor == MEDIUM:
+            saved.vehicles[index] = vehicle._replace(vehicle_descriptor='01ff01')
+    JsonBattleArchive(str(game_folder.join(config.BATTLES_DIR)), '2.0.0',
+                      error_boundary).save(saved)
+    app.start()
+    page = open_page(client)
+    hits = [hit.fields() for hit in page.hits_panel.fields()['hits']]
+    assert (len(hits), hits[0]['vehicleName'], hits[0]['playerName']) == (4, '', 'Enemy')
+    assert messages(caplog) == ['read the vehicle 01ff01 failed']
 
 
 def test_the_page_shows_the_battles_of_the_session(app, client):
@@ -139,7 +170,8 @@ def test_the_page_shows_the_battles_of_the_session(app, client):
 
 
 def test_the_page_shows_more_battles(app, client, game_folder):
-    archive = JsonBattleArchive(str(game_folder.join(config.BATTLES_DIR)), '2.0.0')
+    archive = JsonBattleArchive(str(game_folder.join(config.BATTLES_DIR)), '2.0.0',
+                                error_boundary)
     for index in range(config.BATTLES_IN_MEMORY + 2):
         saved = Mod().handle(*whole_battle())
         saved.arena_unique_id = 100 + index
@@ -158,7 +190,8 @@ def test_the_page_shows_more_battles(app, client, game_folder):
 def test_the_page_shows_the_hits_of_the_selected_battle(app, client, game_folder):
     saved = Mod().handle(*whole_battle())
     saved.arena_unique_id = 42
-    JsonBattleArchive(str(game_folder.join(config.BATTLES_DIR)), '2.0.0').save(saved)
+    JsonBattleArchive(str(game_folder.join(config.BATTLES_DIR)), '2.0.0',
+                      error_boundary).save(saved)
     app.start()
     client.play_battle()
     page = open_page(client)
@@ -313,7 +346,7 @@ def test_the_page_saves_the_selected_battle_and_deletes_all(app, client, game_fo
     battles = game_folder.join(config.BATTLES_DIR)
     saved = Mod().handle(*whole_battle())
     saved.arena_unique_id = 42
-    JsonBattleArchive(str(battles), '2.0.0').save(saved)
+    JsonBattleArchive(str(battles), '2.0.0', error_boundary).save(saved)
     app.start()
     client.play_battle()
     page = open_page(client)

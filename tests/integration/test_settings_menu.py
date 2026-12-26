@@ -168,6 +168,16 @@ def test_the_delete_deletes_the_battles_in_memory_and_on_disk(menu, client, repo
     assert client.messages == [(u'Armor Hits v2: battles deleted', 'information', 'medium')]
 
 
+def test_no_message_when_a_file_is_not_deleted(menu, client, repository, archive, calls):
+    for arena_unique_id in (5, 6):
+        repository.add(battle(arena_unique_id))
+        archive.save(battle(arena_unique_id))
+    archive.locked.add(6)
+    menu.delete_battles()
+    assert (repository.all(), list(archive.files), calls) == ([], [6], ['deleted'])
+    assert client.messages == []
+
+
 def test_the_link_opens_the_mod_page(menu, client):
     menu.open_mod_page()
     assert client.opened_links == ['https://wgmods.net/8076/']
@@ -180,3 +190,13 @@ def test_the_shells_of_the_clients_items(client):
     assert items.gun_shells('011401') is shells
     assert items.shell(1802) == Shell(0, True, 105.0)
     assert items.shell(251) is None
+    # A shell the client does not have.
+    assert items.shell(1802 + 256) is None
+
+
+def test_a_vehicle_the_client_does_not_have(client, caplog):
+    items = ClientVehicleItems()
+    assert [items.has_vehicle(vehicle) for vehicle in ('011401', '01ff01', '01ff01')] == [
+        True, False, False]
+    assert [record.getMessage() for record in caplog.records] == [
+        'read the vehicle 01ff01 failed']

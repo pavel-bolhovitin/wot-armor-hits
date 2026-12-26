@@ -7,8 +7,8 @@
   of the group's row;
 - the actions on the battle files: save the selected battle to its file (none without a selected
   battle), delete all the battles, in memory and on disk (none without battles; the page asks
-  first, with the client's choices); a client message (its popup at the bottom right) tells the
-  result;
+  first, with the client's choices); a client message (its popup at the bottom right) tells it is
+  done, none when a file could not be deleted;
 - the mod page: a bug or an idea, the like, the link, which opens the page in the system browser
   as the client opens its external links.
 
@@ -189,8 +189,8 @@ class SettingsMenuPresenter(object):
 
     def delete_battles(self, args=None):
         """The command onDelete(): delete all the battles, in memory and on disk."""
-        self._files.delete_all()
-        _message(text('battles_deleted') % {'name': NAME})
+        if self._files.delete_all():
+            _message(text('battles_deleted') % {'name': NAME})
         self._on_deleted()
 
     @staticmethod

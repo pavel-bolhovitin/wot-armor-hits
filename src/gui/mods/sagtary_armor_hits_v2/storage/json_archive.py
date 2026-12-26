@@ -21,11 +21,19 @@ def _start_time(battle):
 
 
 class JsonBattleArchive(BattleArchive):
-    """Writes and reads battle_<arena_unique_id>.json files in a folder."""
+    """Writes and reads battle_<arena_unique_id>.json files in a folder.
 
-    def __init__(self, folder, app_version):
+    guard(name, callback): returns the callback with its errors caught, None then
+    (game.error_boundary): one bad file does not stop the others.
+    """
+
+    def __init__(self, folder, app_version, guard):
         self._folder = folder
         self._app_version = app_version
+        self._guard = guard
+        # The arena_unique_ids of the files that could not be read: they are left out until the
+        # game closes.
+        self._unreadable = set()
 
     def save(self, battle):
         content = OrderedDict()
@@ -38,33 +46,49 @@ class JsonBattleArchive(BattleArchive):
         path = os.path.join(self._folder, 'battle_%d.json' % battle.arena_unique_id)
         with open(path, 'wb') as battle_file:
             battle_file.write(text)
+        self._unreadable.discard(battle.arena_unique_id)
         # A text path gives the full path as text, the folders in any language.
         return os.path.abspath(path.decode('ascii'))
 
     def delete_all(self):
-        """The battle files of the folder; no folder, nothing to delete."""
-        if not os.path.isdir(self._folder):
-            return
-        for name in os.listdir(self._folder):
-            if _FILE_NAME.match(name):
-                os.remove(os.path.join(self._folder, name))
+        """The battle files of the folder, those that cannot be read too; no folder, nothing to
+        delete."""
+        for path in self._files().values():
+            self._guard('delete %s' % path, os.remove)(path)
+        return not self._files()
 
     def count(self, except_ids=()):
-        return len(self._paths(except_ids))
+        return len(self._readable(except_ids))
 
     def load_newest(self, count, except_ids=()):
         """The files saved last by their time; no folder, no battles. A file of another format
-        or a broken one is a ValueError."""
-        paths = sorted(self._paths(except_ids), key=os.path.getmtime)
-        return sorted((self._read(path) for path in paths[max(0, len(paths) - count):]),
-                      key=_start_time)
+        or a broken one is passed over, the next one is read in its place."""
+        files = self._readable(except_ids)
+        battles = []
+        for arena_unique_id in sorted(
+                files, key=lambda file_id: os.path.getmtime(files[file_id]), reverse=True):
+            if len(battles) == count:
+                break
+            path = files[arena_unique_id]
+            battle = self._guard('read %s' % path, self._read)(path)
+            if battle is None:
+                self._unreadable.add(arena_unique_id)
+            else:
+                battles.append(battle)
+        return sorted(reversed(battles), key=_start_time)
 
-    def _paths(self, except_ids):
+    def _readable(self, except_ids):
+        # The files without those of the ids and those that could not be read.
+        return {arena_unique_id: path for arena_unique_id, path in self._files().items()
+                if arena_unique_id not in except_ids and arena_unique_id not in self._unreadable}
+
+    def _files(self):
+        # {arena_unique_id: path} of the battle files.
         if not os.path.isdir(self._folder):
-            return []
+            return {}
         matches = [_FILE_NAME.match(name) for name in os.listdir(self._folder)]
-        return [os.path.join(self._folder, match.group()) for match in matches
-                if match and int(match.group(1)) not in except_ids]
+        return {int(match.group(1)): os.path.join(self._folder, match.group())
+                for match in matches if match}
 
     @staticmethod
     def _read(path):

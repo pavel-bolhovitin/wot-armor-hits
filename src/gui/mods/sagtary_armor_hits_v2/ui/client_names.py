@@ -1,6 +1,7 @@
 """The client's names, pictures and texts for the ids a battle keeps, in the client's language.
 
-The battles are of this client, so it has them all: a missing one is an error.
+A battle can be of another version of the game: a map or a vehicle type the client does not have
+has no name and no picture. The other functions of a vehicle type need one the client has.
 """
 from __future__ import absolute_import, division, print_function
 
@@ -85,19 +86,25 @@ _MAPS_TRAINING_MARK = '_MapsTraining_'
 
 
 def map_name(arena_type_id):
-    """Return the name of the map (the client's arenaTypeID)."""
-    return ArenaType.g_cache[arena_type_id].name
+    """Return the name of the map (the client's arenaTypeID); '' when the client does not have
+    it."""
+    arena_type = ArenaType.g_cache.get(arena_type_id)
+    return '' if arena_type is None else arena_type.name
 
 
 def map_image(arena_type_id):
-    """Return the small picture of the map (the client's arenaTypeID)."""
-    return _MAP_IMAGE % ArenaType.g_cache[arena_type_id].geometryName
+    """Return the small picture of the map (the client's arenaTypeID); '' when the client does
+    not have it."""
+    arena_type = ArenaType.g_cache.get(arena_type_id)
+    return '' if arena_type is None else _MAP_IMAGE % arena_type.geometryName
 
 
 def minimap_image(arena_type_id):
     """Return the picture of the map (the client's arenaTypeID) seen from above; '' when the
-    client has none, as for some maps of events."""
-    arena_type = ArenaType.g_cache[arena_type_id]
+    client has none, as for some maps of events, or does not have the map."""
+    arena_type = ArenaType.g_cache.get(arena_type_id)
+    if arena_type is None:
+        return ''
     for path in (_GAMEPLAY_MINIMAP_IMAGE % (arena_type.gameplayName, arena_type.geometryName),
                  _MINIMAP_IMAGE % arena_type.geometryName):
         if ResMgr.isFile(path):
@@ -124,6 +131,11 @@ def _original_type(type_cd):
         return vehicle_type
     copied = vehicle_type.name.split(_MAPS_TRAINING_MARK)[0]
     return vehicles.g_cache.vehicle(*vehicles.g_list.getIDsByName(copied))
+
+
+def has_vehicle_type(type_cd):
+    """Whether the client has the vehicle type (intCD)."""
+    return (type_cd >> 8 & 65535) in (vehicles.g_list.getList(type_cd >> 4 & 15) or ())
 
 
 def vehicle_name(type_cd):

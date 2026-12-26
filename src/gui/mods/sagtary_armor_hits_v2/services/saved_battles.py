@@ -42,10 +42,11 @@ class BattleFiles(object):
         return bool(self._repository.all())
 
     def delete_all(self):
-        """Delete the battle files and the battles of memory."""
-        self._archive.delete_all()
+        """Delete the battle files and the battles of memory; return whether no file is left."""
+        is_all = self._archive.delete_all()
         for battle in self._repository.all():
             self._repository.remove(battle.arena_unique_id)
+        return is_all
 
     def _ids(self):
         return {battle.arena_unique_id for battle in self._repository.all()}

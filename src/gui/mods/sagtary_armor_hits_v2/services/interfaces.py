@@ -72,16 +72,18 @@ class BattleArchive(object):
 
     @abc.abstractmethod
     def delete_all(self):
-        """Delete the files of all the battles."""
+        """Delete the files of all the battles, each one also when another one fails; return
+        whether none is left."""
 
     @abc.abstractmethod
     def count(self, except_ids=()):
-        """Return how many battles have a file, without those of the ids."""
+        """Return how many battles have a file, without those of the ids and those whose file
+        could not be read."""
 
     @abc.abstractmethod
     def load_newest(self, count, except_ids=()):
-        """Return the battles of the count files saved last, without those of the ids, the battle
-        started first first."""
+        """Return the battles of the count files saved last, without those of the ids and those
+        whose file cannot be read, the battle started first first."""
 
 
 class Shell(Record, namedtuple('Shell', ('kind', 'is_gold', 'caliber'))):
@@ -97,6 +99,11 @@ class VehicleItems(object):
     __metaclass__ = abc.ABCMeta
 
     @abc.abstractmethod
+    def has_vehicle(self, vehicle_descriptor):
+        """Tell whether the client has the vehicle (compact descriptor in hex) with its modules:
+        a battle can be of another version of the game."""
+
+    @abc.abstractmethod
     def gun_shells(self, vehicle_descriptor):
         """Return the shells (Shell) of the gun of the vehicle (compact descriptor in hex), in the
         gun's order."""
@@ -104,7 +111,7 @@ class VehicleItems(object):
     @abc.abstractmethod
     def shell(self, compact_descr):
         """Return the shell (Shell) of the item (compact descriptor, a number); None when the item
-        is not a shell."""
+        is not a shell or the client does not have it."""
 
     @abc.abstractmethod
     def extra_name(self, vehicle_descriptor, extra_index):

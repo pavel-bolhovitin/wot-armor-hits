@@ -62,12 +62,15 @@ class App(object):
     def __init__(self, app_version):
         self._app_version = app_version
         self._settings = JsonSettings(config.SETTINGS_PATH, config.DEFAULT_SETTINGS)
+        # A broken file does not stop the mod: the settings stay as they are.
+        self._load_settings = error_boundary('read the settings', self._settings.load)
         self._trace = logging.getLogger(_TRACE)
         self._trace.setLevel(_TRACE_OFF)
         self._trace_handler = BattleTraceHandler(config.TRACE_DIR, config.TRACE_BATTLES_KEPT)
         self._decisions = logging.getLogger(_TRACE + '.decision')
         repository = self._repository = InMemoryBattleRepository(config.BATTLES_IN_MEMORY)
-        archive = self._archive = JsonBattleArchive(config.BATTLES_DIR, app_version)
+        archive = self._archive = JsonBattleArchive(
+            config.BATTLES_DIR, app_version, error_boundary)
         bus = EventBus(
             make_handlers(repository, archive, self._settings, group_of, self._decisions),
             logging.getLogger(_TRACE + '.event'))
@@ -81,7 +84,7 @@ class App(object):
     def start(self):
         """Read the settings, set up the logs, read the saved battles, listen to the client, add
         the page and its button."""
-        self._settings.load()
+        self._load_settings()
         self._set_up_logs()
         self._start_trace('start')
         load_saved_battles(self._repository, self._archive, config.BATTLES_IN_MEMORY,
@@ -120,7 +123,7 @@ class App(object):
 
     def _before_battle(self, arena_unique_id):
         # The settings file can change between battles, never in one.
-        self._settings.load()
+        self._load_settings()
         self._start_trace('battle', arena_unique_id)
 
     def _log_decision(self, name, **data):

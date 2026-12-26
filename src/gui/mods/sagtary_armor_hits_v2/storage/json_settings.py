@@ -2,9 +2,15 @@
 from __future__ import absolute_import, division, print_function
 
 import json
+import logging
 import os
 
 from ..services.interfaces import Overlay, Saving
+
+_logger = logging.getLogger(__name__)
+
+# The settings on or off.
+_FLAGS = ('debug', 'show_button_in_mods_menu', 'show_battle_timer_time', 'show_friendly_fire')
 
 
 class JsonSettings(object):
@@ -24,31 +30,27 @@ class JsonSettings(object):
     def load(self):
         """Read the file again.
 
-        A missing file or value is the default, a wrong one a ValueError: the old settings stay.
+        A missing file or value is the default. A wrong value is told in game.log and the old one
+        stays. A file that is not the JSON of an object is a ValueError: the old settings stay.
         """
         data = {}
         if os.path.isfile(self._path):
             with open(self._path) as settings_file:
                 data = json.load(settings_file)
-        debug = self._flag(data, 'debug')
-        in_mods_menu = self._flag(data, 'show_button_in_mods_menu')
-        timer_time = self._flag(data, 'show_battle_timer_time')
-        friendly_fire = self._flag(data, 'show_friendly_fire')
-        battle_modes = dict(self._defaults['battle_modes'], **data.get('battle_modes', {}))
-        for group, saving in battle_modes.items():
-            if saving not in Saving.ALL:
-                raise ValueError('%s: battle_modes.%s is %r, not one of %s' % (
-                    self._path, group, saving, ', '.join(Saving.ALL)))
-        armor_overlay = data.get('armor_overlay', self._defaults['armor_overlay'])
-        if armor_overlay not in Overlay.ALL:
-            raise ValueError('%s: armor_overlay is %r, not one of %s' % (
-                self._path, armor_overlay, ', '.join(Overlay.ALL)))
-        self.debug = debug
-        self.show_button_in_mods_menu = in_mods_menu
-        self.show_battle_timer_time = timer_time
-        self.show_friendly_fire = friendly_fire
-        self.battle_modes = battle_modes
-        self.armor_overlay = armor_overlay
+        if not isinstance(data, dict):
+            raise ValueError('%s is not a JSON object' % self._path)
+        for name in _FLAGS:
+            setattr(self, name, self._read(
+                name, data, self._defaults, getattr(self, name), (False, True)))
+        self.armor_overlay = self._read(
+            'armor_overlay', data, self._defaults, self.armor_overlay, Overlay.ALL)
+        groups = data.get('battle_modes', {})
+        if not isinstance(groups, dict):
+            self._tell_wrong('battle_modes', groups)
+            return
+        for group, saving in self.battle_modes.items():
+            self.battle_modes[group] = self._read(
+                group, groups, self._defaults['battle_modes'], saving, Saving.ALL)
 
     def save(self):
         """Write the settings into the file, over the one there."""
@@ -65,8 +67,14 @@ class JsonSettings(object):
                 'show_friendly_fire': self.show_friendly_fire, 'battle_modes': self.battle_modes,
                 'armor_overlay': self.armor_overlay}
 
-    def _flag(self, data, name):
-        value = data.get(name, self._defaults[name])
-        if not isinstance(value, bool):
-            raise ValueError('%s: %s is %r, not true or false' % (self._path, name, value))
-        return value
+    def _read(self, name, data, defaults, old, choices):
+        # The value of the name, one of the choices and of their type (1 is not true); the old
+        # one in place of a wrong one.
+        value = data.get(name, defaults[name])
+        if value in choices and isinstance(value, bool) == isinstance(old, bool):
+            return value
+        self._tell_wrong(name, value)
+        return old
+
+    def _tell_wrong(self, name, value):
+        _logger.error('%s: %s cannot be %r', self._path, name, value)

@@ -1491,7 +1491,10 @@ class Client(object):
         vehicles = modules['items.vehicles']
         vehicles.getVehicleType = lambda type_cd: by_type_cd[type_cd]
         vehicles.getVehicleClass = lambda type_cd: by_type_cd[type_cd].vehicle_class
-        vehicles.g_list = FixedDict(getIDsByName=lambda name: (name,))
+        vehicles.g_list = FixedDict(
+            getIDsByName=lambda name: (name,),
+            getList=lambda nation: {type_cd >> 8 for type_cd in by_type_cd
+                                    if type_cd >> 4 & 15 == nation} or None)
         vehicles.g_cache = FixedDict(vehicle=lambda name: by_name[name])
         Client._set_up_shells(modules)
         # The client gives a key it has no text of back.
@@ -1530,6 +1533,7 @@ class Client(object):
                 extras={index: FixedDict(name=name) for index, name in EXTRAS.items()})
 
         vehicles.getItemByCompactDescr = shell
+        vehicles.isItemWithCompactDescrExist = SHELLS.__contains__
         vehicles.VehicleDescr = vehicle_descr
 
         def vehicle_type_cd(compact_descr):
