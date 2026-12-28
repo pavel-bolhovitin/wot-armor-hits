@@ -2,8 +2,7 @@
 // attacker and target (components/VehicleCard/), then its numbers in sections: an icon, a value
 // and its name, the rows that explain it (a row may have an icon in place of its value, and a
 // number after its name); under the last one the modules and the crew the hit damaged
-// (components/DamagedDevices/). A value that is not of the battle but counted now is underlined
-// with dashes. On a low screen the whole of it scrolls. Hidden without a hit.
+// (components/DamagedDevices/). On a low screen the whole of it scrolls. Hidden without a hit.
 // Its styles are in HitDetails.css.
 import { element, setImage, withChildren } from "../../common/dom.js";
 import { arrayItems } from "../../common/model.js";
@@ -25,10 +24,10 @@ function sectionIcon(kind, isKill) {
         : element("div", `hitDetails__icon hitDetails__icon__${kind}`);
 }
 
-// A value in its column, the text alone underlined when it is counted.
-function valueCell(className, { valueText, isCounted }) {
+// A value in its column.
+function valueCell(className, { valueText }) {
     return withChildren(element("div", className), [
-        element("span", isCounted ? "hitDetails__counted" : "", valueText),
+        element("span", "", valueText),
     ]);
 }
 

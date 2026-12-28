@@ -137,8 +137,6 @@ def test_the_sections_with_the_armor_and_the_distance(details, scene):
         'distance': ('300', []), 'crits': (u'—', [])}
     assert [section['title'] for section in fields['sections']] == [
         'Damage', 'Penetration', 'Armor', 'Hit angle', 'Distance', 'Critical damage']
-    assert [section['isCounted'] for section in fields['sections']] == [
-        False, True, True, True, False, False]
 
 
 def test_the_armor_of_more_layers(details, scene):

@@ -135,8 +135,3 @@
     background-repeat: no-repeat;
     background-size: 30rem 26rem;
 }
-
-/* A value that is not of the battle but counted now. */
-.hitDetails__counted {
-    border-bottom: 1rem dashed #6a7279;
-}

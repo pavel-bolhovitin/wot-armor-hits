@@ -9,7 +9,7 @@ one, what the angle added; the angle, the shell's ricochet angle, or that there 
 by the 3-caliber rule instead, and the caliber; the distance; the critical damage, of a hit by the
 recorder with what the client names of it. The numbers of the shell are those of the attacker's
 gun with the hit's shell kind, without the shell's mode. The penetration at the distance, the
-armor, the angle and the chance are not of the battle: the client counts them now (isCounted), the
+armor, the angle and the chance are not of the battle: the client counts them now, the
 armor and the angle on the hangar's vehicle (ui/hangar/hit_armor.py), some frames after the hit is
 chosen.
 
@@ -43,18 +43,16 @@ _DEALT_ICON = 'img://gui/maps/sagtary_armor_hits/modules/%s.png'
 
 class SectionRowModel(FieldsModel):
     """View model of a row under a section: a value, or an icon in its place, and its name.
-    count: how many of it there are, shown after the name from 2 on. isCounted: the value is not
-    of the battle."""
+    count: how many of it there are, shown after the name from 2 on."""
 
-    FIELDS = (('valueText', ''), ('icon', ''), ('label', ''), ('count', 0), ('isCounted', False))
+    FIELDS = (('valueText', ''), ('icon', ''), ('label', ''), ('count', 0))
 
 
 class SectionModel(FieldsModel):
     """View model of a section: its kind ('damage', 'penetration', 'armor', 'angle', 'distance',
     'crits'), its value and name, whether it is marked, its rows (SectionRowModel)."""
 
-    FIELDS = (('kind', ''), ('valueText', ''), ('title', ''), ('isCounted', False),
-              ('isMarked', False))
+    FIELDS = (('kind', ''), ('valueText', ''), ('title', ''), ('isMarked', False))
     ARRAYS = ('rows',)
 
 
@@ -163,15 +161,14 @@ def _penetration(row, shot, distance, armor):
     # A high explosive shell loses no penetration on its way.
     average = int(round(shot.piercingPower[0]))
     value = average
-    is_counted = distance is not None and row.shell_kind != _HIGH_EXPLOSIVE
     rows = []
-    if is_counted:
+    if distance is not None and row.shell_kind != _HIGH_EXPLOSIVE:
         value = int(round(computePiercingPowerAtDist(shot.piercingPower, distance)))
         rows += [_row(_whole(average), 'average_penetration'),
-                 _row(_whole(value - average), 'distance_modifier', is_counted=True)]
+                 _row(_whole(value - average), 'distance_modifier')]
     if armor is not None and armor.chance is not None:
-        rows.append(_row('%d%%' % armor.chance, 'penetration_chance', is_counted=True))
-    return _section('penetration', _whole(value), rows, is_counted, is_marked=True)
+        rows.append(_row('%d%%' % armor.chance, 'penetration_chance'))
+    return _section('penetration', _whole(value), rows, is_marked=True)
 
 
 def _armor(armor):
@@ -184,9 +181,9 @@ def _armor(armor):
         + (u' x%d' % layer.count if layer.count > 1 else u'') for layer in armor.layers)
     nominal = _client_text(hit_value_text('nominal_armor'))
     return _section('armor', _whole(armor.effective), [
-        _row_of(_whole(armor.nominal), u'%s (%s)' % (nominal, layers), is_counted=True),
-        _row('%+d' % (armor.effective - armor.nominal), 'armor_from_angle', is_counted=True),
-    ], is_counted=True)
+        _row_of(_whole(armor.nominal), u'%s (%s)' % (nominal, layers)),
+        _row('%+d' % (armor.effective - armor.nominal), 'armor_from_angle'),
+    ])
 
 
 def _angle(row, shot, armor):
@@ -203,7 +200,7 @@ def _angle(row, shot, armor):
         rows.append(_row('%g' % shot.shell.caliber, 'caliber'))
     if armor is None:
         return _section('angle', _NONE, rows)
-    return _section('angle', u'%d°' % armor.angle, rows, is_counted=True)
+    return _section('angle', u'%d°' % armor.angle, rows)
 
 
 def _crits(row):
@@ -249,19 +246,19 @@ def _client_text(client_text):
     return client_text.decode('utf-8') if isinstance(client_text, bytes) else client_text
 
 
-def _section(kind, value, rows=(), is_counted=False, is_marked=False):
+def _section(kind, value, rows=(), is_marked=False):
     model = SectionModel()
     model.set_fields({'kind': kind, 'valueText': value, 'title': hit_value_text(kind),
-                      'isCounted': is_counted, 'isMarked': is_marked})
+                      'isMarked': is_marked})
     model.set_array('rows', rows)
     return model
 
 
-def _row(value, name, is_counted=False):
-    return _row_of(value, hit_value_text(name), is_counted)
+def _row(value, name):
+    return _row_of(value, hit_value_text(name))
 
 
-def _row_of(value, label, is_counted=False):
+def _row_of(value, label):
     model = SectionRowModel()
-    model.set_fields({'valueText': value, 'label': label, 'isCounted': is_counted})
+    model.set_fields({'valueText': value, 'label': label})
     return model

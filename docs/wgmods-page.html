@@ -271,14 +271,16 @@ function installSvg() {
 
 const DESC = `<p>Your battle hits on the 3D vehicle in the hangar:</p>
 <ul>
-<li>hits on you and by you in one list, filtered by side and result: damage, blocked, ricochet, no damage; kills are marked;</li>
-<li>penetration layer on the tank's armor for the hit's shell; point at the armor to see its thickness, angle and chance;</li>
-<li>the shell's way to the armor, turret and gun turned as at the moment of the hit;</li>
-<li>minimap at the moment of the hit: vehicles with names, health and gun directions, the line of the shot, zoom;</li>
-<li>damage, penetration and its chance, armor, angle, distance; damaged modules and crew;</li>
-<li>the shooter and the target: vehicle, gun, shell and its mode, standard or calibrated;</li>
+<li>list of hits on your vehicle and on enemy vehicles;</li>
+<li>the shell's way on the 3D vehicle;</li>
+<li>the vehicle's pose at the moment of the hit: turret and gun turned as in the battle;</li>
+<li>armor layers: penetration chance and nominal armor; point at the armor to see its thickness and angle;</li>
+<li>details of the chosen hit: shooter's and target's vehicles, gun, shell, damage, penetration, armor, angle, distance;</li>
+<li>damaged modules and crew, yours and the enemy's;</li>
+<li>minimap at the moment of the hit: vehicles, health, gun directions, the line of the shot;</li>
 <li>shooter view: the camera along the shell;</li>
-<li>battles kept for the session or on disk, shared as files.</li>
+<li>battle storage and mod settings;</li>
+<li>uses your current hangar, including modded ones.</li>
 </ul>
 <figure data-pic="feedback"><canvas></canvas></figure>
 <p><strong>Bugs and ideas:</strong> <a href="${DISCORD}">Discord</a> · <a href="${ISSUES}">GitHub Issues</a> · <a href="${REPO}">Source code</a></p>
@@ -300,7 +302,7 @@ const INST = `<figure data-pic="install"><canvas></canvas></figure>
 <li>Open <strong>&lt;game folder&gt;</strong>: the folder with <strong>WorldOfTanks.exe</strong>.</li>
 <li>Copy the <strong>mods</strong> folder from the archive into <strong>&lt;game folder&gt;</strong>. Replace files if asked.</li>
 <li>Updating? Delete the old <strong>sagtary.armor_hits_&lt;version&gt;.wotmod</strong> from &lt;game folder&gt;\\mods\\&lt;game version&gt;.</li>
-<li>Check that these files are now in place (<strong>&lt;game version&gt;</strong> is a folder such as 2.4.2.2):
+<li>Check that these files are now in place:
 <ul>
 <li>&lt;game folder&gt;\\mods\\&lt;game version&gt;\\<strong>sagtary.armor_hits_&lt;version&gt;.wotmod</strong></li>
 <li>&lt;game folder&gt;\\mods\\&lt;game version&gt;\\me.poliroid.modslistapi_&lt;version&gt;.wotmod</li>

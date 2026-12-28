@@ -57,7 +57,7 @@
 .battleSelector__titleRow {
     display: flex;
     flex-direction: row;
-    align-items: baseline;
+    align-items: flex-end;
     min-width: 0;
 }
 
@@ -73,12 +73,14 @@
     text-overflow: ellipsis;
 }
 
-/* The result after the map's name, in the colors of a win or a defeat. */
+/* The result after the map's name, in the colors of a win or a defeat. Its line height puts both
+   texts on one baseline: Gameface has no baseline alignment. */
 .battleSelector__result {
     flex-shrink: 0;
     margin-left: 8rem;
     font-size: 14rem;
     font-weight: bold;
+    line-height: 17rem;
     white-space: nowrap;
 }
 
