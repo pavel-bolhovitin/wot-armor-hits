@@ -14,6 +14,8 @@ from frameworks.wulf import ViewModel
 from gui.impl.gen import R
 from gui.impl.pub.view_component import ViewComponent
 
+from ..game.error_boundary import error_boundary
+
 # The name the button's script finds its view model by, and the button's script and style.
 MODEL_NAME = 'SagtaryArmorHitsFooterButton'
 _FILES = 'coui://gui/gameface/mods/sagtary_armor_hits/FooterButton/FooterButton'
@@ -81,14 +83,18 @@ class FooterButton(object):
         self._view_args = (gf_mod_inject, title, description, on_click)
 
     def start(self):
-        """Listen to the footers; ImportError or AttributeError without one in this client."""
+        """Listen to the footers. One that does not load or has no such method in this client is
+        skipped, with its error in game.log: the others get the button and the mod starts."""
         for module, name in FOOTERS:
-            footer = getattr(importlib.import_module(module), name)
-            self._hooks.listen(footer, '_initChildren', self._add_to)
+            error_boundary('add the button to %s' % name, self._listen)(module, name)
 
     def stop(self):
         """Stop adding the button: the footers made already keep it."""
         self._hooks.stop()
+
+    def _listen(self, module, name):
+        footer = getattr(importlib.import_module(module), name)
+        self._hooks.listen(footer, '_initChildren', self._add_to)
 
     def _add_to(self, footer):
         footer.setChildView(R.mods.sagtary_armor_hits.views.FooterButton(),

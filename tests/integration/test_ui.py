@@ -398,8 +398,40 @@ def test_the_footer_button_fails_and_the_footer_works(app, client, caplog, monke
     assert messages(caplog) == ['LobbyFooter._initChildren failed']
 
 
-def test_without_a_footer_of_this_client_the_mod_does_not_start(app, client, monkeypatch):
+def remove_module(monkeypatch, module, name):
+    # None in sys.modules makes the import of the module an ImportError.
+    monkeypatch.setitem(sys.modules, module, None)
+
+
+def remove_class(monkeypatch, module, name):
+    monkeypatch.delattr(sys.modules[module], name)
+
+
+def remove_method(monkeypatch, module, name):
+    monkeypatch.delattr(getattr(sys.modules[module], name), '_initChildren')
+
+
+@pytest.mark.parametrize('remove', [remove_module, remove_class, remove_method])
+@pytest.mark.parametrize('skipped', FOOTERS, ids=FOOTER_NAMES)
+def test_a_footer_not_in_this_client_is_skipped(
+        app, client, caplog, monkeypatch, skipped, remove):
     client.install_mod(GF_MOD_INJECT)
-    monkeypatch.delattr(sys.modules[FOOTERS[-1][0]], FOOTERS[-1][1])
-    with pytest.raises(AttributeError):
-        app.start()
+    remove(monkeypatch, *skipped)
+    app.start()
+    assert messages(caplog) == ['add the button to %s failed' % skipped[1]]
+    others = [name for name in FOOTER_NAMES if name != skipped[1]]
+    for name in others:
+        view = client.footer(name).children[BUTTON]
+        view.load()
+        view.getViewModel().on_click({})
+    assert client.went_to == [PAGE_STATE] * len(others)
+
+
+def test_without_any_footer_the_mod_starts(app, client, caplog, monkeypatch):
+    client.install_mod(GF_MOD_INJECT)
+    for module, name in FOOTERS:
+        remove_module(monkeypatch, module, name)
+    app.start()
+    assert messages(caplog) == ['add the button to %s failed' % name for name in FOOTER_NAMES]
+    client.initialize_lobby()
+    assert page_state(client) is not None

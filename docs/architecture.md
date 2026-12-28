@@ -108,7 +108,7 @@ ModsList API needs OpenWG Gameface itself, so there is no case with ModsList API
 The footer button uses the client's own API where there is one:
 
 - Since client 2.4.1 the client reads `gui/gen_resources/*.json` of all packages into the `R` tree, so the layout is `R.mods.sagtary_armor_hits.views.FooterButton`.
-- The view is a `ViewComponent`, added as a child view of the footer in `LobbyFooter._initChildren` (and of the footers of the modes: Comp7, Comp7 Light, Last Stand, Battle Royale).
+- The view is a `ViewComponent`, added as a child view of the footer in `LobbyFooter._initChildren` (and of the footers of the modes: Comp7, Comp7 Light, Last Stand, Battle Royale). A footer that does not load or has no `_initChildren` in the client is skipped, with its error in `game.log`: the mod starts, and the other footers have the button.
 
 The client has no API to put an element into the footer page: the footer script draws only its own children, by name. So `FooterButton.js` is loaded into the footer page by OpenWG Gameface (`gf_mod_inject`: it replaces the client's `gui/gameface/js/index.js`, which every Gameface page loads). The script puts the button before the menu button and calls the view model's `onClick` command. ModsList API and Aslain's Mod Menu add their buttons the same way.
 

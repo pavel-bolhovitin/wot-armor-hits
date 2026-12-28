@@ -1,1 +1,0 @@
-✨ New: 1) uses your current hangar, including modded ones; 2) battle minimap for each hit; 3) enemy modules damaged by your hits. 🔄 Changed: more compact design and other minor visual changes.
